@@ -141,6 +141,17 @@ function install(API) {
   SC.branch = { pts: null, top(x) { const p = this.pts; if (!p) return -7; if (x <= p[0][0]) return p[0][1] + p[0][3]; for (let i = 0; i < p.length - 1; i++) if (x <= p[i + 1][0]) { const t = (x - p[i][0]) / ((p[i + 1][0] - p[i][0]) || 1); return p[i][1] + (p[i + 1][1] - p[i][1]) * t + (p[i][3] + (p[i + 1][3] - p[i][3]) * t) * 0.93; } const l = p[p.length - 1]; return l[1] + l[3]; },
     z(x) { const p = this.pts; if (!p) return -4; for (let i = 0; i < p.length - 1; i++) if (x <= p[i + 1][0]) { const t = Math.max(0, (x - p[i][0]) / ((p[i + 1][0] - p[i][0]) || 1)); return p[i][2] + (p[i + 1][2] - p[i][2]) * t; } return p[p.length - 1][2]; } };
 
+  /* stor omgång fb: leaf card texture (pointed oval leaf + midrib, white so instance colours tint it), cached */
+  let _leafTex = null;
+  function leafCardTex() { if (_leafTex) return _leafTex; const c = document.createElement("canvas"); c.width = 64; c.height = 96; const x = c.getContext("2d");
+    x.translate(32, 48); x.beginPath(); x.moveTo(0, -44); x.bezierCurveTo(26, -26, 26, 22, 0, 44); x.bezierCurveTo(-26, 22, -26, -26, 0, -44); x.closePath();
+    const g = x.createLinearGradient(-20, -40, 20, 40); g.addColorStop(0, "#FFFFFF"); g.addColorStop(1, "#C8C8C8"); x.fillStyle = g; x.fill();
+    x.strokeStyle = "rgba(90,90,90,0.55)"; x.lineWidth = 2.2; x.beginPath(); x.moveTo(0, -40); x.lineTo(0, 42); x.stroke();
+    x.lineWidth = 1.2; for (let k = -28; k <= 28; k += 12) { x.beginPath(); x.moveTo(0, k); x.lineTo(12, k - 8); x.moveTo(0, k); x.lineTo(-12, k - 8); x.stroke(); }
+    _leafTex = new T.CanvasTexture(c); _leafTex.colorSpace = T.SRGBColorSpace; return _leafTex; }
+  function syncCards(tree) { try { const u = tree.userData, lv = u.leaves, cd = u.cards; if (!cd || !lv) return; const per = cd.userData.perC || 1, c = new T.Color();
+    for (let k = 0; k < cd.count; k++) { lv.getColorAt(Math.floor(k / per), c); c.offsetHSL(0, 0.04, ((k * 37) % 11) / 110 - 0.02); cd.setColorAt(k, c); } cd.instanceColor.needsUpdate = true; } catch (e) {} }
+  function rmNow() { try { return !!(window.DW_reducedMotion && window.DW_reducedMotion()); } catch (e) { return false; } }
   function buildTree(season) {
     season = SEASONS.includes(season) ? season : seasonNow(); SC.season = season;
     const G = new T.Group(); G.name = "showcase-tree"; G.userData = {};
@@ -185,15 +196,37 @@ function install(API) {
     const nCl = low ? Math.round(clumps.length * 0.62) : clumps.length;
     const woodMat = (() => { const b = barkTextures(), m = new T.MeshLambertMaterial({ color: 0xffffff, map: b.col, normalMap: b.nor, vertexColors: true }); if (m.normalScale) m.normalScale.set(1.15, 1.15); return m; })();
     const woodM = new T.Mesh(accGeo(wood), woodMat); woodM.name = "tree-wood"; G.add(woodM);
-    // --- leaves: ONE instanced draw; soft sphere normals + top-light / bottom-dark vertex gradient + lumpy radius
-    const lg = new T.IcosahedronGeometry(1, 1), lp = lg.getAttribute("position"), ln = [], lc = [];
-    for (let i = 0; i < lp.count; i++) { const x = lp.getX(i), y = lp.getY(i), z = lp.getZ(i), L = Math.hypot(x, y, z), k = 0.86 + 0.26 * hsh(Math.round(x * 5 + 9), Math.round(y * 5 + z * 3 + 9)); ln.push(x / L, y / L, z / L); lp.setXYZ(i, x * k, y * k * 0.86, z * k); const sh = 0.6 + 0.5 * (0.5 + 0.5 * (y / L)) + 0.06 * (hsh(i, 2) - 0.5); lc.push(sh, sh, sh); }
+    // --- leaves (stor omgång fb, Martin t286u "löven ser dålig kvalitet ut"): before, a lumpy icosahedron (detail 1) per clump,
+    // randomly rotated ⇒ faceted cube-like blobs. Now: a smooth UV-sphere crown (16×12) with gentle low-frequency bulges,
+    // pure sphere normals (soft light), top-light / under-shade vertex gradient, per-clump colour jitter, a fringe of
+    // leaf cards (alpha-tested leaf texture, ONE more instanced draw) that breaks the silhouette, and a vertex-shader
+    // wind sway (frozen under reduced motion). Same clump layout, same colours/seasons/themes.
+    const lg = new T.SphereGeometry(1, low ? 12 : 16, low ? 9 : 12), lp = lg.getAttribute("position"), ln = [], lc = [];
+    for (let i = 0; i < lp.count; i++) { const x = lp.getX(i), y = lp.getY(i), z = lp.getZ(i), L = Math.hypot(x, y, z) || 1, nx = x / L, ny = y / L, nz = z / L;
+      const k = 1 + 0.09 * Math.sin(nx * 3.1 + ny * 1.7) + 0.07 * Math.sin(ny * 4.3 + nz * 2.9 + 1.3) + 0.05 * Math.sin(nz * 5.7 - nx * 2.2);
+      ln.push(nx, ny, nz); lp.setXYZ(i, nx * k, ny * k * 0.88, nz * k); const sh = 0.62 + 0.46 * (0.5 + 0.5 * ny) - 0.1 * Math.max(0, -nz); lc.push(sh, sh, sh * 0.97); }
     lg.setAttribute("normal", new T.Float32BufferAttribute(ln, 3)); lg.setAttribute("color", new T.Float32BufferAttribute(lc, 3));
+    const windU = { uT: { value: 0 }, uW: { value: rmNow() ? 0 : 1 } };
+    const addWind = (m, amp) => { m.onBeforeCompile = sh => { sh.uniforms.uT = windU.uT; sh.uniforms.uW = windU.uW;
+      sh.vertexShader = "uniform float uT; uniform float uW;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\n  vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);\n#else\n  vec3 ip = vec3(0.0);\n#endif\n  float wph = ip.x * 0.11 + ip.y * 0.07;\n  transformed.x += uW * " + amp.toFixed(3) + " * (sin(uT * 1.35 + wph) + 0.4 * sin(uT * 3.1 + wph * 2.3)) * (0.6 + 0.4 * position.y);\n  transformed.y += uW * " + (amp * 0.45).toFixed(3) + " * sin(uT * 1.9 + wph * 1.7);"); };
+      m.customProgramCacheKey = () => "dw-leafwind" + amp; };
     const leafMat = new T.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, emissive: new T.Color(season === "winter" ? "#10202A" : season === "autumn" ? "#2A1204" : "#10280C") });
+    addWind(leafMat, 0.05);
     const leaves = new T.InstancedMesh(lg, leafMat, nCl); leaves.name = "tree-leaves"; leaves.frustumCulled = false;
     const o = new T.Object3D(), cc = new T.Color(), snowC = new T.Color("#F4F8FF"), used = clumps.slice(0, nCl);
-    used.forEach((q, i) => { o.position.set(q[0], q[1], q[2]); o.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); o.scale.set(q[3], q[3] * 0.9, q[3]); o.updateMatrix(); leaves.setMatrixAt(i, o.matrix);
-      cc.set(q[4]); if (season === "winter") cc.lerp(snowC, 0.22 + 0.2 * hsh(i, 9)); leaves.setColorAt(i, cc); });
+    used.forEach((q, i) => { o.position.set(q[0], q[1], q[2]); o.rotation.set((rnd() - 0.5) * 0.5, rnd() * 6.28, (rnd() - 0.5) * 0.4); o.scale.set(q[3], q[3] * 0.9, q[3]); o.updateMatrix(); leaves.setMatrixAt(i, o.matrix);
+      cc.set(q[4]).offsetHSL((hsh(i, 5) - 0.5) * 0.03, 0, (hsh(i, 6) - 0.5) * 0.06); if (season === "winter") cc.lerp(snowC, 0.22 + 0.2 * hsh(i, 9)); leaves.setColorAt(i, cc); });
+    // leaf-card fringe: small leaf sprites on the upper/outer surface of every clump
+    const perC = low ? 3 : 7, nCard = used.length * perC;
+    const cardMat = new T.MeshLambertMaterial({ color: 0xffffff, map: leafCardTex(), alphaTest: 0.5, side: T.DoubleSide, emissive: leafMat.emissive.clone() });
+    addWind(cardMat, 0.09);
+    const cards = new T.InstancedMesh(new T.PlaneGeometry(1, 1), cardMat, Math.max(1, nCard)); cards.name = "tree-leafcards"; cards.frustumCulled = false;
+    let ci = 0; used.forEach((q, i) => { for (let j = 0; j < perC; j++) { const th = rnd() * Math.PI * 2, ph = Math.acos(1 - rnd() * 1.35), r = q[3] * (0.88 + rnd() * 0.12);
+        const dx = Math.sin(ph) * Math.cos(th), dy = Math.cos(ph), dz = Math.sin(ph) * Math.sin(th);
+        o.position.set(q[0] + dx * r, q[1] + dy * r * 0.88, q[2] + Math.abs(dz) * r * 0.6 + 0.4); o.rotation.set((rnd() - 0.5) * 1.2, (rnd() - 0.5) * 1.2, th + rnd()); const ls = Math.max(1.1, q[3] * (0.34 + rnd() * 0.16)); o.scale.set(ls, ls * 1.35, 1); o.updateMatrix(); cards.setMatrixAt(ci, o.matrix);
+        cc.set(q[4]).offsetHSL((rnd() - 0.5) * 0.04, 0.05, 0.03 + (rnd() - 0.5) * 0.1); if (season === "winter") cc.lerp(snowC, 0.3); cards.setColorAt(ci++, cc); } });
+    cards.count = ci; cards.userData.perC = perC; G.add(cards);
+    G.userData.wind = windU;
     leaves.userData.base = used; G.add(leaves);
     // --- winter: snow on top of the branch, twigs and foliage clusters
     let snowM = null;
@@ -207,7 +240,7 @@ function install(API) {
     feet.name = "tree-feet"; feet.frustumCulled = false; for (let i = 0; i < 8; i++) feet.setColorAt(i, cc.set(i < 2 ? "#E59A3C" : "#D88A30")); G.add(feet);
     const sh = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: _shadowTex(), transparent: true, opacity: 0.55, depthWrite: false, fog: false })); sh.name = "tree-contact-shadow"; sh.renderOrder = 2; G.add(sh);
     const decor = new T.Group(); decor.name = "tree-decor"; G.add(decor);
-    G.userData = { wood: woodM, leaves, feet, decor, snow: snowM, shadow: sh, mats: [woodMat, leafMat, footMat].concat(snowM ? [snowM.material] : []), season };
+    G.userData = { wood: woodM, leaves, cards, wind: windU, feet, decor, snow: snowM, shadow: sh, mats: [woodMat, leafMat, footMat, cardMat].concat(snowM ? [snowM.material] : []), season };
     G.visible = false; R.fg.add(G);
     return G;
   }
@@ -220,7 +253,7 @@ function install(API) {
   function buildDecor(theme) {
     const D = SC.tree.userData.decor; while (D.children.length) { const c = D.children.pop(); c.traverse(n => { if (n.geometry) n.geometry.dispose(); }); }
     SC.decorFx = null;
-    if (!theme) { const lv = SC.tree.userData.leaves, cc = new T.Color(); lv.userData.base.forEach((q, i) => lv.setColorAt(i, cc.set(q[4]))); lv.instanceColor.needsUpdate = true; return; }
+    if (!theme) { const lv = SC.tree.userData.leaves, cc = new T.Color(); lv.userData.base.forEach((q, i) => lv.setColorAt(i, cc.set(q[4]))); lv.instanceColor.needsUpdate = true; syncCards(SC.tree); return; }
     const has = k => theme.decor.includes(k);
     if (has("pumpkin")) { const p = [];
       for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; p.push([sph(10, 8), trs(36 + Math.cos(a) * 2.2, -1.2, -3 + Math.sin(a) * 2.2, 0, a, 0, 3.2, 4.2, 2.4), i % 2 ? "#F07A1E" : "#FF8F2E"]); }
@@ -231,7 +264,7 @@ function install(API) {
     if (has("lights")) { const n = 14, m = new T.InstancedMesh(sph(6, 5), new T.MeshBasicMaterial({ color: 0xffffff, fog: false }), n), o = new T.Object3D(), cols = ["#FF4B4B", "#FFD84A", "#4BD1FF", "#7CFF6B"];
       for (let i = 0; i < n; i++) { const x = -30 + i * 9, y = -9.4 + (x > 30 ? (x - 30) * 0.08 : 0) - 2.2 - Math.abs(Math.sin(i * 1.3)) * 1.2; o.position.set(x, y, 1.5); o.scale.setScalar(1.1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, new T.Color(cols[i % 4])); }
       m.userData.cols = cols; m.name = "string-lights"; D.add(m); (SC.decorFx = SC.decorFx || {}).lights = m; }
-    { const lv = SC.tree.userData.leaves, base = lv.userData.base, cc = new T.Color(); base.forEach((q, i) => { cc.set(q[4]); if (has("snowcap")) cc.lerp(new T.Color("#F4F8FF"), i % 3 ? 0.42 : 0.25); else if (theme.id === "halloween") cc.lerp(new T.Color(i % 2 ? "#E07A28" : "#B5452A"), 0.55); lv.setColorAt(i, cc); }); lv.instanceColor.needsUpdate = true; }
+    { const lv = SC.tree.userData.leaves, base = lv.userData.base, cc = new T.Color(); base.forEach((q, i) => { cc.set(q[4]); if (has("snowcap")) cc.lerp(new T.Color("#F4F8FF"), i % 3 ? 0.42 : 0.25); else if (theme.id === "halloween") cc.lerp(new T.Color(i % 2 ? "#E07A28" : "#B5452A"), 0.55); lv.setColorAt(i, cc); }); lv.instanceColor.needsUpdate = true; syncCards(SC.tree); }
     if (has("snowcap") && SC.season !== "winter") { const p = []; for (const [x, w] of [[-24, 5], [-6, 7], [14, 7], [38, 8], [64, 9], [84, 8]]) p.push([sph(8, 5), trs(x, (x > 30 ? -8 + (x - 30) * 0.08 : -9) + 2.3, -3, 0, 0, 0, w, 1.3, 2.6), "#FFFFFF"]);
       D.add(new T.Mesh(merge(p), new T.MeshLambertMaterial({ vertexColors: true, emissive: new T.Color("#557088") }))); }
     if (has("flowers") || has("hearts")) { const p = [], cols = has("hearts") ? ["#FF5C8A", "#FF8FB0", "#FFFFFF"] : ["#FFFFFF", "#FFD94A", "#B98CFF", "#FF7FA8"];
@@ -538,6 +571,7 @@ function install(API) {
         ST.scarfWind = wx === "wind" ? 2.4 : wx === "rain" || wx === "thunder" ? 1.4 : 1; ST.scarfDroop = wx === "wind" ? 0.35 : 0.95; // perched: the tails hang (wind lifts them)
         // canopy sways in the wind (whole tree group rotation is tiny; leaves breathe)
         tree.rotation.z = (wx === "wind" ? 0.012 : 0.004) * Math.sin(t * (wx === "wind" ? 2.4 : 0.8));
+        { const wu = tree.userData.wind; if (wu) { wu.uT.value = t; wu.uW.value = rm ? 0 : wx === "wind" ? 2.2 : 1; } }
       } else { ST.scarfWind = 0; ST.scarfDroop = 0.95; tree.rotation.z = 0; }
       const vk = b.vis ? b.vis.s / b.vis.play : 1;
       b.rig.rotation.set(roll, yaw, pitch + lean); b.rig.scale.set(vk, fluff * vk, fluff * vk);
@@ -581,14 +615,18 @@ function install(API) {
   function shopGL() {
     if (SH.gl) return SH.gl;
     const cv = document.createElement("canvas"); cv.width = cv.height = 256;
-    try { SH.gl = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: "low-power", stencil: false }); } catch (e) { SH.failed = true; return null; }
+    try { SH.gl = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: "low-power", stencil: false }); } catch (e) { SH.lost = (SH.lost || 0) + 1; if (SH.lost >= 3) SH.failed = true; return null; }
     SH.gl.setClearColor(0x000000, 0); SH.gl.outputColorSpace = T.SRGBColorSpace; SH.gl.toneMapping = T.NoToneMapping; SH.cv = cv;
     SH.scene = new T.Scene(); SH.scene.add(new T.HemisphereLight(0xffffff, 0x556070, 1.55)); const d = new T.DirectionalLight(0xffffff, 2.1); d.position.set(-0.5, 1, 0.9); SH.scene.add(d); const rim = new T.DirectionalLight(0xffffff, 1.2); rim.position.set(0.7, 0.4, -1); SH.scene.add(rim);
     SH.cam = new T.PerspectiveCamera(28, 1, 10, 2000);
-    cv.addEventListener("webglcontextlost", e => { e.preventDefault(); SH.gl = null; SH.failed = true; });
+    // stor omgång fb (t287u "2D-fåglar i butik"): the idle dispose below calls forceContextLoss(), which fires THIS event —
+    // before, that set SH.failed = true for good, so every shop visit after the first fell back to the flat 2D sprites.
+    // Now an intentional dispose is ignored, and a real loss only drops the context (the next visit makes a new one);
+    // only repeated real losses (≥ 3) give up on the offscreen previews.
+    cv.addEventListener("webglcontextlost", e => { e.preventDefault(); if (cv._dwDisposing) return; if (SH.cv === cv) { SH.gl = null; SH.cv = null; SH.scene = null; } SH.lost = (SH.lost || 0) + 1; if (SH.lost >= 3) SH.failed = true; });
     return SH.gl;
   }
-  function disposeShopGL() { if (!SH.gl) return; try { if (SH.liveObj) { disposeObj(SH.liveObj); SH.liveObj = null; SH.liveKey = null; } SH.gl.dispose(); SH.gl.forceContextLoss && SH.gl.forceContextLoss(); } catch (e) {} SH.gl = null; SH.cv = null; SH.scene = null; }
+  function disposeShopGL() { if (!SH.gl) return; try { if (SH.cv) SH.cv._dwDisposing = true; if (SH.liveObj) { disposeObj(SH.liveObj); SH.liveObj = null; SH.liveKey = null; } SH.gl.dispose(); SH.gl.forceContextLoss && SH.gl.forceContextLoss(); } catch (e) {} SH.gl = null; SH.cv = null; SH.scene = null; }
   function disposeObj(o) { o.parent && o.parent.remove(o); o.traverse(n => { if (n.geometry && n.geometry !== starGeo) n.geometry.dispose(); if (n.material && n.material.userData && n.material.userData.own) n.material.dispose(); }); }
   const ECONC = () => (window.ECON && window.ECON.COSMETICS) || {};
   const cosDef = (slot, id) => (ECONC()[slot] || []).find(d => d.id === id) || null;

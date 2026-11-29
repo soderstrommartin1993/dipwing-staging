@@ -992,7 +992,10 @@ const SOUND_PACKS = {
 };
 /* glide-v1: synthesis lives in src/audio-glide.js; the engine below routes it (limiter, voices, music). */
 if (window.GlideAudio) SOUND_PACKS["glide-v1"] = { master: 0.9, glide: true, music: "themes" };
-const DEFAULT_PACK = (window.GAME_BUILD && GAME_BUILD.channel === "staging" && SOUND_PACKS["glide-v1"]) ? "glide-v1" : "legacy";
+// stor omgång fb (t286u "musiken var inte med"): the 3D test channel ("3d", e.g. /test-stor-omgang/) had the legacy pack,
+// which has NO music. Martin approved the Glidmotivet audio (t276u), so the 3D channel now uses glide-v1 like staging.
+// Production / Perchance (root) keep legacy until that build is touched separately.
+const DEFAULT_PACK = (window.GAME_BUILD && (GAME_BUILD.channel === "staging" || GAME_BUILD.channel === "3d") && SOUND_PACKS["glide-v1"]) ? "glide-v1" : "legacy";
 function pickSoundPack() {
   let id = DEFAULT_PACK;
   try { const q = new URLSearchParams(location.search).get("audio"); if (q && SOUND_PACKS[q]) id = q;
@@ -1371,6 +1374,15 @@ const AudioFX = {
   previewCue(name, opts) { this.ensure(); if (this.silent() || this.paused) return false; this._glide(name, opts, true); return true; }
 };
 for (const cue of AUDIO_CUES) AudioFX[cue] = function (opts) { this.play(cue, opts); };
+/* stor omgång fb: unlock audio on the FIRST interaction anywhere (not only on buttons that call ensure()). Android Chrome
+   grants user activation on pointerup/touchend/click (not touchstart), iOS on touchend — listen to all, capture phase,
+   passive; keep listening until the context is really "running", then remove. Music then starts via syncMusic/frame. */
+(function audioUnlock() {
+  const evs = ["pointerdown", "pointerup", "touchstart", "touchend", "mousedown", "click", "keydown"];
+  const h = () => { try { AudioFX.ensure(); const c = AudioFX.ctx; if (c && c.state !== "running" && !AudioFX.paused) { const p = c.resume(); if (p && p.then) p.then(() => { AudioFX.syncMusic(); if (c.state === "running") off(); }).catch(() => {}); } else if (c && c.state === "running") { AudioFX.syncMusic(); off(); } } catch (e) {} };
+  const off = () => { for (const e of evs) { try { window.removeEventListener(e, h, true); } catch (er) {} } AudioFX._unlockedAt = Date.now(); };
+  try { if (!window.__DW_SIM) for (const e of evs) window.addEventListener(e, h, { capture: true, passive: true }); } catch (e) {}
+})();
 try {
   document.addEventListener("visibilitychange", () => { if (document.hidden) AudioFX.pause("hidden"); else AudioFX.resume("hidden"); });
   window.addEventListener("pagehide", () => AudioFX.pause("hidden"));
@@ -1770,6 +1782,7 @@ function resumeOverdrive() {
 
 function startPlaying() {
   if (S.state !== "ready") return;
+  clearCrashImpact();
   if (S.rotateBlocked) return; // A2: rotationsspärr
   const resumedCalmly = !!S.continueReady;
   if (resumedCalmly) {
@@ -1908,6 +1921,7 @@ function gameOver(hitGround) {
   burst(S.bird.x, S.bird.y, 14, true);
   S.lastKiller = crashKiller(hitGround); // live only (Sim returned above)
   addCrashMark(S.bird.x, S.bird.y, hitGround); // camera-anchored visual trace; never enters sim-core
+  try { setCrashImpact(S.bird.x, S.bird.y, hitGround); } catch (e) {} // stor omgång fb: impact splat + flying feathers (presentation)
   if (!hitGround) AudioFX.fall();
   tutorial.hidden = true;
 }
@@ -1984,7 +1998,7 @@ function continueAfterCrash(method) {
   const prep = SaveV2.prepareContinue(Econ.runId, method);
   if (!prep.ok) { const st = $("continueStatus"); if (st) st.textContent = prep.reason === "funds" ? (document.documentElement.lang === "en" ? "Not enough Coins" : "Du har inte tillräckligt med Coins") : "Fortsättning kunde inte startas"; syncContinueUI(); return prep; }
   // Reserve only. The 150 C debit is committed in startPlaying() after the player taps START.
-  S.continueReady = true; S.continueUsed = true;
+  S.continueReady = true; S.continueUsed = true; clearCrashImpact();
   S.pipes = []; S.particles = []; S.popups = []; S.prevGapY = null; S.spawnLastFam = null;
   if (window.PlacedCoins) PlacedCoins.clearForContinue();
   S.bird.x = S.W * TUNE.birdXfrac; S.bird.y = clamp(S.H * 0.44, 120, S.H - S.groundH - 50);
@@ -2273,7 +2287,7 @@ function showCrashQuote(el) {
      (tools/daily/check-days.mjs). Days outside the calendar are playable but labelled "not pre-checked".
    Flag: ?daily=0 or localStorage pfb_daily_course="0" hides the mode (nothing else changes).
    ============================================================ */
-const DAILY_CAL = /* @daily-calendar:begin */ {"from":"2026-11-09","to":"2027-04-07","salt":{"2026-11-24":1,"2026-11-27":1,"2026-12-11":1,"2027-01-11":1,"2027-01-22":1,"2027-02-04":1,"2027-02-15":1,"2027-02-23":1,"2027-03-07":1,"2027-03-16":1},"hard":{"2026-11-09":1,"2026-11-11":1,"2026-11-12":1,"2026-11-13":1,"2026-11-14":1,"2026-11-15":1,"2026-11-16":1,"2026-11-17":1,"2026-11-19":1,"2026-11-20":1,"2026-11-21":1,"2026-11-22":1,"2026-11-23":1,"2026-11-24":1,"2026-11-26":1,"2026-11-27":1,"2026-11-28":1,"2026-11-29":1,"2026-11-30":1,"2026-12-01":1,"2026-12-02":1,"2026-12-04":1,"2026-12-05":1,"2026-12-06":1,"2026-12-08":1,"2026-12-09":1,"2026-12-10":1,"2026-12-11":1,"2026-12-12":1,"2026-12-13":1,"2026-12-14":1,"2026-12-15":1,"2026-12-17":1,"2026-12-19":1,"2026-12-20":1,"2026-12-21":1,"2026-12-22":1,"2026-12-23":1,"2026-12-25":1,"2026-12-26":1,"2026-12-27":1,"2026-12-30":1,"2026-12-31":1,"2027-01-02":1,"2027-01-03":1,"2027-01-04":1,"2027-01-06":1,"2027-01-07":1,"2027-01-08":1,"2027-01-09":1,"2027-01-10":1,"2027-01-11":1,"2027-01-12":1,"2027-01-13":1,"2027-01-15":1,"2027-01-16":1,"2027-01-17":1,"2027-01-18":1,"2027-01-20":1,"2027-01-21":1,"2027-01-22":1,"2027-01-23":1,"2027-01-27":1,"2027-01-29":1,"2027-01-30":1,"2027-01-31":1,"2027-02-02":1,"2027-02-03":1,"2027-02-04":1,"2027-02-05":1,"2027-02-06":1,"2027-02-07":1,"2027-02-09":1,"2027-02-10":1,"2027-02-12":1,"2027-02-13":1,"2027-02-14":1,"2027-02-15":1,"2027-02-16":1,"2027-02-18":1,"2027-02-19":1,"2027-02-20":1,"2027-02-21":1,"2027-02-22":1,"2027-02-23":1,"2027-02-24":1,"2027-02-25":1,"2027-02-26":1,"2027-02-27":1,"2027-02-28":1,"2027-03-01":1,"2027-03-02":1,"2027-03-03":1,"2027-03-04":1,"2027-03-05":1,"2027-03-06":1,"2027-03-07":1,"2027-03-10":1,"2027-03-11":1,"2027-03-13":1,"2027-03-14":1,"2027-03-15":1,"2027-03-16":1,"2027-03-17":1,"2027-03-19":1,"2027-03-20":1,"2027-03-21":1,"2027-03-22":1,"2027-03-23":1,"2027-03-24":1,"2027-03-26":1,"2027-03-27":1,"2027-03-28":1,"2027-03-29":1,"2027-03-30":1,"2027-03-31":1,"2027-04-01":1,"2027-04-03":1,"2027-04-05":1,"2027-04-06":1}} /* @daily-calendar:end */;
+const DAILY_CAL = /* @daily-calendar:begin */ {"from":"2026-11-09","to":"2027-04-07","salt":{"2026-11-24":1,"2026-11-27":1,"2026-12-11":1,"2027-01-02":1,"2027-01-11":1,"2027-01-22":1,"2027-01-23":1,"2027-02-04":1,"2027-02-15":1,"2027-02-23":1,"2027-02-27":1,"2027-03-07":1,"2027-03-16":1},"hard":{"2026-11-09":1,"2026-11-11":1,"2026-11-12":1,"2026-11-13":1,"2026-11-14":1,"2026-11-15":1,"2026-11-16":1,"2026-11-17":1,"2026-11-20":1,"2026-11-21":1,"2026-11-22":1,"2026-11-23":1,"2026-11-24":1,"2026-11-27":1,"2026-11-28":1,"2026-11-29":1,"2026-11-30":1,"2026-12-02":1,"2026-12-04":1,"2026-12-05":1,"2026-12-06":1,"2026-12-08":1,"2026-12-09":1,"2026-12-10":1,"2026-12-11":1,"2026-12-12":1,"2026-12-13":1,"2026-12-14":1,"2026-12-17":1,"2026-12-18":1,"2026-12-19":1,"2026-12-20":1,"2026-12-22":1,"2026-12-23":1,"2026-12-24":1,"2026-12-26":1,"2026-12-27":1,"2026-12-30":1,"2026-12-31":1,"2027-01-01":1,"2027-01-02":1,"2027-01-03":1,"2027-01-05":1,"2027-01-06":1,"2027-01-07":1,"2027-01-09":1,"2027-01-10":1,"2027-01-11":1,"2027-01-12":1,"2027-01-13":1,"2027-01-14":1,"2027-01-16":1,"2027-01-17":1,"2027-01-18":1,"2027-01-20":1,"2027-01-22":1,"2027-01-23":1,"2027-01-24":1,"2027-01-27":1,"2027-01-28":1,"2027-01-30":1,"2027-01-31":1,"2027-02-02":1,"2027-02-04":1,"2027-02-05":1,"2027-02-06":1,"2027-02-07":1,"2027-02-09":1,"2027-02-10":1,"2027-02-12":1,"2027-02-13":1,"2027-02-14":1,"2027-02-15":1,"2027-02-16":1,"2027-02-18":1,"2027-02-19":1,"2027-02-20":1,"2027-02-21":1,"2027-02-22":1,"2027-02-23":1,"2027-02-24":1,"2027-02-26":1,"2027-02-27":1,"2027-02-28":1,"2027-03-01":1,"2027-03-02":1,"2027-03-03":1,"2027-03-04":1,"2027-03-06":1,"2027-03-07":1,"2027-03-08":1,"2027-03-09":1,"2027-03-10":1,"2027-03-11":1,"2027-03-13":1,"2027-03-15":1,"2027-03-18":1,"2027-03-20":1,"2027-03-21":1,"2027-03-22":1,"2027-03-23":1,"2027-03-26":1,"2027-03-27":1,"2027-03-28":1,"2027-03-29":1,"2027-03-31":1,"2027-04-01":1,"2027-04-02":1,"2027-04-03":1,"2027-04-05":1,"2027-04-07":1}} /* @daily-calendar:end */;
 const DAILY_ON = (function () {
   try { const q = new URLSearchParams(location.search).get("daily"); if (q === "0") return false; if (q === "1") return true;
     return SafeStorage.get("pfb_daily_course") !== "0"; } catch (e) { return true; }
@@ -5118,8 +5132,15 @@ function advanceCrashMarkDistance(distance) {
   if (Number.isFinite(distance) && distance > 0) CRASH_MARK_DISTANCE += distance;
 }
 function resetCrashMarkDistance() { CRASH_MARK_DISTANCE = 0; }
-function resetCrashMarks() { CRASH_MARKS.length = 0; CRASH_MARKS_LEVEL = null; resetCrashMarkDistance(); }
+function resetCrashMarks() { CRASH_MARKS.length = 0; CRASH_MARKS_LEVEL = null; resetCrashMarkDistance(); clearCrashImpact(); }
+/* stor omgång fb (Martin t290u): the latest crash's impact point (presentation only, never in S/sim/hash/save).
+   Set in gameOver() (live only), anchored in the visual course distance so it stays put through the game-over screen;
+   cleared when the next run is set up (showReady/continue/showMenu) or starts. */
+let CRASH_IMPACT = null, _impactSeq = 0;
+function setCrashImpact(x, y, hitGround) { CRASH_IMPACT = { id: ++_impactSeq, x, y, dist: CRASH_MARK_DISTANCE, t0: performance.now(), ground: !!hitGround }; }
+function clearCrashImpact() { CRASH_IMPACT = null; }
 function syncCrashMarksLevel(level) {
+  clearCrashImpact(); // a new run is being set up
   // stor omgång: marks follow the course (level + tier / Hardcore / Daily date) and persist between runs (CrashStains)
   const k = (typeof CrashStains !== "undefined" && CrashStains.keyFor()) || String(level);
   if (CRASH_MARKS_LEVEL !== k) { CRASH_MARKS.length = 0; CRASH_MARKS_LEVEL = k; CRASH_MARK_DISTANCE = 0; try { CrashStains.restore(); } catch (e) {} }
@@ -7210,8 +7231,12 @@ function r3dLoadScript(src) {
   return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.async = false;
     s.onload = res; s.onerror = () => rej(new Error("load " + src)); document.head.appendChild(s); });
 }
+function r3dBootDone() { // stor omgång fb: fade the boot screen into the (3D or fallback) menu
+  if (!R3D.bootWait) return; R3D.bootWait = false; try { if (window.DW_BOOT) DW_BOOT.finish(); } catch (e) {}
+}
+function r3dBootProgress(p) { try { if (window.DW_BOOT) DW_BOOT.progress(p); } catch (e) {} }
 function r3dFail(why) {
-  R3D.failed = why; R3D.events.push({ t: Date.now(), ev: "fallback", why });
+  R3D.failed = why; try { r3dBootDone(); } catch (e) {} R3D.events.push({ t: Date.now(), ev: "fallback", why });
   // B-15: the 3D UI treatment is presentation-only and must disappear with the renderer.
   try { document.body.classList.remove("r3d-ui"); } catch (e) {}
   if (R3D.active) { R3D.active = false; r3dSwapFX(false); try { window.Render3D && Render3D.dispose(); } catch (e) {} }
@@ -7228,12 +7253,15 @@ function r3dStart() {
   R3D.loading = true;
   const t0 = performance.now();
   R3D.studio = r3dFlag("studio", "pfb_r3d_studio", "1") !== "0"; // studio/r2 add-on (Green Valley, swift Tornis, 3D pendulum); ?studio=0 = feat/3d look
+  // boot screen safety net: if 3D has not drawn within 45 s, show the 2D fallback rather than a loading screen forever
+  setTimeout(() => { if (R3D.bootWait && !R3D.active) r3dFail("timeout"); }, 45000);
   (window.Sim3D ? Promise.resolve() : r3dLoadScript("src/r3d-sim-adapter.js")) // B-11: shared-sim adapter first
-    .then(() => r3dLoadScript("src/three-r3d.js")).then(() => r3dLoadScript("src/render3d.js"))
-    .then(() => R3D.studio ? r3dLoadScript("src/r3d-studio.js").catch(() => { R3D.events.push({ t: Date.now(), ev: "studio-load-failed" }); }) : null)
+    .then(() => { r3dBootProgress(0.2); return r3dLoadScript("src/three-r3d.js"); }).then(() => { r3dBootProgress(0.45); return r3dLoadScript("src/render3d.js"); })
+    .then(() => r3dBootProgress(0.55))
+    .then(() => R3D.studio ? r3dLoadScript("src/r3d-studio.js").catch(() => { R3D.events.push({ t: Date.now(), ev: "studio-load-failed" }); }) : null).then(() => r3dBootProgress(0.68))
     // 3D cosmetics + living menu (t234u–t239u): showcase add-on (menu tree/weather/themes, world seasons, skins, effects, shop 3D previews)
-    .then(() => R3D.studio && r3dFlag("showcase", "pfb_r3d_showcase", "1") !== "0" ? r3dLoadScript("src/r3d-showcase.js").catch(() => { R3D.events.push({ t: Date.now(), ev: "showcase-load-failed" }); }) : null)
-    .then(() => R3D.studio && r3dFlag("env", "pfb_r3d_env", "1") !== "0" ? r3dLoadScript("src/r3d-env.js").catch(() => { R3D.events.push({ t: Date.now(), ev: "env-load-failed" }); }) : null)
+    .then(() => R3D.studio && r3dFlag("showcase", "pfb_r3d_showcase", "1") !== "0" ? r3dLoadScript("src/r3d-showcase.js").catch(() => { R3D.events.push({ t: Date.now(), ev: "showcase-load-failed" }); }) : null).then(() => r3dBootProgress(0.76))
+    .then(() => R3D.studio && r3dFlag("env", "pfb_r3d_env", "1") !== "0" ? r3dLoadScript("src/r3d-env.js").catch(() => { R3D.events.push({ t: Date.now(), ev: "env-load-failed" }); }) : null).then(() => r3dBootProgress(0.82))
     .then(() => R3D.studio && r3dFlag("events3d", "pfb_r3d_events", "1") !== "0" ? r3dLoadScript("src/r3d-events.js").catch(() => { R3D.events.push({ t: Date.now(), ev: "events-load-failed" }); }) : null).then(() => {
     R3D.loading = false; R3D.loadMs = Math.round(performance.now() - t0);
     if (!window.Sim3D || !window.DipwingSim) return r3dFail("load");
@@ -7245,7 +7273,8 @@ function r3dStart() {
     try { document.body.classList.add("r3d-ui"); } catch (e) {}
     r3dSwapFX(true); r3dResize();
     R3D.events.push({ t: Date.now(), ev: "active", tier: R3D.tier, loadMs: R3D.loadMs });
-    r3dSyncChip();
+    r3dSyncChip(); r3dBootProgress(0.9); R3D.bootFrames = 0;
+    try { const bo = $("birdsOv"); if (bo && !bo.hidden) r3dShopDecorate(bo); } catch (e) {} // shop opened before 3D was ready → 3D previews now
   }).catch(e => { R3D.loading = false; r3dFail("load"); });
 }
 function r3dResize() {
@@ -7273,15 +7302,26 @@ function r3dBirdPose(rm, V) {
 function r3dSkinOf(id) { try { return Mastery.equipped(id); } catch (e) { return "base"; } }
 function r3dEffectOf() { try { const id = Econ.cosEquipped().effect, d = id && Econ.cosmeticDef("effect", id); return d ? { id: d.id, puff: d.puff, feather: d.feather, rarity: d.rarity } : null; } catch (e) { return null; } }
 /* t234u: shop previews → 3D snapshots (one shared render target on the main renderer; cached per spec) */
+window.r3dShopDecorate = function (root) { return r3dShopDecorate(root); }; // Fläkten / species unlock call it via window
 function r3dShopDecorate(root) {
   if (!R3D.active || !root || !(window.R3D_SHOWCASE && R3D_SHOWCASE.decorate)) return;
   try { R3D_SHOWCASE.decorate(root, { rm: reducedMotion(), tier: R3D.tier }); } catch (e) { R3D.events.push({ t: Date.now(), ev: "showcase-decorate", msg: String(e && e.message || e) }); }
+}
+/* stor omgång fb: render copy of the crash impact (screen x follows the course distance, like the crash marks) */
+function r3dImpactView() {
+  const c = CRASH_IMPACT; if (!c) return null;
+  return { id: c.id, x: c.x - (CRASH_MARK_DISTANCE - c.dist), y: c.y, age: (performance.now() - c.t0) / 1000, ground: c.ground };
 }
 /* Called first in render(). Returns true when the 3D path drew this frame (then the 2D canvas is only an overlay). */
 function r3dRender() {
   if (!R3D.active) return false;
   const rm = reducedMotion();
-  const V = Sim3D.renderView(S); // B-11: the ONLY thing the Three.js renderer sees (shared-sim snapshot + presentation copy)
+  let V = Sim3D.renderView(S); // B-11: the ONLY thing the Three.js renderer sees (shared-sim snapshot + presentation copy)
+  // stor omgång fb (Martin t286u, menu bug): showMenu() leaves the crashed run's S.pipes in place (the 2D painter never draws
+  // them in the menu, the 3D renderer did → a wooden pillar through the logo). The menu scene is clean: no obstacles, no Kryp.
+  // Presentation copy only — S.pipes itself is untouched (the next run resets it as before).
+  const menuScene = V.state === "menu";
+  if (menuScene && V.pipes && V.pipes.length) V = Object.assign({}, V, { pipes: [] });
   let shx = 0, shy = 0; // camera shake = visual Math.random (same as the 2D painter), never the game RNG
   if (V.shake > 0 && !rm) { const m = V.shake * (V.shakeT > 0 ? V.shakeT / 0.45 : 0); shx = rand(-m, m); shy = rand(-m, m); }
   Object.assign(Render3D._R.view, { viewW: V.viewW, viewH: V.viewH, offX: V.offX, camY: V.camY });
@@ -7289,9 +7329,10 @@ function r3dRender() {
   try {
     ok = Render3D.frame(V, { shx, shy, rm, worldKey: (window.DW_EVENTS && DW_EVENTS.menuWorld && DW_EVENTS.menuWorld(S)) || V.worldKey, // säsongsevent: snöig meny-värld
       gatePal: (window.DW_EVENTS && DW_EVENTS.gatePal && DW_EVENTS.gatePal(S)) || (window.IDENTITY && IDENTITY.worldPal(S)) || { gate: "#C98A4B", band: "#6DBE45", lamp: "#8DF2DC" },
-      bird: r3dBirdPose(rm, V), creeps: window.Creeps ? Creeps.visuals() : [] });
+      bird: r3dBirdPose(rm, V), creeps: !menuScene && window.Creeps ? Creeps.visuals() : [], impact: menuScene ? null : r3dImpactView() });
   } catch (e) { R3D.events.push({ t: Date.now(), ev: "error", msg: String(e && e.message || e) }); r3dFail("error"); return false; }
   if (!ok) { r3dFail("frame"); return false; }
+  if (R3D.bootWait && ++R3D.bootFrames >= 3) r3dBootDone(); // the 3D menu (world + tree + bird) has drawn → fade in
   r3dOverlay(shx, shy);
   return true;
 }
@@ -7742,7 +7783,11 @@ function boot() {
   // Remove the inline first-paint loader only after the real menu and language are ready.
   try {
     const loader = document.getElementById("dipwingLoading");
-    if (loader && loader.dataset.enabled === "1") {
+    if (loader && loader.dataset.enabled === "1" && R3D.want && !R3D.failed && window.DW_BOOT) {
+      // stor omgång fb (t288u): 3D build — keep the boot screen until the 3D menu has drawn (72-render3d.js finishes it), so
+      // the 2D renderer is never visible at start. 2D only appears if 3D truly fails (r3dFail finishes the screen).
+      DW_BOOT.progress(0.12); R3D.bootWait = true;
+    } else if (loader && loader.dataset.enabled === "1") {
       loader.classList.add("is-leaving");
       const finish = () => { loader.hidden = true; loader.remove(); };
       if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) finish();

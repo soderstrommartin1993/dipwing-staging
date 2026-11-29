@@ -768,7 +768,9 @@ function updateWinter(R, S, o) {
   const fogCol = R.bg.fog && R.bg.fog.color;
   placeInst(W.cabins, gy, camx, 3800, lo, fogCol);
   W.lake.position.set(wrapX(W.lake.userData.bx, camx, W.lake.userData.P), -gy + 0.6, -W.lake.userData.d);
-  placeInst(W.peaks, gy, camx, 8000, lo, fogCol);
+  // stor omgång fb (t286u): the six-sided cone "peaks" read as cheap low-poly cones in front of the new noise-ridged
+  // winter range (r3d-studio ridge) — the range itself now carries the alpine silhouette, so the cones are retired.
+  W.peaks.m.count = 0; W.peaks.m.visible = false;
   placeWindows(W.winItems, W.windows, gy, camx, lo);
   const sm = W.smoke;
   if (lo || o.rm) { sm.count = 0; sm.visible = false; }

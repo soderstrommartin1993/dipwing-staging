@@ -1072,61 +1072,50 @@ function poseSwift(bird, B, t, rm) {
 const GV = { built: false };
 function periodicNoise(P, seed, terms) { const r = lcg(seed), ks = []; for (let i = 0; i < terms; i++) ks.push([1 + Math.floor(r() * (2 + i * 3)), r() * Math.PI * 2, 1 / (1 + i * 0.9)]);
   return x => { let v = 0, n = 0; for (const [k, ph, a] of ks) { v += Math.sin(x / P * Math.PI * 2 * k + ph) * a; n += a; } return v / n; }; }
-/* a periodic ridge strip: x ∈ [−1.5P, 1.5P], top = base + amp·noise, vertex colours bottom→top, optional snow above snowY */
+/* a periodic ridge strip: x ∈ [−1.5P, 1.5P], top = base + amp·noise, vertex colours bottom→top, optional snow above snowY
+   stor omgång fb (Martin t286u "bergen ser extremt dåliga och billiga ut"): real art pass. Before: ~30 columns per period and
+   one or two triangle bands ⇒ low-poly cones with hard facets. Now: a fine silhouette (≈ 56 px columns on the far range)
+   from seeded massifs + RIDGED multi-octave noise (natural, broken crest lines, never a cone), an 8-row grid down the face
+   whose depth is displaced by a second ridged noise (spurs/ribs and couloirs that catch the key light → soft shading with
+   smooth normals), a noisy snow line that runs further down the couloirs, rock tint on the ribs, and aerial perspective
+   (the foot of every layer fades toward a pale haze). mountainMat adds world-space rock/strata/snow micro-detail in the
+   fragment shader (sharp at DPR 3, no texture download). Still exactly periodic per P (integer frequencies, per-period
+   index) so the wrap never pops. Same signature, same userData (tops for tree placement). Presentation only. */
+function ridgedP(u, ks) { let v = 0, n = 0; for (const [k, ph, a] of ks) { const r = 1 - Math.abs(Math.sin(Math.PI * (k * u + ph))); v += r * r * a; n += a; } return v / n; }
 function ridge(P, cols, base, amp, depth, seed, c0, c1, snowAt, jag) {
-  const nz = periodicNoise(P, seed, 6), pos = [], col = [], C0 = new T.Color(c0), C1 = new T.Color(c1), SN = new T.Color("#FFFFFF"), SNs = new T.Color("#DCE6F4");
-  // B-12 P2: the strip jumps by one period P when it wraps, so the silhouette must repeat EXACTLY every P: whole columns per
-  // period (N = 3·Np) and a jag pattern indexed per period (before: N not divisible by 3 and a non-periodic jag → the far ridges
-  // changed shape in view at every wrap, up to 77 units).
-  const Np = Math.max(1, Math.round(cols / 3)), N = 3 * Np, x0 = -1.5 * P, dx = P / Np; const tops = [];
-  // PRES 7 (t282u): varied silhouettes. Mountain layers (amp ≥ 250) get 2–4 seeded peaks per period (sharp or massif, varied
-  // height/width), indexed per period so the wrap stays exact. Low hills keep their soft profile.
+  const mtn = amp >= 250, nz = periodicNoise(P, seed, 6), C0 = new T.Color(c0), C1 = new T.Color(c1), SN = new T.Color("#FFFFFF"), SNs = new T.Color("#C9D6EA");
+  const Np = mtn ? Math.max(96, Math.round(cols * 1.8)) : Math.max(36, Math.round(cols * 0.9)), N = 3 * Np, x0 = -1.5 * P, dx = P / Np, tops = [];
   const pr = lcg(seed * 977 + 13), peaks = [];
-  if (amp >= 250) { const n = (amp >= 600 ? 4 : 2) + Math.floor(pr() * 3); for (let k = 0; k < n; k++) peaks.push([pr() * Np, (1.2 + pr() * (pr() < 0.4 ? 1.4 : 3.6)), amp * (0.18 + pr() * 0.42), pr() < 0.5 ? 1 : 0]); }
-  // PRES 7b (art review): alpine (snow-capped) layers get sharper, narrower peaks — the winter range read as soft pale humps
-  const alp = amp >= 250 && snowAt != null; if (alp) for (const q of peaks) { q[1] *= 0.72; q[3] = 1; q[2] *= 1.18; }
-  const pk = j => { let v = 0; for (const [c, w, h, sharp] of peaks) { let d = Math.abs(j - c); d = Math.min(d, Np - d) / w; v += h * (sharp ? Math.max(0, 1 - d) ** (alp ? 1.25 : 1.6) : Math.exp(-d * d * 1.4)); } return v; };
-  for (let i = 0; i <= N; i++) { const x = x0 + i * dx; let y = base + amp * (0.5 + 0.5 * nz(x)) + pk(i % Np); if (jag) y += jag * (((i % Np) * 7919 % 13) / 13 - 0.5); tops.push([x, y]); }
-  const bot = base - 900;
-  const push = (x, y, z, c) => { pos.push(x, y, z); col.push(c.r, c.g, c.b); };
-  // rock detail: per-column strata/crag shading (steep faces darker, a seeded lightness jitter), and a ragged snow line that
-  // thins on steep faces and blends at its edge (before: one flat colour + a hard white cut-off)
-  const ROCK = C0.clone().lerp(new T.Color("#4E5466"), 0.5), jit = j => ((((j * 2654435761) >>> 0) % 1000) / 1000 - 0.5);
-  const topCol = (i) => { const [xa, ya] = tops[i], j = i % Np, yb = tops[Math.min(N, i + 1)][1], yp = tops[Math.max(0, i - 1)][1];
-    const slope = Math.min(1, Math.abs(yb - yp) / (dx * 2) * 1.2), c = C1.clone();
-    if (amp >= 250) { c.lerp(ROCK, slope * 0.38); c.offsetHSL(0, 0, jit(j) * 0.06); }
-    if (snowAt != null) { const line = snowAt + jit(j + 7) * amp * 0.18 + slope * amp * 0.12;
-      if (ya > line) { if (slope > 0.62 && jit(j + 11) > -0.2) c.copy(C0).lerp(ROCK, 0.55); else c.copy(slope > 0.45 ? SNs : SN); } // steep crags stay bare rock above the snow line
-      else if (ya > line - amp * 0.08) c.lerp(SN, 0.55); }
-    return c; };
-  const tc = []; for (let i = 0; i <= N; i++) tc.push(topCol(i));
-  /* PRES 7b (art review): alpine layers get relief — each column's sun side (the sun is upper right: slopes falling to the
-     right) keeps bright snow with a warm rim at the crest, the shade side turns cool blue-grey, and a faceted mid row shows
-     rock ribs and couloirs under the snow (alternating depth so the key light models the faces). */
-  const RIM = new T.Color("#FFF7EA"), SHs = new T.Color("#9FB2CE"), RKs = ROCK.clone().multiplyScalar(0.82);
-  const sunSide = i => tops[Math.min(N, i + 1)][1] < tops[Math.max(0, i - 1)][1];
-  if (alp) for (let i = 0; i <= N; i++) { const c = tc[i], snowy = c.r > 0.86 && c.g > 0.86; if (sunSide(i)) { if (snowy) c.lerp(RIM, 0.6); } else c.lerp(snowy ? SHs : RKs, snowy ? 0.55 : 0.35); }
-  for (let i = 0; i < N; i++) {
-    const [xa, ya] = tops[i], [xb, yb] = tops[i + 1]; const mya = (ya + bot) / 2 + 60, myb = (yb + bot) / 2 + 60;
-    const ca = tc[i], cb = tc[i + 1];
-    const cm = C0.clone().lerp(C1, 0.55); if (amp >= 250) cm.offsetHSL(0, 0, jit(i % Np + 3) * 0.04);
-    if (alp) { // crest → faceted rib row → mid
-      const f = 0.4, qa = ya - (ya - mya) * f, qb = yb - (yb - myb) * f, ja = i % Np, jb = (i + 1) % Np;
-      const rib = (j, cTop, y) => { const c = cTop.clone(), k = jit(j + 23); if (y > snowAt - amp * 0.1) { if (k > 0.12) c.copy(ROCK).lerp(C0, 0.25).offsetHSL(0, 0, k * 0.08); else c.lerp(SHs, 0.25); } else c.lerp(ROCK, 0.5); return c; };
-      const ra = rib(ja, ca, qa), rb = rib(jb, cb, qb), za = -depth - 15 + (ja % 2 ? 26 : -26), zb = -depth - 15 + (jb % 2 ? 26 : -26);
-      push(xa, ya, -depth - 50, ca); push(xa, qa, za, ra); push(xb, yb, -depth - 50, cb);
-      push(xb, yb, -depth - 50, cb); push(xa, qa, za, ra); push(xb, qb, zb, rb);
-      push(xa, qa, za, ra); push(xa, mya, -depth + 20, cm); push(xb, qb, zb, rb);
-      push(xb, qb, zb, rb); push(xa, mya, -depth + 20, cm); push(xb, myb, -depth + 20, cm);
-    } else {
-    // upper band (tilted back so the sun lights it) + lower band
-    push(xa, ya, -depth - 50, ca); push(xa, mya, -depth + 20, cm); push(xb, yb, -depth - 50, cb);
-    push(xb, yb, -depth - 50, cb); push(xa, mya, -depth + 20, cm); push(xb, myb, -depth + 20, cm); }
-    push(xa, mya, -depth + 20, cm); push(xa, bot, -depth + 40, C0); push(xb, myb, -depth + 20, cm);
-    push(xb, myb, -depth + 20, cm); push(xa, bot, -depth + 40, C0); push(xb, bot, -depth + 40, C0);
-  }
-  const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new T.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
-  const m = new T.Mesh(g, amp >= 250 ? mountainMat(alp ? 0.24 : 0.42) : vc("lam")); m.frustumCulled = false; m.userData = { P, depth, tops, base, amp, alp }; return m;
+  if (mtn) { const n = (amp >= 600 ? 4 : 2) + Math.floor(pr() * 3); for (let k = 0; k < n; k++) peaks.push([pr(), 0.025 + pr() * (pr() < 0.4 ? 0.03 : 0.07), amp * (0.18 + pr() * 0.42), pr() < 0.5 ? 1 : 0]); }
+  const alp = mtn && snowAt != null; if (alp) for (const q of peaks) { q[1] *= 0.75; q[3] = 1; q[2] *= 1.15; }
+  const pk = u => { let v = 0; for (const [c, w, h, sharp] of peaks) { let d = Math.abs(u - c); d = Math.min(d, 1 - d) / w; v += h * (sharp ? Math.pow(Math.max(0, 1 - d * 0.5), 2.2) * (1 - 0.15 * Math.min(1, d)) : Math.exp(-d * d * 0.35)); } return v; };
+  // ridged octaves (integer frequencies per period ⇒ periodic); crest detail scales with the layer's size
+  const kr = lcg(seed * 31 + 7), oct = (list) => list.map((k, i) => [k, kr(), Math.pow(0.55, i)]);
+  const crestK = oct(mtn ? [5, 11, 23, 43, 79, 131] : [4, 9, 17, 31]), ribK = oct(mtn ? [7, 13, 27, 47] : [6, 13]);
+  const jagAt = j => jag ? jag * 0.35 * ((((j * 7919) % 13) / 13) - 0.5) : 0;
+  for (let i = 0; i <= N; i++) { const j = i % Np, u = j / Np, x = x0 + i * dx;
+    const y = base + amp * (0.5 + 0.5 * nz(x)) * (mtn ? 0.78 : 0.9) + pk(u) + amp * (mtn ? 0.26 : 0.12) * ridgedP(u, crestK) + jagAt(j); tops.push([x, y]); }
+  const bot = base - 900, R = mtn ? 8 : 4, ROCK = C0.clone().lerp(new T.Color("#5A5F72"), 0.35), HAZE = C1.clone().lerp(new T.Color("#EEF4FA"), mtn ? 0.42 : 0.25), COOL = new T.Color("#6F8CC0"), WARM = new T.Color("#FFF1D8");
+  let maxTop = -Infinity; for (const q of tops) maxTop = Math.max(maxTop, q[1]); const snowEff = snowAt != null ? Math.min(snowAt, base + (maxTop - base) * 0.6) : null; // snow always caps the highest third of a snowy range
+  const jit = j => ((((j * 2654435761) >>> 0) % 1000) / 1000 - 0.5);
+  const pos = [], col = [], idx = [], c = new T.Color();
+  for (let i = 0; i <= N; i++) { const j = i % Np, u = j / Np, [x, top] = tops[i], rib = ridgedP(u, ribK) - 0.45; // rib > 0: spur, < 0: couloir
+    const snowLine = snowEff != null ? snowEff + jit(j + 7) * amp * 0.1 + (rib < 0 ? rib * amp * 0.5 : rib * amp * 0.12) : Infinity;
+    for (let r = 0; r <= R; r++) { const t = Math.pow(r / R, 1.55), y = top - t * (top - bot);
+      const relief = (mtn ? amp * 0.34 : amp * 0.25) * rib * (1 - t * 0.7) * Math.min(1, (top - y) / 60 + 0.25);
+      const z = -depth - 50 * (1 - t) + 40 * t + relief;
+      pos.push(x, y, z);
+      // colour: crest light → foot dark, ribs lit rock, couloirs shade, snow above the noisy line, haze at the foot
+      c.copy(C1).lerp(C0, Math.min(1, t * 1.25));
+      if (mtn) { c.lerp(WARM, Math.max(0, rib) * 0.35 * (1 - t)); c.lerp(ROCK, Math.max(0, -rib) * 0.25 * (1 - t)); c.lerp(COOL, Math.max(0, -rib) * 0.35 + 0.1); c.offsetHSL(0, 0.04, jit(j * 3 + r) * 0.03); }
+      else c.offsetHSL(0, 0, rib * 0.05);
+      if (y > snowLine) { const k = Math.min(1, (y - snowLine) / (amp * 0.05 + 8)); c.lerp(rib < -0.05 ? SNs : SN, 0.35 + 0.65 * k); if (rib > 0.25 && jit(j + 11) > 0.1) c.lerp(ROCK, 0.45); }
+      else if (y > snowLine - amp * 0.06) c.lerp(SN, 0.3);
+      c.lerp(HAZE, Math.max(0, t - 0.45) * (mtn ? 0.95 : 0.6));
+      col.push(c.r, c.g, c.b);
+      if (i < N && r < R) { const a0 = i * (R + 1) + r, b0 = a0 + R + 1; idx.push(a0, a0 + 1, b0, b0, a0 + 1, b0 + 1); } } }
+  const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new T.Mesh(g, mountainMat(mtn ? (alp ? 0.24 : 0.42) : 1.0, mtn ? 1 : 0.5)); m.frustumCulled = false; m.userData = { P, depth, tops, base, amp, alp }; return m;
 }
 /* PRES 7 (t282u): atmospheric haze bands in front of the two far ridges (valley mist, tinted with the live fog colour every
    frame so time of day / world evolution carry over) and a per-level ridge phase so each level shows another stretch of the
@@ -1143,9 +1132,14 @@ function placeRidges(ridges, haze, camx, S, R, visW) {
 /* PRES 7: mountain layers keep ~60 % of their form through the distance fog (the haze bands carry the aerial perspective at
    their foot) — before, the fog washed the far peaks and snow caps out to a flat pale band. */
 /* PRES 7b: alpine (snow-capped) layers keep more of their value (fog × 0.24) so the near/far ranges separate in winter. */
-function mountainMat(k) { k = k || 0.42; const key = "mtn" + k; if (MAT.has(key)) return MAT.get(key); const m = new T.MeshLambertMaterial({ vertexColors: true });
-  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("#include <fog_fragment>", "#ifdef USE_FOG\n  #ifdef FOG_EXP2\n    float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );\n  #else\n    float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );\n  #endif\n  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor * " + k.toFixed(2) + " );\n#endif"); };
-  m.customProgramCacheKey = () => "dw-mtn-fog" + k.toFixed(2); MAT.set(key, m); return m; }
+function mountainMat(k, detail) { k = k == null ? 0.42 : k; detail = detail == null ? 1 : detail; const key = "mtn" + k + ":" + detail; if (MAT.has(key)) return MAT.get(key); const m = new T.MeshLambertMaterial({ vertexColors: true });
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = "varying vec3 vDwW;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n  vDwW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    // stor omgång fb: world-space micro detail — value-noise rock mottling, faint tilted strata, brighter sparkle-free snow
+    sh.fragmentShader = "varying vec3 vDwW;\nfloat dwH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat dwN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(dwH(i), dwH(i + vec2(1.0, 0.0)), f.x), mix(dwH(i + vec2(0.0, 1.0)), dwH(i + vec2(1.0, 1.0)), f.x), f.y); }\nfloat dwF(vec2 p){ return dwN(p) * 0.55 + dwN(p * 2.13 + 7.1) * 0.28 + dwN(p * 4.71 + 3.3) * 0.17; }\n" +
+      sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n  { vec2 wp = vDwW.xy * vec2(0.010, 0.016); float n = dwF(wp); float n2 = dwN(vDwW.xy * vec2(0.045, 0.07));\n    float strata = 0.5 + 0.5 * sin(vDwW.y * 0.09 + vDwW.x * 0.012 + n * 5.0);\n    float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); float snow = smoothstep(0.78, 0.9, lum);\n    float d = " + detail.toFixed(2) + ";\n    diffuseColor.rgb *= mix(1.0 + d * ((n - 0.5) * 0.22 + (n2 - 0.5) * 0.08 - strata * 0.05), 1.0 + d * (n - 0.5) * 0.06, snow); }")
+      .replace("#include <fog_fragment>", "#ifdef USE_FOG\n  #ifdef FOG_EXP2\n    float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );\n  #else\n    float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );\n  #endif\n  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor * " + k.toFixed(2) + " );\n#endif"); };
+  m.customProgramCacheKey = () => "dw-mtn2-" + k.toFixed(2) + ":" + detail.toFixed(2); MAT.set(key, m); return m; }
 function ridgeHeightAt(m, xWorld) { const { P, tops } = m.userData; const lx = xWorld - m.position.x; const x0 = tops[0][0], dx = tops[1][0] - x0; const i = Math.max(0, Math.min(tops.length - 2, Math.floor((lx - x0) / dx)));
   const u = (lx - tops[i][0]) / dx; return tops[i][1] + (tops[i + 1][1] - tops[i][1]) * u; }
 function canvasTex(w, h, draw) { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; }
@@ -1164,9 +1158,11 @@ function buildGV(R) {
      authored white-ish with flat shading and tinted per instance (species colour, variety jitter, aerial-perspective haze). */
   const HAZE = new T.Color("#CFE6F5"), hzOf = L => L === GV.near ? 0.1 : L === GV.mid2 ? 0.26 : 0.42; // tuned by the QA edge-contrast probe
   const inst = (geo, mat, n) => { const m = new T.InstancedMesh(geo, mat, n); m.frustumCulled = false; G.add(m); return m; };
-  const flat = new T.MeshLambertMaterial({ flatShading: true }), flatVC = new T.MeshLambertMaterial({ flatShading: true, vertexColors: true });
+  // stor omgång fb (t286u): broadleaf crowns were 20-face icosahedra with flat shading (faceted blocks). Now 80-face
+  // clumps with smooth sphere normals → rounded, soft-lit crowns (conifers/trunks unaffected by the extra detail).
+  const flat = new T.MeshLambertMaterial({ flatShading: true }), flatVC = new T.MeshLambertMaterial({ flatShading: false, vertexColors: true });
   const bark = "#5A3A22", bark2 = "#4A2E1C";
-  const cl = (x, y, z, sx, sy, sz, col, rx, ry, rz) => part(new T.IcosahedronGeometry(1, 0), trs(x, y, z, rx || 0, ry || 0, rz || 0, sx, sy == null ? sx : sy, sz == null ? sx : sz), col);
+  const cl = (x, y, z, sx, sy, sz, col, rx, ry, rz) => part(new T.IcosahedronGeometry(1, 1), trs(x, y, z, rx || 0, ry || 0, rz || 0, sx, sy == null ? sx : sy, sz == null ? sx : sz), col);
   const br = (x, y, z, len, yaw, pitch, r) => part(new T.CylinderGeometry(r || 0.05, (r || 0.05) * 0.55, len, 4), trs(x, y, z, pitch || 0, yaw || 0, 0), bark);
   const SPEC = {
     oak: { geo: shadeFoliage(merge([

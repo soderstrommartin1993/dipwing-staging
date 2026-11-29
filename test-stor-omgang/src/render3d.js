@@ -394,6 +394,10 @@ function init(stage, opts) {
   // Air-plankton: <=30 tiny dots in one instanced draw call; purely visual, no sim/state writes.
   R.creeps = new T.InstancedMesh(GEO.sphLo, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, depthWrite: false }), 30);
   R.creeps.frustumCulled = false; R.creeps.count = 0; R.fg.add(R.creeps);
+  // stor omgång fb (t286u "krypen syns knappt"): a soft additive glow halo per Kryp (same 30 slots, 1 more draw call)
+  R.creepGlow = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: R._glowTex || (R._glowTex = glowTexR()), color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, blending: T.AdditiveBlending }), 30);
+  R.creepGlow.frustumCulled = false; R.creepGlow.count = 0; R.fg.add(R.creepGlow);
+  initImpact();
   initTrailRibbon();
   R.ok = true;
   setQuality(R.quality);
@@ -1100,21 +1104,90 @@ function updateFeatherFx(S) {
     g.children[1].material.opacity = k * 0.9;
   }
 }
+/* stor omgång fb (t286u): Kryp were 2–3 px pale dots — invisible on a phone. Now a bright core (×2.4) with a dark ink
+   ring for contrast on light skies, plus an additive glow halo (×7) that pulses; the species colour is saturated toward
+   a warm yellow so it reads on every world. Visual only (pickup radius in creeps.js unchanged). */
+const _ccol = new T.Color(), _cwarm = new T.Color("#FFE45C");
+function glowTexR() { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.25, "rgba(255,255,255,0.55)"); g.addColorStop(0.6, "rgba(255,255,255,0.12)"); g.addColorStop(1, "rgba(255,255,255,0)");
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; }
 function updateCreepInstances(list, reducedMotion) {
-  const mesh = R.creeps; if (!mesh) return;
+  const mesh = R.creeps, glow = R.creepGlow; if (!mesh) return;
   const items = Array.isArray(list) ? list.slice(0, 30) : [];
   const proxy = R._creepProxy || (R._creepProxy = new T.Object3D());
-  mesh.count = items.length;
+  mesh.count = items.length; if (glow) glow.count = items.length;
   for (let i = 0; i < items.length; i++) {
-    const d = items[i], pulse = reducedMotion ? 1 : 0.92 + Math.sin((Number(d.age) || 0) * 4) * 0.08;
-    const r = Math.max(1.2, Math.min(3.2, Number(d.r) || 2.2)) * pulse;
-    proxy.position.set(Number(d.x) || 0, -(Number(d.y) || 0), 34);
+    const d = items[i], age = Number(d.age) || 0, pulse = reducedMotion ? 1 : 0.9 + Math.sin(age * 5 + i) * 0.12;
+    const r = Math.max(1.2, Math.min(3.2, Number(d.r) || 2.2)) * 2.4 * pulse;
+    const wob = reducedMotion ? 0 : Math.sin(age * 9 + i * 1.7) * 1.2;
+    proxy.position.set(Number(d.x) || 0, -(Number(d.y) || 0) + wob, 34);
     proxy.rotation.set(0, 0, 0); proxy.scale.set(r, r, r); proxy.updateMatrix();
     mesh.setMatrixAt(i, proxy.matrix);
-    mesh.setColorAt(i, new T.Color(d.color || "#d8fff0"));
+    _ccol.set(d.color || "#d8fff0").lerp(_cwarm, 0.55); mesh.setColorAt(i, _ccol);
+    if (glow) { const gr = r * (reducedMotion ? 6 : 6 + Math.sin(age * 3 + i) * 1.2); proxy.position.z = 33.5; proxy.scale.set(gr, gr, 1); proxy.updateMatrix(); glow.setMatrixAt(i, proxy.matrix); glow.setColorAt(i, _ccol); }
   }
   mesh.instanceMatrix.needsUpdate = true;
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  if (glow) { glow.instanceMatrix.needsUpdate = true; if (glow.instanceColor) glow.instanceColor.needsUpdate = true; }
+}
+/* stor omgång fb (Martin t290u): crash impact. At the collision point: an ink-outlined burst splat that pops in and STAYS
+   at that world position through the game-over screen (cleared when the next run starts), a quick shockwave ring, dust
+   puffs and ≤ 14 flying feathers (bird plumage blue + coral accents) that tumble down and come to rest on the ground.
+   Reduced motion: no ring, no puffs, no flying feathers — the static splat + 3 resting feathers. Presentation only: it
+   reads a view built from live presentation globals (never S, never the sim). ≤ 6 draw calls while visible. */
+const IMP_N = 14;
+function starBurstGeo(n, rIn, rOut, seed, col) { // triangle fan of an irregular n-point burst (vendored THREE has no ShapeGeometry)
+  const pos = [], cols = [], c = new T.Color(col || "#FFFFFF"); let sd = seed || 7; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  const pts = []; for (let i = 0; i < n * 2; i++) { const a = i / (n * 2) * Math.PI * 2 + (rnd() - 0.5) * 0.12, r = i % 2 ? rIn * (0.85 + rnd() * 0.3) : rOut * (0.75 + rnd() * 0.45); pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+  for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; pos.push(0, 0, 0, a[0], a[1], 0, b[0], b[1], 0); cols.push(c.r, c.g, c.b, c.r, c.g, c.b, c.r, c.g, c.b); }
+  const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new T.Float32BufferAttribute(cols, 3)); return g; }
+function ringGeo(seg) { const pos = []; for (let i = 0; i < seg; i++) { const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1), ri = 0.8;
+  pos.push(c0 * ri, s0 * ri, 0, c0, s0, 0, c1, s1, 0, c0 * ri, s0 * ri, 0, c1, s1, 0, c1 * ri, s1 * ri, 0); }
+  const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); return g; }
+function initImpact() {
+  const G = new T.Group(); G.name = "crash-impact"; G.visible = false; R.fg.add(G);
+  const mk = (geo, col, op, add) => { const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color: col, vertexColors: !!geo.getAttribute("color"), transparent: true, opacity: op, depthWrite: false, side: T.DoubleSide, blending: add ? T.AdditiveBlending : T.NormalBlending })); G.add(m); return m; };
+  const ink = mk(starBurstGeo(9, 0.5, 1.08, 11, "#1A1433"), 0xffffff, 1), outer = mk(starBurstGeo(9, 0.45, 0.98, 11, "#FFF6DE"), 0xffffff, 1);
+  const inner = mk(starBurstGeo(7, 0.3, 0.62, 29, "#FF7A55"), 0xffffff, 1), core = mk(starBurstGeo(6, 0.18, 0.34, 41, "#FFFFFF"), 0xffffff, 1);
+  const glow = mk(new T.PlaneGeometry(1, 1), "#FFF2C8", 0.7, true); glow.material.map = R._glowTex || (R._glowTex = glowTexR());
+  const ring = mk(ringGeo(40), "#FFFFFF", 0.9);
+  const puffs = new T.InstancedMesh(GEO.sphLo, new T.MeshBasicMaterial({ color: "#F4EEE2", transparent: true, opacity: 0.55, depthWrite: false }), 6); puffs.frustumCulled = false; G.add(puffs);
+  const fm = new T.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, side: T.DoubleSide, transparent: true, depthWrite: false });
+  const feathers = new T.InstancedMesh(R.featherGeo, fm, IMP_N); feathers.frustumCulled = false; G.add(feathers);
+  R.imp = { G, ink, outer, inner, core, glow, ring, puffs, feathers, key: null, seeds: [] };
+}
+const _io = new T.Object3D(), _ic = new T.Color();
+function updateImpact(S, o) {
+  const I = R.imp, v = o.impact; if (!I) return;
+  if (!v) { I.G.visible = false; I.key = null; return; }
+  I.G.visible = true;
+  const key = v.id; if (I.key !== key) { I.key = key; let sd = (Math.floor(v.y * 13 + v.x * 7) >>> 0) % 2147483646 + 1; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    I.seeds = []; for (let i = 0; i < IMP_N; i++) { const a = -Math.PI * 0.5 + (rnd() - 0.5) * Math.PI * 1.9; const sp = 90 + rnd() * 170; I.seeds.push({ vx: Math.cos(a) * sp - 40, vy: Math.sin(a) * sp - 60, spin: (rnd() - 0.5) * 9, s: 6 + rnd() * 5, ph: rnd() * 6.28, col: i % 4 === 3 ? 2 : i % 3 === 1 ? 1 : 0 }); }
+    I.spin = rnd() * 6.28; }
+  const t = Math.max(0, v.age), rm = !!o.rm, gyv = S.H - (S.groundH || 92) - 3, x = v.x, y = v.y, z = 36;
+  const size = v.ground ? 26 : 30, pop = rm ? 1 : t < 0.09 ? t / 0.09 * 1.25 : t < 0.2 ? 1.25 - (t - 0.09) / 0.11 * 0.25 : 1;
+  const sq = v.ground ? 0.55 : 1; // ground hit: a flattened splat on the turf
+  for (const [m, dz, k] of [[I.ink, 0, 1.0], [I.outer, 0.2, 1.0], [I.inner, 0.4, 1.0], [I.core, 0.6, 1.0]]) { m.position.set(x, -y, z + dz); m.rotation.set(0, 0, I.spin); m.scale.set(size * pop * k, size * pop * k * sq, 1); }
+  // settled mark: the coral + white heart fades a little after the hit, the ink burst stays crisp
+  const settle = rm ? 1 : Math.min(1, Math.max(0, (t - 0.25) / 0.6));
+  I.inner.material.opacity = 1 - settle * 0.25; I.core.material.opacity = 1 - settle * 0.45;
+  I.glow.position.set(x, -y, z - 0.5); const gs = size * 3.2 * (rm ? 0.8 : t < 0.15 ? 0.6 + t / 0.15 : 1.6 - Math.min(0.8, t * 0.9)); I.glow.scale.set(gs, gs, 1); I.glow.material.opacity = rm ? 0.35 : Math.max(0.22, 0.85 - t * 0.9);
+  I.ring.visible = !rm && t < 0.45; if (I.ring.visible) { const k = t / 0.45, r = size * (0.9 + k * 2.6); I.ring.position.set(x, -y, z + 0.8); I.ring.scale.set(r, r * sq, 1); I.ring.material.opacity = 0.9 * (1 - k); }
+  I.puffs.count = rm || t > 1.2 ? 0 : 6;
+  for (let i = 0; i < I.puffs.count; i++) { const a = i / 6 * Math.PI * 2 + I.spin, k = Math.min(1, t / 0.9), r = size * (0.6 + k * 1.6); _io.position.set(x + Math.cos(a) * r, -y + Math.sin(a) * r * sq, z - 1); _io.rotation.set(0, 0, 0); _io.scale.setScalar(size * 0.28 * (1 + k) * (1 - k * 0.6)); _io.updateMatrix(); I.puffs.setMatrixAt(i, _io.matrix); }
+  I.puffs.material.opacity = 0.55 * (1 - Math.min(1, t / 1.2)); I.puffs.instanceMatrix.needsUpdate = true;
+  // feathers: ballistic with air drag + flutter, come to rest on the ground and stay (part of the persistent mark)
+  const pal = (o.bird && o.bird.pal) || ["#3B4CC0", "#232B7A", "#4F63E0", "#1C2266", "#FFF1DC", "#FF6B4A"];
+  const cols = [pal[0], pal[2], pal[5] || "#FF6B4A"], nF = rm ? 3 : IMP_N; I.feathers.count = nF;
+  for (let i = 0; i < nF; i++) { const sd = I.seeds[i]; let fx, fy, rz, rx;
+    if (rm) { fx = x + (i - 1) * 16; fy = gyv - 2; rz = 0.15 + i * 0.5; rx = 1.1; }
+    else { const tt = Math.min(t, 3.2), drag = 2.2, e = (1 - Math.exp(-drag * tt)) / drag, fall = 70; // terminal fall ≈ 70 px/s (feathers float)
+      fx = x + sd.vx * e; fy = y + sd.vy * e + fall * (tt - e) + Math.sin(tt * 4 + sd.ph) * 6 * Math.min(1, tt);
+      const landed = fy >= gyv - 2; if (landed) fy = gyv - 2;
+      rz = landed ? sd.ph : sd.ph + tt * sd.spin; rx = landed ? 1.2 : Math.sin(tt * 6 + sd.ph) * 0.9; }
+    _io.position.set(fx, -fy, z + 1 + i * 0.01); _io.rotation.set(rx, 0, rz); _io.scale.set(sd.s * 1.25, sd.s * 0.8, sd.s * 0.6); _io.updateMatrix(); I.feathers.setMatrixAt(i, _io.matrix);
+    _ic.set(cols[sd.col]); I.feathers.setColorAt(i, _ic); }
+  I.feathers.instanceMatrix.needsUpdate = true; if (I.feathers.instanceColor) I.feathers.instanceColor.needsUpdate = true;
 }
 /* stor omgång: premium flight trail – one world-space ribbon (1 draw call) that follows the bird's real path.
    Default ribbon = the scarf colour, faint; shop trails = their colour; trail_rainbow = six colour lanes.
@@ -1534,6 +1607,7 @@ function frame(S, o) {
   updateCreepInstances(o.creeps, o.rm);
   updateTrailRibbon(S, o);
   R.rmFx = !!o.rm; R.fxBird = o.bird; updateFeatherFx(S);
+  try { updateImpact(S, o); } catch (e) { R.impError = String(e && e.message || e); }
   if (H.after) H.after(S, o);
   updateBossScene(window.DipwingBossView, o.rm);
   const gl = R.gl;
@@ -1590,7 +1664,8 @@ function dispose() {
   R.ok = false;
 }
 
-window.Render3D = { VERSION, K, KX, supported, init, resize, frame, setQuality, debugBounds, info, dispose,
+function impactInfo() { const I = R.imp; return I ? { visible: I.G.visible, feathers: I.feathers.count, ring: I.ring.visible, puffs: I.puffs.count, x: I.ink.position.x, y: -I.ink.position.y } : null; }
+window.Render3D = { VERSION, K, KX, supported, init, resize, frame, setQuality, debugBounds, info, dispose, impactInfo,
   EQUIP, BIRD_SPECS, makeBird, buildScarf, wingCycle, birdMetrics, _R: R,
   /* studio/r2 add-on surface (read-only helpers + the step table) */
   _H: H, _lib: { T, lam, basic, GEO, slab, bez, lcg, wrapX, placeExact, placeFront, palFor, equip, disposeTree, gradTex, glowTex, toGame, meshBounds, INK, DC } };

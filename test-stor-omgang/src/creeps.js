@@ -38,8 +38,11 @@
     var el = document.getElementById("creepRunCount");
     if (!el) return;
     var english = !!(window.I18N && I18N.lang === "en");
-    el.textContent = "✦ " + (english ? "Gnats " : "Kryp ") + runCollected;
+    var prev = Number(el.getAttribute("data-n") || 0);
+    el.innerHTML = '<span class="ck-star" aria-hidden="true">✦</span>' + (english ? "Gnats" : "Kryp") + " <b>" + runCollected + "</b>";
+    el.setAttribute("data-n", String(runCollected));
     el.hidden = false;
+    if (runCollected > prev) { el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); clearTimeout(el._bumpT); el._bumpT = setTimeout(function () { el.classList.remove("bump"); }, 260); }
     el.setAttribute("aria-label", (english ? "Air plankton collected this run: " : "Kryp uppätna denna runda: ") + runCollected);
     el.title = english ? "Air plankton collected" : "Kryp uppätna";
   }
@@ -140,7 +143,7 @@
       var d = dots[i], pulse = reduced ? 1 : 0.78 + Math.sin(d.age * 4 + d.phase) * 0.16;
       ctx.globalAlpha = 0.62 * pulse; ctx.fillStyle = d.color;
       ctx.shadowColor = d.color; ctx.shadowBlur = 8;
-      ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(d.x, d.y, d.r * 2, 0, Math.PI * 2); ctx.fill();
       ctx.shadowBlur = 0; ctx.globalAlpha = 0.75; ctx.fillStyle = "#fff";
       ctx.beginPath(); ctx.arc(d.x - 0.5, d.y - 0.7, Math.max(0.6, d.r * 0.35), 0, Math.PI * 2); ctx.fill();
     }

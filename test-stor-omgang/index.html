@@ -435,6 +435,13 @@
   #featherPill:active{transform:scale(.94);}
   #creepRunCount{position:absolute;top:calc(126px + env(safe-area-inset-top));left:12px;background:#172d43d9;color:#e8f7ff;border:1.5px solid #c4e8f4aa;border-radius:999px;padding:5px 10px;font-size:11px;font-weight:900;letter-spacing:.3px;backdrop-filter:blur(6px);}
   body.r3d-ui #creepRunCount{background:linear-gradient(145deg,rgba(31,39,91,.88),rgba(26,20,51,.76));border-color:#dff6ff;box-shadow:0 3px 0 rgba(26,20,51,.7);}
+  /* stor omgång fb (t286u "krypen syns knappt"): readable Kryp pill — bigger type, glowing yellow star, pop on every catch */
+  #creepRunCount{font-size:14px;padding:6px 12px 6px 10px;color:#fff;border:2px solid #FFE45C;background:linear-gradient(145deg,rgba(26,20,51,.92),rgba(44,36,96,.88));box-shadow:0 3px 0 rgba(26,20,51,.75),0 0 0 2px rgba(255,228,92,.18);text-shadow:0 1px 0 rgba(0,0,0,.45);transform-origin:left center;transition:transform .18s cubic-bezier(.2,1.6,.4,1),box-shadow .25s;}
+  body.r3d-ui #creepRunCount{border-color:#FFE45C;}
+  #creepRunCount .ck-star{color:#FFE45C;text-shadow:0 0 6px rgba(255,228,92,.95);margin-right:3px;}
+  #creepRunCount b{font-weight:900;font-size:15px;color:#FFE45C;margin-left:2px;}
+  #creepRunCount.bump{transform:scale(1.22);box-shadow:0 3px 0 rgba(26,20,51,.75),0 0 16px 4px rgba(255,228,92,.75);}
+  body.reduced-motion #creepRunCount{transition:none;} body.reduced-motion #creepRunCount.bump{transform:none;}
   .creep-collection{margin:12px 0;padding:12px;border:1.5px solid #9fc4d8;border-radius:16px;background:linear-gradient(145deg,#f3fbff,#e9f2ff);text-align:left;}
   .creep-collection h3{margin:0 0 4px;font-size:15px;color:#243b55;}
   .creep-collection p{margin:0 0 9px;font-size:11px;color:#53687c;}
@@ -679,16 +686,38 @@
     body.r3d-ui .btn,body.r3d-ui .overlay .card{transform:none !important;transition:none !important;}
   }
 
-  #dipwingLoading{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;
-    background:radial-gradient(ellipse at 50% 38%,#385b74 0%,#1c3451 48%,#101b32 100%);color:#fff;
-    opacity:1;transition:opacity .22s ease;pointer-events:auto}
+  /* stor omgång fb (Martin t288u/t291u): boot screen = official logo + real loading bar. Covers the page until the 3D menu
+     has drawn (2D is never shown at start). Sky colours = the 3D menu sky (Green Valley). Presentation only. */
+  #dipwingLoading{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:linear-gradient(180deg,#5E9FE0 0%,#8CC3F0 38%,#C9E5F6 70%,#F3EEDB 100%);color:#1A1433;
+    opacity:1;transition:opacity .38s ease;pointer-events:auto;overflow:hidden}
   #dipwingLoading[hidden]{display:none}
   #dipwingLoading.is-leaving{opacity:0;pointer-events:none}
-  #dipwingLoading .load-inner{display:flex;flex-direction:column;align-items:center;gap:12px;padding:24px}
-  #dipwingLoading svg{width:118px;height:92px;overflow:visible}
-  #dipwingLoading .load-brand{font:900 36px/1 "Baloo 2","Nunito",system-ui,sans-serif;letter-spacing:.4px}
-  #dipwingLoading .load-status{font:800 14px/1.2 "Nunito",system-ui,sans-serif;letter-spacing:1.5px;color:#d6e7ee}
-  @media(prefers-reduced-motion:reduce){#dipwingLoading{transition:none}#dipwingLoading svg{animation:none!important}}
+  #dipwingLoading .load-glow{position:absolute;left:50%;top:40%;width:150vmin;height:150vmin;transform:translate(-50%,-50%);
+    background:radial-gradient(circle,rgba(255,250,228,.85) 0%,rgba(255,250,228,.25) 30%,rgba(255,250,228,0) 60%);pointer-events:none}
+  #dipwingLoading .load-cloud{position:absolute;height:9vmin;min-height:34px;aspect-ratio:3.2;border-radius:999px;background:#fff;opacity:.75;
+    box-shadow:2.4vmin -2.4vmin 0 .4vmin #fff,-2vmin -1.2vmin 0 .2vmin #fff;filter:drop-shadow(0 3px 0 rgba(120,150,190,.25))}
+  #dipwingLoading .load-cloud.c1{left:-6%;top:14%;animation:dwCloud 14s linear infinite}
+  #dipwingLoading .load-cloud.c2{right:-8%;top:66%;transform:scale(.8);animation:dwCloud 18s linear infinite reverse}
+  #dipwingLoading .load-inner{position:relative;display:flex;flex-direction:column;align-items:center;width:100%;padding:0 6vw;box-sizing:border-box;margin-top:-10vh}
+  #dipwingLoading picture,#dipwingLoading .load-logo{display:block;width:min(92vw,560px);height:auto;max-height:42vh;object-fit:contain}
+  #dipwingLoading .load-logo{filter:drop-shadow(0 10px 18px rgba(26,20,51,.28));animation:dwLogoIn .6s cubic-bezier(.2,1.4,.4,1) both,dwLogoBob 2.8s ease-in-out .6s infinite}
+  #dipwingLoading .load-foot{position:absolute;left:0;right:0;bottom:calc(9vh + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:12px;padding:0 10vw}
+  #dipwingLoading .load-bar{position:relative;width:min(78vw,340px);height:20px;border-radius:999px;background:rgba(26,20,51,.18);
+    box-shadow:inset 0 2px 0 rgba(26,20,51,.22),0 2px 0 rgba(255,255,255,.7);border:3px solid #1A1433;overflow:hidden}
+  #dipwingLoading .load-fill{position:absolute;left:0;top:0;bottom:0;width:4%;border-radius:999px;
+    background:linear-gradient(180deg,#FFB27A 0%,#FF7A55 55%,#E8553C 100%);box-shadow:inset 0 3px 0 rgba(255,255,255,.45);transition:width .35s ease}
+  #dipwingLoading .load-fill::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,rgba(255,255,255,.22) 0 10px,rgba(255,255,255,0) 10px 20px);animation:dwStripes 0.9s linear infinite}
+  #dipwingLoading .load-bird{position:absolute;top:50%;width:30px;height:24px;margin:-14px 0 0 -16px;left:4%;transition:left .35s ease;animation:dwFlap .5s ease-in-out infinite alternate}
+  #dipwingLoading .load-status{font:900 15px/1.25 "Nunito",system-ui,sans-serif;letter-spacing:.3px;color:#1A1433;text-shadow:0 1px 0 rgba(255,255,255,.8);min-height:19px;text-align:center;transition:opacity .2s}
+  #dipwingLoading .load-status.swap{opacity:0}
+  @keyframes dwLogoIn{from{opacity:0;transform:scale(.82) translateY(14px)}to{opacity:1;transform:none}}
+  @keyframes dwLogoBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+  @keyframes dwStripes{from{background-position:0 0}to{background-position:22px 0}}
+  @keyframes dwFlap{from{transform:translateY(-2px) rotate(-6deg)}to{transform:translateY(2px) rotate(4deg)}}
+  @keyframes dwCloud{from{translate:0 0}to{translate:30vw 0}}
+  @media(max-height:600px){#dipwingLoading .load-foot{bottom:calc(6vh + env(safe-area-inset-bottom))}#dipwingLoading .load-logo{max-height:38vh}}
+  @media(prefers-reduced-motion:reduce){#dipwingLoading{transition:opacity .2s linear}#dipwingLoading *{animation:none!important;transition:none!important}#dipwingLoading .load-fill{transition:width .2s linear!important}}
 
   /* ===== stor omgång: Nivåer-navet, svårighetsval, Hardcore, kraschcitat (presentation only) ===== */
   #levelsOv .card.wide{max-width:560px;}
@@ -1039,15 +1068,21 @@
 </head>
 <body>
 <div id="dipwingLoading" role="status" aria-live="polite" data-enabled="1">
+  <div class="load-glow" aria-hidden="true"></div>
+  <div class="load-cloud c1" aria-hidden="true"></div><div class="load-cloud c2" aria-hidden="true"></div>
   <div class="load-inner">
-    <svg viewBox="0 0 160 120" aria-hidden="true">
-      <path d="M18 73 C42 28 84 18 126 42 C104 43 92 54 82 72 C63 88 38 91 18 73Z" fill="#3974cf" stroke="#172d60" stroke-width="5" stroke-linejoin="round"/>
-      <path d="M46 67 C68 44 96 36 122 43 C100 52 86 66 73 86 C61 85 52 78 46 67Z" fill="#6fa9f0" stroke="#234c91" stroke-width="3"/>
-      <path d="M92 63 C109 55 128 56 145 65 C129 67 116 77 105 91 C98 84 94 74 92 63Z" fill="#ff765f" stroke="#a94342" stroke-width="3"/>
-      <path d="M117 48 L143 41 L131 58Z" fill="#f5c65d" stroke="#9b6b32" stroke-width="2"/>
-      <circle cx="105" cy="42" r="4.2" fill="#fff"/><circle cx="106" cy="42" r="2" fill="#14213d"/>
-    </svg>
-    <div class="load-brand">Dipwing</div>
+    <picture><source srcset="assets/dipwing-logo.webp" type="image/webp"><img class="load-logo" src="assets/dipwing-logo.png" width="1024" height="399" alt="Dipwing" decoding="async" fetchpriority="high"></picture>
+  </div>
+  <div class="load-foot">
+    <div class="load-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="4" id="dipwingLoadingBar">
+      <div class="load-fill" id="dipwingLoadingFill"></div>
+      <svg class="load-bird" id="dipwingLoadingBird" viewBox="0 0 160 120" aria-hidden="true">
+        <path d="M18 73 C42 28 84 18 126 42 C104 43 92 54 82 72 C63 88 38 91 18 73Z" fill="#3974cf" stroke="#172d60" stroke-width="8" stroke-linejoin="round"/>
+        <path d="M92 63 C109 55 128 56 145 65 C129 67 116 77 105 91 C98 84 94 74 92 63Z" fill="#ff765f" stroke="#a94342" stroke-width="5"/>
+        <path d="M117 48 L143 41 L131 58Z" fill="#f5c65d" stroke="#9b6b32" stroke-width="3"/>
+        <circle cx="105" cy="42" r="6" fill="#fff"/><circle cx="106" cy="42" r="3" fill="#14213d"/>
+      </svg>
+    </div>
     <div class="load-status" id="dipwingLoadingText">Laddar…</div>
   </div>
 </div>

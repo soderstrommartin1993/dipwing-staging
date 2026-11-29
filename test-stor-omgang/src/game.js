@@ -6075,8 +6075,9 @@ function update(dt) {
     const gy = S.H - S.groundH;
     if (S.bird.y >= gy - 12) {
       S.bird.y = gy - 12;
-      if (S.deathT > 0.35 && overOv.hidden) showGameOver();
-    } else if (S.deathT > 1.4 && overOv.hidden) showGameOver();
+      // storomg.3: in 3D the card waits ~0.4 s longer so the crash splash + feathers are seen first (presentation only)
+      if (S.deathT > (R3D.active ? 0.75 : 0.35) && overOv.hidden) showGameOver();
+    } else if (S.deathT > (R3D.active ? 1.8 : 1.4) && overOv.hidden) showGameOver();
     return;
   }
 
@@ -7351,7 +7352,8 @@ function r3dOverlay(shx, shy) {
   // Creeps are rendered by the single 3D InstancedMesh when R3D is active.
   drawAmbientFront(w, h);
   drawCrashMarks();
-  try { if (window.GapsSocial) GapsSocial.draw(ctx, S); } catch (e) {}
+  // storomg.3 (Martin t297u "den här lilla ikonen stör"): the own-best ghost is a flat 2D blob (grey oval + dot) that floats
+  // mid-air over the 3D scene and reads as a stray icon. Not drawn in 3D; the 2D fallback keeps it. Presentation only.
   drawParticles();
   drawPopups();
   if (R3D.hitbox) r3dDrawHitboxes(true);

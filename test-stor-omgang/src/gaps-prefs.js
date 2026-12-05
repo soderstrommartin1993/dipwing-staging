@@ -17,7 +17,8 @@ const defaults = () => ({
   exportHintAt: 0,
   exportHintDismissed: false,
   lastExportAt: 0,
-  trailerSeen: false
+  trailerSeen: false,
+  guides: false // stor polish: assist – show flight-path / gap guides everywhere
 });
 function load() {
   try {

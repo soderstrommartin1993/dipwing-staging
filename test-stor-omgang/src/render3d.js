@@ -626,7 +626,7 @@ function newGate() {
   R.fg.add(g); R.gates.push(e);
   return e;
 }
-const PAIR = { classic: 1, drift: 1, pulse: 1, weave: 1, narrow: 1, swinglog: 1, icicle: 1, coconut: 1, crystal: 1, bumble: 1, lantern: 1 }; // swinglog/icicle/coconut/crystal: corridorHit = the whole column is solid in the sim, so the 3D body is solid too
+const PAIR = { classic: 1, drift: 1, pulse: 1, weave: 1, narrow: 1, swinglog: 1, icicle: 1, coconut: 1, crystal: 1, bumble: 1, lantern: 1, jaws: 1, slider: 1, tunnel: 1, choice: 1, orbit: 1, rotor: 1 }; // swinglog/icicle/coconut/crystal: corridorHit = the whole column is solid in the sim, so the 3D body is solid too
 /* premium pass (Martin t221u): pipe material = the world's gate colour × a baked cylinder-shading map (soft dark edges, lit
    left third, faint fluting) so the box pillars read as rounded, finished pipes. Same boxes, same exact silhouettes. */
 let PIPE_TEX = null;
@@ -836,9 +836,9 @@ function updateGates(S, o) {
       }
       // gap lanterns on the band fronts (projected centre = the 2D lantern position)
       const lz = 33;
-      if (top > 0) { const l = e.lamps[0]; l.visible = true; l.material = lampMat; l.scale.setScalar(4.2); l.position.set(x + w / 2 - KX * lz, -(top - 11) + K * lz, lz); }
-      if (bot < gy) { const l = e.lamps[1]; l.visible = true; l.material = lampMat; l.scale.setScalar(4.2); l.position.set(x + w / 2 - KX * lz, -(bot + 11) + K * lz, lz); }
-      if (ob.fam === "narrow" && ob.gapY2 != null) {
+      if (top > 0) { const l = e.lamps[0]; l.visible = true; l.material = lampMat; l.scale.setScalar(2.6); l.position.set(x + w / 2 - KX * lz, -(top - 11) + K * lz, lz); }
+      if (bot < gy) { const l = e.lamps[1]; l.visible = true; l.material = lampMat; l.scale.setScalar(2.6); l.position.set(x + w / 2 - KX * lz, -(bot + 11) + K * lz, lz); }
+      if ((ob.fam === "narrow" || (ob.fam === "choice" && !ob.single)) && ob.gapY2 != null) { // stor polish: Vägval reuses the two-opening body
         const top2 = ob.gapY2 - (ob.gap2 || ob.gap) / 2, bot2 = ob.gapY2 + (ob.gap2 || ob.gap) / 2;
         for (const i of [4, 5, 6]) e.inner[i].material = (i === 5 ? gateMat : bandMat);
         if (bot + 12 < top2 - 12) placeRimmed(e, 5, x, x + w, bot + 12, top2 - 12, 26, hi);
@@ -1319,8 +1319,9 @@ function ensureHaz() {
   HAZ.iceHull = new T.MeshBasicMaterial({ color: new T.Color("#2E4A63"), side: T.BackSide });
   HAZ.iceLedge = hazMat("#BFE3F8", { emissive: new T.Color("#3E86B8"), emissiveIntensity: 0.25 });
   HAZ.snowM = hazMat("#FFFFFF", { emissive: new T.Color("#9CC4E6"), emissiveIntensity: 0.3 });
-  HAZ.xtalM = new T.MeshLambertMaterial({ color: new T.Color("#B47FE8"), emissive: new T.Color("#5B2AA8"), emissiveIntensity: 0.6, flatShading: true });
-  HAZ.xtalHi = new T.MeshLambertMaterial({ color: new T.Color("#F1E4FF"), emissive: new T.Color("#B47FE8"), emissiveIntensity: 0.9, flatShading: true });
+  // stor polish (Martin t299u "vad är saken på röret"): Kristallpuls is a HAZARD – hot red-magenta + dark spikes, never a pickup-gem lilac
+  HAZ.xtalM = new T.MeshLambertMaterial({ color: new T.Color("#E0245E"), emissive: new T.Color("#7A0830"), emissiveIntensity: 0.6, flatShading: true });
+  HAZ.xtalHi = new T.MeshLambertMaterial({ color: new T.Color("#2A0E1E"), emissive: new T.Color("#5A0A22"), emissiveIntensity: 0.5, flatShading: true });
   HAZ.pulseM = new T.MeshBasicMaterial({ color: new T.Color("#FFE38A"), transparent: true, opacity: 0.28, depthWrite: false, blending: T.AdditiveBlending });
   HAZ.windTex = windTex;
   HAZ.gustUp = new T.Color("#3FD9A8"); HAZ.gustDn = new T.Color("#F2A33A");
@@ -1369,8 +1370,11 @@ function newXtal() {
   const s1 = new T.Mesh(HGEO.cone6, HAZ.xtalHi); s1.position.set(0.62, -0.1, 0.1); s1.scale.set(0.24, 0.8, 0.24); s1.rotation.z = -0.5;
   const s2 = new T.Mesh(HGEO.cone6, HAZ.xtalHi); s2.position.set(-0.6, -0.15, -0.1); s2.scale.set(0.2, 0.65, 0.2); s2.rotation.z = 0.55;
   core.add(body, up, dn, s1, s2);
-  const aura = new T.Mesh(GEO.sphLo, HAZ.pulseM.clone()); aura.material.blending = T.AdditiveBlending;
-  g.add(core, aura); R.fg.add(g); return { g, core, aura, used: false };
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, sp = new T.Mesh(HGEO.cone6, HAZ.xtalHi); sp.position.set(Math.cos(a) * 0.95, Math.sin(a) * 0.95, 0); sp.scale.set(0.22, 0.75, 0.22); sp.rotation.z = a - Math.PI / 2; core.add(sp); } // mine spikes
+  const aura = new T.Mesh(GEO.sphLo, HAZ.pulseM.clone()); aura.material.blending = T.AdditiveBlending; aura.material.color.set("#FF3D5A");
+  const ring = new T.Mesh(GEO.box, basic("#FF3D5A", { transparent: true, opacity: 0.0, depthWrite: false })); // danger-radius outline (ring of thin boxes)
+  const rings = []; for (let i = 0; i < 16; i++) { const m = new T.Mesh(GEO.box, ring.material); g.add(m); rings.push(m); }
+  g.add(core, aura); R.fg.add(g); return { g, core, aura, rings, used: false };
 }
 function newGust() {
   ensureHaz();
@@ -1482,14 +1486,146 @@ function updateBanorHazards(S, ob, O, tm) {
   }
   return false;
 }
+/* stor polish (Martin t299u): 3D models for the six new families (jaws, slider, tunnel, choice, orbit, rotor). Decoration
+   only; every pose comes from OBSTACLES.<fam> helpers on the render copy, so Sim = live = 3D. Each world gets its own
+   material set so the same mechanic reads as that world's thing: Sommaräng timber + leaf, Tropik bamboo + coral,
+   Solnedgång harbour steel + hazard orange, Vinter ice, Magi crystal + neon. */
+const N6 = { jaws: [], slider: [], tunnel: [], choice: [], orbit: [], rotor: [], th: null };
+function n6Theme(wk) {
+  ensureHaz();
+  if (!N6.th) {
+    const L = (c, e, i, extra) => new T.MeshLambertMaterial(Object.assign({ color: new T.Color(c), emissive: new T.Color(e), emissiveIntensity: i }, extra || {}));
+    N6.th = {
+      meadow: { main: HAZ.barkM, acc: L("#5FA83A", "#1E4A10", 0.45), tip: L("#F4F0E6", "#5A4A30", 0.35), glow: "#FFE27A" },
+      tropic: { main: L("#D8C070", "#5A4A18", 0.45), acc: L("#FF8C69", "#7A2A18", 0.5), tip: L("#FFF3E0", "#7A5A40", 0.35), glow: "#7CFFE0" },
+      sunset: { main: L("#4A505C", "#1A1C22", 0.45), acc: L("#FF8A2A", "#7A3008", 0.6), tip: L("#C8CCD4", "#3A3C44", 0.4), glow: "#FFC23A" },
+      winter: { main: HAZ.iceM, acc: L("#BFE3F8", "#3E86B8", 0.35), tip: L("#FFFFFF", "#9CC4E6", 0.4, { flatShading: true }), glow: "#7CFFB2" },
+      magic: { main: L("#6B4C9A", "#3A1E6A", 0.7, { flatShading: true }), acc: L("#D4A6FF", "#8A4AE8", 0.9, { flatShading: true }), tip: L("#FFE9FF", "#FF7CF0", 0.8, { flatShading: true }), glow: "#FF7CF0" }
+    };
+  }
+  return N6.th[wk] || N6.th.meadow;
+}
+const n6P = (m, x, y, z) => m.position.set(x - KX * z, -y + K * z, z); // front-plane projection (same as the gate decals)
+function n6Group(list) { const g = new T.Group(); R.fg.add(g); return g; }
+function newJaws() {
+  const g = n6Group(), teeth = [];
+  for (let i = 0; i < 12; i++) { const m = new T.Mesh(GEO.cone4, HAZ.ironM); g.add(m); teeth.push(m); }
+  const warn = [0, 1].map(() => { const m = new T.Mesh(GEO.box, new T.MeshBasicMaterial({ color: new T.Color("#FF4A3A"), transparent: true, opacity: 0, depthWrite: false })); g.add(m); return m; });
+  return { g, teeth, warn, used: false };
+}
+function newSlider() {
+  const g = n6Group(), frame = [], rails = [];
+  const fm = new T.MeshBasicMaterial({ color: new T.Color("#7CE8FF"), transparent: true, opacity: 0.4, depthWrite: false });
+  for (let i = 0; i < 4; i++) { const m = new T.Mesh(GEO.box, fm); g.add(m); frame.push(m); }
+  for (let i = 0; i < 2; i++) { const m = new T.Mesh(GEO.box, HAZ.ironM); g.add(m); rails.push(m); }
+  const chev = new T.Mesh(GEO.cone4, fm); g.add(chev);
+  return { g, frame, rails, chev, fm, used: false };
+}
+function newTunnel() {
+  const g = n6Group(), steps = [], lips = [];
+  for (let i = 0; i < 6; i++) { const m = new T.Mesh(GEO.box, HAZ.ironM); const l = new T.Mesh(GEO.box, HAZ.ironM); g.add(m, l); steps.push(m); lips.push(l); }
+  return { g, steps, lips, used: false };
+}
+function newChoice() {
+  const g = n6Group(), stripes = [];
+  const slab = new T.Mesh(GEO.box, HAZ.ironM); g.add(slab);
+  for (let i = 0; i < 3; i++) { const m = new T.Mesh(GEO.box, HAZ.ironM); g.add(m); stripes.push(m); }
+  const lamps = [0, 1].map(() => { const m = new T.Mesh(GEO.sphLo, new T.MeshBasicMaterial({ color: new T.Color("#5CF08A") })); g.add(m); return m; });
+  return { g, slab, stripes, lamps, used: false };
+}
+function newOrbit() {
+  const g = n6Group(), balls = [], spikes = [], track = [];
+  for (let b = 0; b < 2; b++) { const m = new T.Mesh(GEO.sph, HAZ.ironM); g.add(m); balls.push(m);
+    for (let i = 0; i < 6; i++) { const s = new T.Mesh(GEO.cone4, HAZ.ironM); g.add(s); spikes.push(s); } }
+  const tm = new T.MeshBasicMaterial({ color: new T.Color("#FFFFFF"), transparent: true, opacity: 0.22, depthWrite: false });
+  for (let i = 0; i < 24; i++) { const m = new T.Mesh(GEO.box, tm); g.add(m); track.push(m); }
+  return { g, balls, spikes, track, tm, used: false };
+}
+function newRotor() {
+  const g = n6Group();
+  const arm = new T.Mesh(GEO.box, HAZ.ironM), edge = new T.Mesh(GEO.box, HAZ.ironM), hub = new T.Mesh(GEO.cyl10, HAZ.ironM), tip = new T.Mesh(GEO.sphLo, HAZ.ironM);
+  const ghost = new T.Mesh(GEO.box, new T.MeshBasicMaterial({ color: new T.Color("#FF8A5A"), transparent: true, opacity: 0.12, depthWrite: false }));
+  g.add(ghost, arm, edge, hub, tip);
+  return { g, arm, edge, hub, tip, ghost, used: false };
+}
+function updateNew6(S, ob, O, tm) {
+  const f = ob.fam;
+  if (!N6[f] || !O[f]) return false;
+  const th = n6Theme(S.worldKey || "meadow"), cx = ob.x + ob.w / 2;
+  if (f === "jaws") {
+    const e = take(N6.jaws, newJaws), top = ob.gapY - ob.gap / 2, bot = ob.gapY + ob.gap / 2, n = 6, tw = (ob.w - 6) / n;
+    for (let i = 0; i < 12; i++) {
+      const m = e.teeth[i], up = i >= n, k = i % n, tx = ob.x + 3 + tw * (k + 0.5), ty = up ? bot - 8 : top + 8;
+      m.material = th.tip; n6P(m, tx, ty, 36); m.scale.set(tw * 0.62, 20, 7); m.rotation.set(0, Math.PI / 4, up ? 0 : Math.PI);
+    }
+    const hot = ob.warnOn || ob.state === "close" || ob.state === "shut";
+    for (let s = 0; s < 2; s++) { const w = e.warn[s]; n6P(w, cx, s ? bot - 2 : top + 2, 38); w.scale.set(ob.w - 4, 4, 2);
+      w.material.opacity = hot ? 0.45 + 0.4 * Math.abs(Math.sin(tm * 14)) : 0; }
+    return true;
+  }
+  if (f === "slider") {
+    const e = take(N6.slider, newSlider), other = ob.f < 0.5 ? ob.baseY + ob.amp : ob.baseY, h = ob.gap - 8;
+    const y0 = Math.min(ob.baseY, ob.baseY + ob.amp) - ob.gap / 2, y1 = Math.max(ob.baseY, ob.baseY + ob.amp) + ob.gap / 2;
+    e.fm.color.set(th.glow); e.fm.opacity = ob.warnOn ? 0.55 + 0.35 * Math.abs(Math.sin(tm * 14)) : 0.3;
+    const fr = [[cx, other - h / 2, ob.w - 10, 3], [cx, other + h / 2, ob.w - 10, 3], [ob.x + 5, other, 3, h], [ob.x + ob.w - 5, other, 3, h]];
+    fr.forEach((q, i) => { n6P(e.frame[i], q[0], q[1], 36); e.frame[i].scale.set(q[2], q[3], 2); });
+    for (let i = 0; i < 2; i++) { const r = e.rails[i]; r.material = th.acc; r.position.set(i ? ob.x + ob.w + 9 : ob.x - 9, -(y0 + y1) / 2, 6); r.scale.set(5, y1 - y0, 5); }
+    const dir = Math.sign(other - ob.gapY) || 1;
+    n6P(e.chev, cx, ob.gapY + dir * (ob.gap / 2 - 20), 36); e.chev.scale.set(9, 12, 3); e.chev.rotation.set(0, 0, dir > 0 ? Math.PI : 0);
+    return true;
+  }
+  if (f === "tunnel") {
+    const e = take(N6.tunnel, newTunnel), T0 = ob.gapY - ob.gap / 2, B0 = ob.gapY + ob.gap / 2; let k = 0;
+    for (let i = 1; i < ob.steps && k < 6; i++) {
+      const s = O.tunnel.seg(ob, i), w = s.x1 - s.x0, mx = (s.x0 + s.x1) / 2;
+      const put = (ya, yb, lipY) => { if (yb - ya < 1 || k >= 6) return; const m = e.steps[k], l = e.lips[k]; m.visible = l.visible = true;
+        m.material = th.acc; m.position.set(mx, -(ya + yb) / 2, 2); m.scale.set(w - 1, yb - ya, 50);
+        l.material = th.tip; l.position.set(mx, -lipY, 28); l.scale.set(w - 1, 4, 3); k++; };
+      put(T0 - 2, s.top, s.top - 2); put(s.bot, B0 + 2, s.bot + 2);
+    }
+    for (; k < 6; k++) { e.steps[k].visible = false; e.lips[k].visible = false; }
+    return true;
+  }
+  if (f === "choice") {
+    const e = take(N6.choice, newChoice), sy = O.choice.shutterY(ob), h = ob.gap + 4;
+    e.slab.visible = !ob.single; e.slab.material = th.main; e.slab.position.set(cx, -sy, 4); e.slab.scale.set(ob.w - 2, h, 44);
+    for (let i = 0; i < 3; i++) { const m = e.stripes[i]; m.visible = !ob.single; m.material = th.acc; n6P(m, cx, sy + (i - 1) * 30, 27); m.scale.set(ob.w - 10, 6, 2); m.rotation.set(0, 0, 0.35); }
+    const open1 = ob.s < 0.5;
+    [[ob.gapY, open1], [ob.gapY2, !open1]].forEach(([y, op], i) => { const l = e.lamps[i]; l.visible = !ob.single || i === 0;
+      l.material.color.set(op ? "#5CF08A" : "#FF4D5A"); n6P(l, cx, y - ob.gap / 2 - 11, 34); l.scale.setScalar(op ? 5.5 : 4.5); });
+    return true;
+  }
+  if (f === "orbit") {
+    const e = take(N6.orbit, newOrbit), B = O.orbit.balls(ob), r = ob.ballR || 11;
+    B.forEach((b, bi) => { const m = e.balls[bi]; m.material = th.main; n6P(m, b.x, b.y, 24); m.scale.setScalar(r + 1);
+      for (let i = 0; i < 6; i++) { const s = e.spikes[bi * 6 + i], a = i * Math.PI / 3 + tm * 2.2 * (ob.dir || 1);
+        s.material = th.tip; n6P(s, b.x + Math.cos(a) * (r + 3), b.y - Math.sin(a) * (r + 3), 24); s.scale.set(3.4, 8, 3.4); s.rotation.set(0, 0, a - Math.PI / 2); } });
+    e.tm.color.set(th.glow);
+    for (let i = 0; i < e.track.length; i++) { const a = i * Math.PI * 2 / e.track.length, m = e.track[i];
+      n6P(m, cx + Math.cos(a) * ob.rad, ob.gapY + Math.sin(a) * ob.rad, 20); m.rotation.set(0, 0, -a); m.scale.set(2, 6, 1); }
+    return true;
+  }
+  if (f === "rotor") {
+    const e = take(N6.rotor, newRotor), a = O.rotor.arm(ob), dx = a.x1 - a.cx, dy = a.y1 - a.cy, L = Math.hypot(dx, dy) || 1, rz = Math.atan2(-dy, dx);
+    const z = 36; // in front of the pillar faces so the arm stays visible while it is "inside" the pipe
+    e.arm.material = th.acc; n6P(e.arm, (a.cx + a.x1) / 2, (a.cy + a.y1) / 2, z); e.arm.scale.set(L, (ob.armR || 8) * 2, 8); e.arm.rotation.set(0, 0, rz);
+    e.edge.material = th.main; n6P(e.edge, (a.cx + a.x1) / 2, (a.cy + a.y1) / 2, z + 4.5); e.edge.scale.set(L * 0.92, 3, 1); e.edge.rotation.set(0, 0, rz);
+    e.hub.material = th.main; n6P(e.hub, a.cx, a.cy, z + 2); e.hub.scale.set(11, 10, 11); e.hub.rotation.set(Math.PI / 2, 0, 0);
+    e.tip.material = th.tip; n6P(e.tip, a.x1, a.y1, z); e.tip.scale.setScalar(9);
+    n6P(e.ghost, a.cx, a.cy, z - 2); e.ghost.scale.set(ob.L * 2, ob.L * 2, 0.5); e.ghost.visible = false; // reserved (2D overlay draws the sweep circle)
+    return true;
+  }
+  return false;
+}
 function updateNewHazards(S) {
   if (!S || !S.pipes) return;
   ensureHaz();
-  for (const p of [HAZ.logs, HAZ.coco, HAZ.ice, HAZ.xtal, HAZ.gusts, HAZ.bees, HAZ.lamps]) for (const e of p) e.used = false;
+  for (const p of [HAZ.logs, HAZ.coco, HAZ.ice, HAZ.xtal, HAZ.gusts, HAZ.bees, HAZ.lamps, N6.jaws, N6.slider, N6.tunnel, N6.choice, N6.orbit, N6.rotor]) for (const e of p) e.used = false;
   const O = window.OBSTACLES || {}, v = R.view || {}, gy = S.H - (S.groundH || 92), tm = S.time || 0;
   for (const ob of S.pipes) {
     if (ob.x > (S.W || 480) + (v.offX || 0) + 140 || ob.x + (ob.w || 78) < -(v.offX || 0) - 140) continue;
     if (updateBanorHazards(S, ob, O, tm)) continue;
+    if (updateNew6(S, ob, O, tm)) continue;
     if (ob.fam === "swinglog" && O.swinglog) {
       const e = take(HAZ.logs, newLog), ends = O.swinglog.logEnds(ob), RV = (ob.logR || 11) + 2;
       const mx = (ends.x0 + ends.x1) / 2, my = (ends.y0 + ends.y1) / 2;
@@ -1545,7 +1681,10 @@ function updateNewHazards(S) {
       HAZ.xtalM.emissiveIntensity = 0.8 + (pulsing ? 0.5 : 0);
       e.aura.visible = true; e.aura.position.set(p2.x, -p2.y, 8);
       e.aura.scale.setScalar(ob.state === "pulse" ? Math.max(ob.rad || 12, 20) : (ob.maxR || 28));
-      e.aura.material.opacity = ob.state === "pulse" ? 0.8 : (ob.state === "warn" ? 0.34 + 0.3 * Math.abs(Math.sin(tm * 12)) : 0.16);
+      e.aura.material.opacity = ob.state === "pulse" ? 0.8 : (ob.state === "warn" ? 0.34 + 0.3 * Math.abs(Math.sin(tm * 12)) : 0.06);
+      if (e.rings) { const R0 = (ob.maxR || 28) + 4; e.rings[0].material.opacity = ob.state === "warn" ? 0.9 : 0.55;
+        for (let i = 0; i < e.rings.length; i++) { const a = i * Math.PI * 2 / e.rings.length + tm * 0.6; const m = e.rings[i];
+          m.position.set(p2.x + Math.cos(a) * R0, -p2.y + Math.sin(a) * R0, 9); m.rotation.set(0, 0, a); m.scale.set(1.8, 7, 1); } }
     } else if (ob.fam === "gust") {
       const e = take(HAZ.gusts, newGust);
       const up = ob.dir < 0, tint = up ? HAZ.gustUp : HAZ.gustDn, cx = ob.x + ob.w / 2;
@@ -1571,11 +1710,11 @@ function updateNewHazards(S) {
       }
     }
   }
-  for (const p of [HAZ.logs, HAZ.coco, HAZ.ice, HAZ.xtal, HAZ.gusts, HAZ.bees, HAZ.lamps]) for (const e of p) if (!e.used) e.g.visible = false;
+  for (const p of [HAZ.logs, HAZ.coco, HAZ.ice, HAZ.xtal, HAZ.gusts, HAZ.bees, HAZ.lamps, N6.jaws, N6.slider, N6.tunnel, N6.choice, N6.orbit, N6.rotor]) for (const e of p) if (!e.used) e.g.visible = false;
 }
 function muteNewFam2D() {
   if (muteNewFam2D._on) return; muteNewFam2D._on = true;
-  for (const id of ["gust", "swinglog", "icicle", "coconut", "crystal", "bumble", "lantern"]) {
+  for (const id of ["gust", "swinglog", "icicle", "coconut", "crystal", "bumble", "lantern", "jaws", "slider", "tunnel", "choice", "orbit", "rotor"]) {
     const O = window.OBSTACLES && window.OBSTACLES[id]; if (!O || O._draw2d) continue;
     O._draw2d = O.draw;
     O.draw = function (c, ob, S) {

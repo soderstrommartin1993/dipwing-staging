@@ -9,7 +9,7 @@
 (function () {
 "use strict";
 const T = window.THREE_R3D; if (!T) return;
-const VERSION = "env-b2-pres";
+const VERSION = "env-b3-polish";
 
 function lcg(seed) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
 function hash(str) { let h = 2166136261; for (const ch of String(str)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -514,6 +514,7 @@ const HAZE = new T.Color("#CFE6F5");
 const BACKDROP_TONES = { sunset: ["#3A2A52", "#4A3058", "#5A3E4A", "#4E3646", "#6A4A5A", "#4A3A48", "#4A5A78", "#FF6FA8", "#6FE8E0", "#FFD27A"], winter: ["#64FFBE", "#AA80FF"] };
 const EVO_TINT = { meadow: "#FFD9A0", tropic: "#FFC08A", sunset: "#FF8A6A", winter: "#C8C8FF", magic: "#D0A0FF" };
 const NEXT_WORLD = { meadow: "tropic", tropic: "sunset", sunset: "winter", winter: "magic", magic: "meadow" };
+const WORLD_TOD_SKY = { magic: { dawn: [["#1E1046", "#5A2F8A", "#C56AB0", "#FFC8DE"], "#8A5A9E"], dusk: [["#140A36", "#4A2378", "#A8458E", "#F08AA0"], "#6A3A80"] } };
 const FOG_DEF = { meadow: [1400, 9500], tropic: [900, 9000], winter: [800, 8500], sunset: [700, 7000], magic: [700, 7500] };
 const _m = new T.Matrix4(), _q = new T.Quaternion(), _p = new T.Vector3(), _s = new T.Vector3(), _e = new T.Euler(), _c = new T.Color(), _v = new T.Vector3(), _fog = new T.Color();
 
@@ -609,17 +610,18 @@ function restampMeadow(level, seed) {
     { bx: open + 220, d: 1400 + rnd() * 90, s: 1.95 + rnd() * 0.25, r: (rnd() - 0.5) * 0.3, ph: rnd() * 6, c: rnd() },
     { bx: open + 800, d: 1680 + rnd() * 80, s: 2.05 + rnd() * 0.2, r: rnd() * 6.28, ph: rnd() * 6, c: rnd() }
   ];
-  const vx = open + (rnd() - 0.5) * 160, vd = 2300 + rnd() * 280;
+  const millBx = open + 660 + (rnd() - 0.5) * 30;
+  const vx = millBx - 180, vd = 1580 + rnd() * 80;
   W.village.items = [
-    { bx: vx, d: vd, s: 2.15 + rnd() * 0.2, r: (rnd() - 0.5) * 0.3, ph: rnd() * 6, c: rnd(), village: 1 },
-    { bx: vx + 280, d: vd + 80, s: 2.05 + rnd() * 0.2, r: rnd() * 6.28, ph: rnd() * 6, c: rnd(), village: 1 }
+    { bx: vx, d: vd, s: 2.55 + rnd() * 0.15, r: (rnd() - 0.5) * 0.2, ph: rnd() * 6, c: rnd(), village: 1 },
+    { bx: vx + 200, d: vd + 50, s: 2.4 + rnd() * 0.15, r: rnd() * 6.28, ph: rnd() * 6, c: rnd(), village: 1 }
   ];
-  W.church.userData = { P: 4000, bx: open - 80, d: 2280 + rnd() * 160 };
-  W.church.scale.setScalar(2.9);
+  W.church.userData = { P: 4000, bx: vx - 90, d: 1780 + rnd() * 80 };
+  W.church.scale.setScalar(3.25);
   // PRES (t277u): the mill stands in front of the mid grove (it used to sit at d≈2000, behind/among the trees and
   // the waterfall) on the same 3600 period as the farmsteads, midway between farmA[1] and farmB[1] so it keeps its spacing.
   // The mid-grove trees right around it are cleared (R3D_ENV.clearings → r3d-studio updateGV).
-  W.mill.userData = { P: 3600, bx: open + 660 + (rnd() - 0.5) * 30, d: 1250 + rnd() * 40 };
+  W.mill.userData = { P: 3600, bx: millBx, d: 1250 + rnd() * 40 };
   W.mill.scale.setScalar(2.4);
   W.streamG.userData = { P: 4000, bx: open + 40 };
   W.streamG.rotation.y = (rnd() - 0.5) * 0.06;
@@ -634,8 +636,8 @@ function restampMeadow(level, seed) {
   addWins(W.farmA.items, [[-4, 6.3, 6], [4, 6.3, 6]], 3600);
   addWins(W.farmB.items, [[-14, 7, 7], [-2, 7, 7], [10, 6, 5]], 3600);
   addWins(W.village.items, [[-34, 6.3, 14], [-4, 6.3, 6], [28, 6.3, 18], [8, 6.3, -10]], 4200);
-  W.winItems.push({ host: { bx: W.church.userData.bx, d: W.church.userData.d, s: 2.9, r: 0, P: 4000 }, lx: -5, ly: 8, lz: 8.1, span: 4000 });
-  W.winItems.push({ host: { bx: W.church.userData.bx, d: W.church.userData.d, s: 2.9, r: 0, P: 4000 }, lx: 5, ly: 8, lz: 8.1, span: 4000 });
+  W.winItems.push({ host: { bx: W.church.userData.bx, d: W.church.userData.d, s: 3.25, r: 0, P: 4000 }, lx: -5, ly: 8, lz: 8.1, span: 4000 });
+  W.winItems.push({ host: { bx: W.church.userData.bx, d: W.church.userData.d, s: 3.25, r: 0, P: 4000 }, lx: 5, ly: 8, lz: 8.1, span: 4000 });
   W.winItems.push({ host: { bx: W.mill.userData.bx, d: W.mill.userData.d, s: 2.4, r: 0, P: 3600 }, lx: -3.6, ly: 10, lz: 7.1, span: 3600 });
   W.smokeItems = [];
   W.farmA.items.concat(W.farmB.items).forEach(it => {
@@ -796,7 +798,7 @@ function buildTropic(R) {
   W.harbor = { m: inst(harborChunk(), M.vc, 4, G), items: [] };
   W.isles = { m: inst(isleGeo(), M.vc, 5, G), items: [] };
   const seaGeo = new T.PlaneGeometry(4200, 2800, 1, 1);
-  W.seaTex = seaTex(["#BFEAF0", "#7FCFE0", "#2F9FC8", "#1F86B4", "#3FB8C8", "#7FE0D8"], 11); W.seaTex.wrapS = 1000;
+  W.seaTex = seaTex(["#D8F6FA", "#7FCFE0", "#1E8FBE", "#0E6A96", "#2FB0C8", "#9AEEE4"], 11); W.seaTex.wrapS = 1000;
   W.sea = new T.Mesh(seaGeo, new T.MeshLambertMaterial({ map: W.seaTex, color: "#FFFFFF", transparent: true, opacity: 0.95 }));
   W.sea.rotation.x = -Math.PI / 2; G.add(W.sea);
   W.seaGlint = waterFx(G, W.sea, "#FFFBE8", [10, 7], 0.7);
@@ -867,7 +869,7 @@ function buildSunset(R) {
   W.neon = inst(neonQuad(), W.neonMat, 8, G);
   W.smoke = inst(new T.PlaneGeometry(1, 1), M.smoke, 12, G); W.smokeItems = [];
   ENV.htex = ENV.htex || harborWaterTex(); ENV.htex.wrapS = ENV.htex.wrapT = 1000;
-  W.sea = new T.Mesh(new T.PlaneGeometry(5600, 300, 1, 1), new T.MeshLambertMaterial({ map: ENV.htex, color: "#FFFFFF", emissive: new T.Color("#2A1A30"), transparent: true, opacity: 0.95 }));
+  W.sea = new T.Mesh(new T.PlaneGeometry(5600, 900, 1, 1), new T.MeshLambertMaterial({ map: ENV.htex, color: "#FFFFFF", emissive: new T.Color("#2A1A30"), transparent: true, opacity: 0.96 }));
   W.sea.rotation.x = -Math.PI / 2; G.add(W.sea);
   W.seaGlint = waterFx(G, W.sea, "#FFC890", [14, 1.2], 0.6); // warm reflections of the dusk sky and the town lights
   W.winItems = []; W.neonItems = [];
@@ -902,9 +904,9 @@ function updateSunset(R, S, o) {
   placeInst(W.town, gy, camx, 4000, lo, fogCol);
   placeWindows(W.winItems, W.windows, gy, camx, lo);
   // harbour basin in front of the quay (ground level, d ≈ 1160–1460)
-  W.sea.position.set(wrapX(W.sea.userData.bx, camx, 5600), -gy + 0.6, -1310);
+  W.sea.position.set(wrapX(W.sea.userData.bx, camx, 5600), -gy + 0.6, -1480);
   if (ENV.htex) ENV.htex.offset.y = o.rm ? 0 : (t * 0.05) % 1;
-  if (W.seaGlint) { W.seaGlint.position.set(W.sea.position.x, -gy + 0.9, -1310); W.seaGlint.material.map.offset.set(o.rm ? 0 : (t * 0.006) % 1, o.rm ? 0 : (t * 0.03) % 1); W.seaGlint.material.opacity = o.rm ? 0.45 : 0.4 + 0.2 * Math.sin(t * 1.3); W.seaGlint.visible = !lo; }
+  if (W.seaGlint) { W.seaGlint.position.set(W.sea.position.x, -gy + 0.9, -1480); W.seaGlint.material.map.offset.set(o.rm ? 0 : (t * 0.006) % 1, o.rm ? 0 : (t * 0.03) % 1); W.seaGlint.material.opacity = o.rm ? 0.45 : 0.4 + 0.2 * Math.sin(t * 1.3); W.seaGlint.visible = !lo; }
   // neon signs: pink/teal, a rare soft flicker (reduced motion: steady)
   let nn = 0;
   for (const w of W.neonItems) {
@@ -1051,7 +1053,11 @@ function applyAmbience(R, S, o) {
   ENV.amb = amb;
   ENV.wxKind = wx.kind; ENV.cloudSpeed = wx.cloudSpeed; ENV.sway = wx.sway; ENV.wetOn = wx.wet;
 
-  if (tod.sky) {
+  const wk0 = S.worldKey || R.worldKey, wsky = WORLD_TOD_SKY[wk0] && WORLD_TOD_SKY[wk0][amb.tod];
+  if (wsky) { // stor-polish gfx: world identity survives time of day (Magi dawn/dusk stay violet-magical, not a meadow sunrise)
+    const ck = wk0 + ":" + amb.tod; if (!ENV.skyCache[ck]) ENV.skyCache[ck] = skyTex(wsky[0]);
+    R.bg.background = ENV.skyCache[ck];
+  } else if (tod.sky) {
     if (!ENV.skyCache[amb.tod]) ENV.skyCache[amb.tod] = skyTex(tod.sky);
     R.bg.background = ENV.skyCache[amb.tod];
   } else if (ENV.baseSky) {
@@ -1061,7 +1067,7 @@ function applyAmbience(R, S, o) {
   R.bg.fog.near = d[0] * tod.fogNear * wx.fogNear;
   R.bg.fog.far = d[1] * tod.fogFar * wx.fogFar;
   if (tod.fog) {
-    _c.set(tod.fog);
+    _c.set(wsky ? wsky[1] : tod.fog);
     if (wx.skyDim < 1) _c.multiplyScalar(0.85 + 0.15 * wx.skyDim);
     R.bg.fog.color.copy(_c);
   } else if (ENV.baseFog) {

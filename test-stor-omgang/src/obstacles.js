@@ -22,7 +22,8 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const INTRO = {
   classic: 1, drift: 4, pulse: 6, wind: 8, gust: 9, narrow: 10,
   pendulum: 11, swinglog: 12, rock: 13, laser: 15, blade: 18,
-  coconut: 14, icicle: 14, crystal: 16, bumble: 14, lantern: 16
+  coconut: 14, icicle: 14, crystal: 16, bumble: 14, lantern: 16,
+  jaws: 99, slider: 99, tunnel: 99, choice: 99, orbit: 99, rotor: 99 // stor polish: per-world, campaign only (introAt)
 };
 const NAMES = {
   classic: "Klassiska rör", drift: "Drivande rör", pulse: "Pulsgate",
@@ -30,7 +31,8 @@ const NAMES = {
   pendulum: "Pendel", swinglog: "Svängstock", rock: "Fallande sten",
   laser: "Laserbarriär", blade: "Rotorsåg", weave: "Vävaren",
   coconut: "Kokosnöt", icicle: "Istappar", crystal: "Kristallpuls",
-  bumble: "Humlesvärm", lantern: "Lyktrad"
+  bumble: "Humlesvärm", lantern: "Lyktrad",
+  jaws: "Käftar", slider: "Glidport", tunnel: "Trång tunnel", choice: "Vägval", orbit: "Kretsare", rotor: "Snurrarm"
 };
 /* World-themed families unlock earlier in their home world (local 6), later elsewhere. */
 const HOME_WORLD = { coconut: "tropic", icicle: "winter", crystal: "magic", bumble: "meadow", lantern: "sunset" };
@@ -39,7 +41,23 @@ const HOME_ONLY = { bumble: 1, lantern: 1 }; // BANOR P1-5: never away from thei
 function worldKeyOf(S) {
   return (S && (S.worldKey || (S.world && (S.world.key || S.world.id)) || (S.cfg && S.cfg.worldKey))) || null;
 }
+/* stor polish (Martin t299u): six new families, each world gets its own pool and order (local level = Director dlv).
+   Only where a fixed family plan exists (campaign, Daily, Hardcore, events); never Endless/legacy ⇒ their RNG is unchanged. */
+const NEW6 = { jaws: 1, slider: 1, tunnel: 1, choice: 1, orbit: 1, rotor: 1 };
+const NEW6_INTRO = {
+  meadow: { jaws: 8, slider: 13, orbit: 19, tunnel: 25 },
+  tropic: { orbit: 7, choice: 11, rotor: 16, slider: 23 },
+  sunset: { rotor: 7, jaws: 11, tunnel: 17, choice: 23 },
+  winter: { slider: 7, tunnel: 11, jaws: 17, orbit: 23 },
+  magic: { choice: 7, orbit: 11, rotor: 15, jaws: 20, slider: 25, tunnel: 30 }
+};
+function planOn(S) { return !!(S && S.cfg && S.cfg.familyPlan && S.runMode !== "endless"); }
 function introAt(id, S) {
+  if (NEW6[id]) {
+    if (!planOn(S)) return 99;
+    const t = NEW6_INTRO[worldKeyOf(S)];
+    return t && t[id] ? t[id] : 99;
+  }
   if (HOME_WORLD[id]) {
     const wk = worldKeyOf(S);
     if (wk === HOME_WORLD[id]) return HOME_INTRO;
@@ -48,6 +66,16 @@ function introAt(id, S) {
   }
   return INTRO[id] != null ? INTRO[id] : 99;
 }
+/* stor polish (Martin t299u "stödlinjerna behöver väl ej finnas längre fram"): flight-path / gap-frame guides (drift's
+   dashed glow frame, the Weaver's S-line) only while onboarding (Sommaräng local 1–3, campaign) or when the player turns
+   on the assist setting "Hjälplinjer" (GapsPrefs.guides). Presentation only. */
+function guidesOn(S) {
+  try { if (window.GapsPrefs && GapsPrefs.get("guides")) return true; } catch (e) {}
+  if (!S || S.simMode) return false;
+  const wk = worldKeyOf(S), loc = S.levelLocal || (S.cfg && S.cfg.localLevel) || S.level || 99;
+  return S.runMode === "adventure" && (wk === "meadow" || !wk) && loc <= 3;
+}
+window.DW_guidesOn = guidesOn;
 function worldOk(id, S) { return introAt(id, S) < 90; }
 /* Idé 4 – Vävaren (feature flag, default PÅ): ?weave=0 eller localStorage pfb_weave="0" ⇒ exakt
    v0.4-sekvensen (familjen finns inte i INTRO/vikter ⇒ samma RNG-anrop ⇒ samma fysikfingeravtryck). */
@@ -108,6 +136,8 @@ function weightsFor(level, S) {
   if (INTRO.weave != null) add("weave", level <= 14 ? 2.4 : level < 18 ? 1.8 : 1.2);
   add("bumble", 1.6); // BANOR P1-5 (home world only, see HOME_ONLY): last, so other worlds' lists are unchanged
   add("lantern", 1.6);
+  // stor polish: appended last (plan-only, see NEW6) so Endless/legacy lists are byte-identical
+  for (const id of ["jaws", "slider", "tunnel", "choice", "orbit", "rotor"]) add(id, 1.7);
   return w;
 }
 
@@ -257,17 +287,19 @@ const OBSTACLES = {
       const vy = ob.amp * ob.spd * Math.cos(ob.t * ob.spd + ob.ph);
       const dir = vy > 4 ? 1 : vy < -4 ? -1 : 0;
       c.save();
-      c.globalAlpha = 0.30 + 0.18 * Math.sin(S.time * 5 + ob.ph);
-      c.strokeStyle = "#ffe27a"; c.lineWidth = 7; c.lineCap = "round";
-      c.beginPath();
-      if (c.roundRect) c.roundRect(ob.x - 6, ob.gapY - ob.gap / 2 - 44, ob.w + 12, ob.gap + 88, 12);
-      else c.rect(ob.x - 6, ob.gapY - ob.gap / 2 - 44, ob.w + 12, ob.gap + 88);
-      c.stroke();
-      c.globalAlpha = 0.85;
-      c.strokeStyle = "#fff3c4"; c.lineWidth = 2.5;
-      c.setLineDash([10, 8]);
-      c.stroke();
-      c.setLineDash([]);
+      if (guidesOn(S)) { // onboarding / assist only (stor polish)
+        c.globalAlpha = 0.30 + 0.18 * Math.sin(S.time * 5 + ob.ph);
+        c.strokeStyle = "#ffe27a"; c.lineWidth = 7; c.lineCap = "round";
+        c.beginPath();
+        if (c.roundRect) c.roundRect(ob.x - 6, ob.gapY - ob.gap / 2 - 44, ob.w + 12, ob.gap + 88, 12);
+        else c.rect(ob.x - 6, ob.gapY - ob.gap / 2 - 44, ob.w + 12, ob.gap + 88);
+        c.stroke();
+        c.globalAlpha = 0.85;
+        c.strokeStyle = "#fff3c4"; c.lineWidth = 2.5;
+        c.setLineDash([10, 8]);
+        c.stroke();
+        c.setLineDash([]);
+      }
       if (dir !== 0) {
         const cx = ob.x + ob.w / 2;
         const ay = dir > 0 ? ob.gapY + ob.gap / 2 + 24 : ob.gapY - ob.gap / 2 - 24;
@@ -1129,7 +1161,7 @@ const OBSTACLES = {
       const p = this.pos(ob);
       c.save();
       c.globalAlpha = 0.35 + 0.4 * Math.abs(Math.sin((S.time || 0) * 12));
-      c.strokeStyle = "#FFE38A"; c.lineWidth = 3;
+      c.strokeStyle = "#FF3D5A"; c.lineWidth = 3;
       c.beginPath(); c.arc(p.x, p.y, ob.maxR + 4, 0, TAU); c.stroke();
       c.restore();
     },
@@ -1139,7 +1171,7 @@ const OBSTACLES = {
       c.save();
       if (ob.state === "warn" || ob.state === "pulse") {
         c.globalAlpha = 0.35 + 0.4 * Math.abs(Math.sin((S.time || 0) * 12));
-        c.strokeStyle = "#FFE38A"; c.lineWidth = 3;
+        c.strokeStyle = "#FF3D5A"; c.lineWidth = 3;
         c.beginPath(); c.arc(p.x, p.y, ob.maxR + 4, 0, TAU); c.stroke();
       }
       if (ob.state === "pulse") {
@@ -1150,7 +1182,7 @@ const OBSTACLES = {
       c.globalAlpha = 1;
       c.translate(p.x, p.y);
       c.rotate((S.time || 0) * 0.4);
-      c.fillStyle = "#B47FE8"; c.strokeStyle = "#1A1433"; c.lineWidth = 2;
+      c.fillStyle = "#E0245E"; c.strokeStyle = "#1A1433"; c.lineWidth = 2;
       c.beginPath();
       for (let i = 0; i < 6; i++) {
         const a = i * TAU / 6, r = i % 2 ? ob.coreR : ob.coreR * 0.62;
@@ -1301,7 +1333,299 @@ const OBSTACLES = {
       }
       c.restore();
     }
+  },
+
+  /* ==== stor polish (Martin t299u "fler unika hinder i hela spelet, tydligt svårare"): six new families. ====
+     Campaign plans only (cfg.familyPlan: campaign, Daily, Hardcore, events). Endless / legacy have no plan ⇒ these never
+     enter their pools ⇒ identical RNG streams and fingerprints. Each family: corridorHit (the column is solid, only the
+     opening is free) ∪ its own hazard, a FAIR phase set from the spawn speed (the opening at ob.gapY is open/safe when the
+     bird reaches the column centre, like swinglog/lantern), no Math.random, 2D drawing + 3D model (render3d.js). */
+
+  /* ---- Käftar: both edges snap shut and reopen. Open window always covers the pass (fair phase). ---- */
+  jaws: {
+    name: "Käftar", intro: 99, timing: true, w: 84,
+    spawn(R, S, x, gapY) {
+      const lv = difflv(S);
+      R.range(0, TAU); // one draw (stable stream); the fair phase is set below
+      const open = Math.max(S.cfg.gap + 30, 205);
+      const ob = { fam: "jaws", x, w: 84, gapY, gap: open, openGap: open, shut: 30, passed: false, t: 0,
+        period: Math.max(1.6, 2.5 - lv * 0.022), closeT: 0.2, holdT: 0.24, reopenT: 0.32, ph: 0, k: 0, state: "open", warnOn: false, tArr: 0 };
+      const v = S.curSpeed || (S.cfg && S.cfg.speed) || 200, bx = S.bird ? S.bird.x : S.W * 0.32;
+      ob.tArr = Math.max(0, (x + ob.w / 2 - bx) / v);
+      this.fair(ob); this.update(ob, 0);
+      return ob;
+    },
+    win(ob) { return ob.period - ob.closeT - ob.holdT - ob.reopenT; },
+    fair(ob) { const P = ob.period; ob.ph = (((this.win(ob) / 2 - ob.tArr) % P) + P) % P; },
+    update(ob, dt) {
+      ob.t += dt;
+      const P = ob.period, u = (((ob.t + ob.ph) % P) + P) % P, w = this.win(ob);
+      let k = 0, st = "open";
+      if (u < w) { k = 0; st = "open"; }
+      else if (u < w + ob.closeT) { const q = (u - w) / ob.closeT; k = q * q; st = "close"; }
+      else if (u < w + ob.closeT + ob.holdT) { k = 1; st = "shut"; }
+      else { k = 1 - (u - w - ob.closeT - ob.holdT) / ob.reopenT; st = "reopen"; }
+      ob.k = k; ob.state = st; ob.warnOn = st === "open" && u > w - 0.4;
+      ob.gap = ob.openGap - (ob.openGap - ob.shut) * k;
+    },
+    gapNow(ob) { return { top: ob.gapY - ob.gap / 2, bot: ob.gapY + ob.gap / 2 }; },
+    collide(ob, bx, by, br) { return corridorHit(ob, bx, by, br); },
+    drawTele(c, ob, S) {
+      if (!ob.warnOn && ob.state !== "close") return;
+      const top = ob.gapY - ob.gap / 2, bot = ob.gapY + ob.gap / 2;
+      c.save(); c.globalAlpha = 0.35 + 0.35 * Math.abs(Math.sin((S.time || 0) * 14));
+      c.strokeStyle = "#FF5A4A"; c.lineWidth = 4;
+      c.beginPath(); c.moveTo(ob.x + 4, top + 2); c.lineTo(ob.x + ob.w - 4, top + 2); c.moveTo(ob.x + 4, bot - 2); c.lineTo(ob.x + ob.w - 4, bot - 2); c.stroke();
+      c.restore();
+    },
+    draw(c, ob, S) {
+      window.FX.drawPipePair(c, ob, S);
+      const top = ob.gapY - ob.gap / 2, bot = ob.gapY + ob.gap / 2, n = 5, tw = (ob.w - 8) / n;
+      c.save(); c.fillStyle = "#F4F0E6"; c.strokeStyle = "#2b2118"; c.lineWidth = 2;
+      for (let i = 0; i < n; i++) {
+        const x0 = ob.x + 4 + i * tw;
+        c.beginPath(); c.moveTo(x0, top); c.lineTo(x0 + tw / 2, top + 14); c.lineTo(x0 + tw, top); c.closePath(); c.fill(); c.stroke();
+        c.beginPath(); c.moveTo(x0, bot); c.lineTo(x0 + tw / 2, bot - 14); c.lineTo(x0 + tw, bot); c.closePath(); c.fill(); c.stroke();
+      }
+      c.restore();
+      this.drawTele(c, ob, S);
+    }
+  },
+
+  /* ---- Glidport: the whole opening dwells, then SLIDES fast to a second stop and back (square wave, not drift's sine).
+     Fair: the bird arrives mid-dwell at the walk height (ob.baseY). A ghost frame + arrow shows the other stop. ---- */
+  slider: {
+    name: "Glidport", intro: 99, timing: true, w: 78,
+    spawn(R, S, x, gapY) {
+      const lv = difflv(S);
+      const sgn = R.chance(0.5) ? 1 : -1;
+      const ob = { fam: "slider", x, w: 78, gapY, baseY: gapY, gap: Math.max(S.cfg.gap + 16, 185), passed: false, t: 0,
+        amp: sgn * Math.min(120, 56 + lv * 1.6), dwell: Math.max(0.5, 1.05 - lv * 0.012), move: Math.max(0.26, 0.44 - lv * 0.004), ph: 0, f: 0, warnOn: false, tArr: 0 };
+      const v = S.curSpeed || (S.cfg && S.cfg.speed) || 200, bx = S.bird ? S.bird.x : S.W * 0.32;
+      ob.tArr = Math.max(0, (x + ob.w / 2 - bx) / v);
+      this.fair(ob); this.update(ob, 0);
+      return ob;
+    },
+    period(ob) { return 2 * (ob.dwell + ob.move); },
+    fair(ob) { const P = this.period(ob); ob.ph = (((ob.dwell / 2 - ob.tArr) % P) + P) % P; },
+    phase(ob) {
+      const P = this.period(ob), u = (((ob.t + ob.ph) % P) + P) % P, d = ob.dwell, m = ob.move;
+      const ease = q => q * q * (3 - 2 * q);
+      if (u < d) return { f: 0, warn: u > d - 0.3 };
+      if (u < d + m) return { f: ease((u - d) / m), warn: false };
+      if (u < 2 * d + m) return { f: 1, warn: u > 2 * d + m - 0.3 };
+      return { f: 1 - ease((u - 2 * d - m) / m), warn: false };
+    },
+    update(ob, dt) {
+      ob.t += dt;
+      const p = this.phase(ob);
+      ob.f = p.f; ob.warnOn = p.warn;
+      ob.gapY = ob.baseY + ob.amp * p.f;
+    },
+    gapNow(ob) { return { top: ob.gapY - ob.gap / 2, bot: ob.gapY + ob.gap / 2 }; },
+    collide(ob, bx, by, br) { return corridorHit(ob, bx, by, br); },
+    drawTele(c, ob, S) {
+      const other = ob.f < 0.5 ? ob.baseY + ob.amp : ob.baseY, cx = ob.x + ob.w / 2;
+      c.save();
+      c.globalAlpha = ob.warnOn ? 0.55 + 0.35 * Math.abs(Math.sin((S.time || 0) * 14)) : 0.28;
+      c.strokeStyle = "#7CE8FF"; c.lineWidth = 3;
+      c.strokeRect(ob.x + 6, other - ob.gap / 2 + 4, ob.w - 12, ob.gap - 8);
+      const dir = Math.sign(other - ob.gapY) || 1, ay = ob.gapY + dir * (ob.gap / 2 - 18);
+      c.fillStyle = "#7CE8FF"; c.beginPath(); c.moveTo(cx - 9, ay - dir * 6); c.lineTo(cx + 9, ay - dir * 6); c.lineTo(cx, ay + dir * 6); c.closePath(); c.fill();
+      c.restore();
+    },
+    draw(c, ob, S) { window.FX.drawPipePair(c, ob, S); this.drawTele(c, ob, S); }
+  },
+
+  /* ---- Trång tunnel: a long column (w 176) whose opening narrows in four steps toward the exit and may slope a little.
+     What you see is the hitbox: each step is its own corridor. ---- */
+  tunnel: {
+    name: "Trång tunnel", intro: 99, timing: false, w: 176,
+    spawn(R, S, x, gapY) {
+      const lv = difflv(S);
+      const g0 = Math.max(S.cfg.gap + 44, 200), g1 = Math.max(146, Math.min(g0 - 30, (S.cfg.gap || 200) - 4 - Math.min(26, lv * 0.6)));
+      const slope = Math.round(R.range(-1, 1) * Math.min(40, 12 + lv));
+      return { fam: "tunnel", x, w: 176, gapY, gap: g0, gapEnd: g1, slope, steps: 4, passed: false, t: 0 };
+    },
+    update(ob, dt) { ob.t += dt; },
+    seg(ob, i) {
+      const n = ob.steps, u = n > 1 ? i / (n - 1) : 0, g = ob.gap + (ob.gapEnd - ob.gap) * u, y = ob.gapY + ob.slope * u, sw = ob.w / n;
+      return { x0: ob.x + i * sw, x1: ob.x + (i + 1) * sw, top: y - g / 2, bot: y + g / 2, y, g };
+    },
+    gapNow(ob) { return { top: ob.gapY - ob.gap / 2, bot: ob.gapY + ob.gap / 2 }; },
+    collide(ob, bx, by, br) {
+      if (bx + br <= ob.x + 4 || bx - br >= ob.x + ob.w - 4) return false;
+      for (let i = 0; i < ob.steps; i++) {
+        const s = this.seg(ob, i);
+        const x0 = i === 0 ? s.x0 + 4 : s.x0, x1 = i === ob.steps - 1 ? s.x1 - 4 : s.x1;
+        if (bx + br <= x0 || bx - br >= x1) continue;
+        if (by - br < s.top + 3 || by + br > s.bot - 3) return true;
+      }
+      return false;
+    },
+    draw(c, ob, S) {
+      window.FX.drawPipePair(c, ob, S);
+      if (window.__R3D && window.__R3D.active) return;
+      const gy = S.H - S.groundH, T0 = ob.gapY - ob.gap / 2, B0 = ob.gapY + ob.gap / 2;
+      c.save(); c.fillStyle = "#6A5A4A"; c.strokeStyle = "#2b2118"; c.lineWidth = 2;
+      for (let i = 1; i < ob.steps; i++) {
+        const s = this.seg(ob, i);
+        if (s.top > T0) { c.fillRect(s.x0, T0, s.x1 - s.x0, s.top - T0); c.strokeRect(s.x0, T0, s.x1 - s.x0, s.top - T0); }
+        else if (s.top < T0) { /* sloped up: the step is cut into the upper pillar (drawn by the pair) */ }
+        if (s.bot < B0) { c.fillRect(s.x0, s.bot, s.x1 - s.x0, B0 - s.bot); c.strokeRect(s.x0, s.bot, s.x1 - s.x0, B0 - s.bot); }
+      }
+      c.restore();
+      void gy;
+    }
+  },
+
+  /* ---- Vägval: two openings in one column; a shutter slides over one of them and alternates. The opening at ob.gapY is
+     open when the bird arrives; the other is shut (red lamp). Pick the right one. ---- */
+  choice: {
+    name: "Vägval", intro: 99, timing: true, w: 84,
+    spawn(R, S, x, gapY) {
+      const lv = difflv(S);
+      const each = Math.max(132, (S.cfg.gap || 200) - 8 - Math.min(28, lv * 0.6));
+      const mid = 44 + Math.min(26, lv * 0.6), sep = each + mid;
+      const gy = S.H - S.groundH, topM = 110 + each / 2, botM = gy - 95 - each / 2;
+      let other = R.chance(0.5) ? gapY - sep : gapY + sep;
+      if (other < topM) other = gapY + sep;
+      if (other > botM) other = gapY - sep;
+      const ob = { fam: "choice", x, w: 84, gapY, gap: each, gapY2: other, gap2: each, mid, passed: false, t: 0,
+        period: Math.max(1.9, 2.9 - lv * 0.025), slide: 0.3, ph: 0, s: 0, tArr: 0 };
+      const v = S.curSpeed || (S.cfg && S.cfg.speed) || 200, bx = S.bird ? S.bird.x : S.W * 0.32;
+      ob.tArr = Math.max(0, (x + ob.w / 2 - bx) / v);
+      this.fair(ob); this.update(ob, 0);
+      return ob;
+    },
+    fair(ob) { const P = ob.period; ob.ph = ((((P / 2 - ob.slide) / 2 - ob.tArr) % P) + P) % P; },
+    update(ob, dt) {
+      ob.t += dt;
+      const P = ob.period, h = P / 2, sl = ob.slide, u = (((ob.t + ob.ph) % P) + P) % P;
+      ob.s = u < h - sl ? 0 : u < h ? (u - (h - sl)) / sl : u < P - sl ? 1 : 1 - (u - (P - sl)) / sl; // 0 = shutter on lane 2
+      ob.warnOn = (u > h - sl - 0.35 && u < h - sl) || (u > P - sl - 0.35 && u < P - sl);
+    },
+    shutterY(ob) { return ob.gapY2 + (ob.gapY - ob.gapY2) * ob.s; },
+    inGap(by, br, y, g) { return by - br >= y - g / 2 + 3 && by + br <= y + g / 2 - 3; },
+    gapNow(ob) { return { top: ob.gapY - ob.gap / 2, bot: ob.gapY + ob.gap / 2 }; },
+    collide(ob, bx, by, br) {
+      if (bx + br <= ob.x + 4 || bx - br >= ob.x + ob.w - 4) return false;
+      if (!this.inGap(by, br, ob.gapY, ob.gap) && !this.inGap(by, br, ob.gapY2, ob.gap2)) return true;
+      if (ob.single) return false;
+      const sy = this.shutterY(ob);
+      return Math.abs(by - sy) < ob.gap / 2 + 2 + br - 3;
+    },
+    drawTele(c, ob, S) {
+      const cx = ob.x + ob.w / 2, open1 = ob.s < 0.5;
+      c.save();
+      for (const [y, open] of [[ob.gapY, open1], [ob.gapY2, !open1]]) {
+        c.globalAlpha = 0.9; c.fillStyle = open ? "#5CF08A" : "#FF4D5A"; c.strokeStyle = "#1A1433"; c.lineWidth = 2;
+        c.beginPath(); c.arc(cx, y - ob.gap / 2 - 11, 5, 0, TAU); c.fill(); c.stroke();
+      }
+      c.restore();
+    },
+    draw(c, ob, S) {
+      const y = ob.gapY, g = ob.gap;
+      window.FX.drawPipePair(c, ob, S);
+      ob.gapY = ob.gapY2; ob.gap = ob.gap2; window.FX.drawPipePair(c, ob, S); ob.gapY = y; ob.gap = g;
+      if (ob.single) return;
+      const sy = this.shutterY(ob);
+      c.save(); c.fillStyle = "#3E434D"; c.strokeStyle = "#1A1433"; c.lineWidth = 2.5;
+      c.fillRect(ob.x + 2, sy - ob.gap / 2 - 2, ob.w - 4, ob.gap + 4); c.strokeRect(ob.x + 2, sy - ob.gap / 2 - 2, ob.w - 4, ob.gap + 4);
+      c.strokeStyle = "#FFC23A"; c.lineWidth = 4;
+      for (let k = -1; k <= 1; k++) { c.beginPath(); c.moveTo(ob.x + 8, sy + k * 30 - 10); c.lineTo(ob.x + ob.w - 8, sy + k * 30 + 10); c.stroke(); }
+      c.restore();
+      this.drawTele(c, ob, S);
+    }
+  },
+
+  /* ---- Kretsare: two spiked balls orbit the centre of the opening. They stand above and below the centre line when the
+     bird arrives, so the middle is the way through; the orbit ring shows their track. ---- */
+  orbit: {
+    name: "Kretsare", intro: 99, timing: true, w: 78,
+    spawn(R, S, x, gapY) {
+      const lv = difflv(S);
+      const gap = Math.max(S.cfg.gap + 40, 225), dir = R.chance(0.5) ? 1 : -1;
+      const ob = { fam: "orbit", x, w: 78, gapY, gap, passed: false, t: 0, rad: Math.round(gap * 0.36), ballR: 11,
+        period: Math.max(2.1, 3.4 - lv * 0.03), dir, ph: 0, ang: 0, tArr: 0 };
+      const v = S.curSpeed || (S.cfg && S.cfg.speed) || 200, bx = S.bird ? S.bird.x : S.W * 0.32;
+      ob.tArr = Math.max(0, (x + ob.w / 2 - bx) / v);
+      ob.ph = Math.PI / 2 - dir * TAU * ob.tArr / ob.period; // vertical on arrival
+      this.update(ob, 0);
+      return ob;
+    },
+    update(ob, dt) { ob.t += dt; ob.ang = ob.ph + ob.dir * TAU * ob.t / ob.period; },
+    balls(ob) {
+      const cx = ob.x + ob.w / 2, ca = Math.cos(ob.ang), sa = Math.sin(ob.ang);
+      return [{ x: cx + ca * ob.rad, y: ob.gapY + sa * ob.rad }, { x: cx - ca * ob.rad, y: ob.gapY - sa * ob.rad }];
+    },
+    gapNow(ob) { return { top: ob.gapY - ob.gap / 2, bot: ob.gapY + ob.gap / 2 }; },
+    collide(ob, bx, by, br) {
+      if (corridorHit(ob, bx, by, br)) return true;
+      const rr = br + ob.ballR - 3;
+      for (const b of this.balls(ob)) { const dx = bx - b.x, dy = by - b.y; if (dx * dx + dy * dy < rr * rr) return true; }
+      return false;
+    },
+    drawTele(c, ob, S) {
+      c.save(); c.globalAlpha = 0.22; c.strokeStyle = "#FFFFFF"; c.lineWidth = 2;
+      c.beginPath(); c.arc(ob.x + ob.w / 2, ob.gapY, ob.rad, 0, TAU); c.stroke(); c.restore();
+    },
+    draw(c, ob, S) {
+      window.FX.drawPipePair(c, ob, S);
+      this.drawTele(c, ob, S);
+      c.save(); c.fillStyle = "#4A4F5C"; c.strokeStyle = "#1A1433"; c.lineWidth = 2;
+      for (const b of this.balls(ob)) {
+        for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + (S.time || 0) * 2; c.beginPath(); c.moveTo(b.x + Math.cos(a) * 16, b.y + Math.sin(a) * 16); c.lineTo(b.x + Math.cos(a + 0.4) * 9, b.y + Math.sin(a + 0.4) * 9); c.lineTo(b.x + Math.cos(a - 0.4) * 9, b.y + Math.sin(a - 0.4) * 9); c.closePath(); c.fill(); }
+        c.beginPath(); c.arc(b.x, b.y, ob.ballR, 0, TAU); c.fill(); c.stroke();
+      }
+      c.restore();
+    }
+  },
+
+  /* ---- Snurrarm: one long arm spins a full turn around a hub on the upper or lower edge of the opening. On arrival it
+     points back into the pillar; it sweeps through the opening the rest of the turn. ---- */
+  rotor: {
+    name: "Snurrarm", intro: 99, timing: true, w: 84,
+    spawn(R, S, x, gapY) {
+      const lv = difflv(S);
+      const gap = Math.max(S.cfg.gap + 40, 220), side = R.chance(0.5) ? -1 : 1, dir = R.chance(0.5) ? 1 : -1;
+      const ob = { fam: "rotor", x, w: 84, gapY, gap, side, dir, passed: false, t: 0, L: Math.round(gap * 0.62), armR: 8,
+        period: Math.max(1.9, 3.0 - lv * 0.028), ph: 0, ang: 0, tArr: 0 };
+      const v = S.curSpeed || (S.cfg && S.cfg.speed) || 200, bx = S.bird ? S.bird.x : S.W * 0.32;
+      ob.tArr = Math.max(0, (x + ob.w / 2 - bx) / v);
+      ob.ph = (side < 0 ? -Math.PI / 2 : Math.PI / 2) - dir * TAU * ob.tArr / ob.period; // into the pillar on arrival
+      this.update(ob, 0);
+      return ob;
+    },
+    update(ob, dt) { ob.t += dt; ob.ang = ob.ph + ob.dir * TAU * ob.t / ob.period; },
+    arm(ob) {
+      const cx = ob.x + ob.w / 2, cy = ob.side < 0 ? ob.gapY - ob.gap / 2 : ob.gapY + ob.gap / 2;
+      return { cx, cy, x1: cx + Math.cos(ob.ang) * ob.L, y1: cy + Math.sin(ob.ang) * ob.L };
+    },
+    gapNow(ob) { return { top: ob.gapY - ob.gap / 2, bot: ob.gapY + ob.gap / 2 }; },
+    collide(ob, bx, by, br) {
+      if (corridorHit(ob, bx, by, br)) return true;
+      const e = this.arm(ob), dx = e.x1 - e.cx, dy = e.y1 - e.cy, L2 = dx * dx + dy * dy || 1;
+      let t = ((bx - e.cx) * dx + (by - e.cy) * dy) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const px = e.cx + t * dx, py = e.cy + t * dy, rr = br + ob.armR - 3;
+      return (bx - px) * (bx - px) + (by - py) * (by - py) < rr * rr;
+    },
+    drawTele(c, ob, S) {
+      const e = this.arm(ob);
+      c.save(); c.globalAlpha = 0.18; c.strokeStyle = "#FF8A5A"; c.lineWidth = 2; c.setLineDash([4, 6]);
+      c.beginPath(); c.arc(e.cx, e.cy, ob.L, 0, TAU); c.stroke(); c.setLineDash([]); c.restore();
+    },
+    draw(c, ob, S) {
+      window.FX.drawPipePair(c, ob, S);
+      const e = this.arm(ob);
+      c.save(); c.lineCap = "round";
+      c.strokeStyle = "#1A1433"; c.lineWidth = ob.armR * 2 + 4; c.beginPath(); c.moveTo(e.cx, e.cy); c.lineTo(e.x1, e.y1); c.stroke();
+      c.strokeStyle = "#E86A3A"; c.lineWidth = ob.armR * 2; c.beginPath(); c.moveTo(e.cx, e.cy); c.lineTo(e.x1, e.y1); c.stroke();
+      c.fillStyle = "#3E434D"; c.beginPath(); c.arc(e.cx, e.cy, 9, 0, TAU); c.fill();
+      c.restore();
+    }
   }
+
 
 };
 
@@ -1402,6 +1726,8 @@ const Director = {
       ? this.MIN_REACT_TIMING : this.MIN_REACT;
     spacing = Math.max(spacing, speed * minGap);
     if (fam === "wind" || fam === "gust" || fam === "laser") spacing += 40;
+    if (last && last.fam === "tunnel") spacing += last.w - 78; // stor polish: measure from the tunnel exit
+    if (fam === "tunnel") spacing += 30;
     if (ph && ph[4] === "r") spacing = Math.round(spacing * 1.08); // breather: a little more air between gates
 
     const x = idx === 0 && !S.pipes.length
@@ -1420,6 +1746,8 @@ const Director = {
       fam === "laser" ? 210 : fam === "rock" || fam === "icicle" ? 190 :
       fam === "coconut" || fam === "crystal" ? 200 :
       fam === "bumble" || fam === "lantern" ? 215 :
+      fam === "jaws" || fam === "rotor" ? 215 : fam === "orbit" ? 225 : fam === "tunnel" ? Math.max(200, cfg.gap + 44) :
+      fam === "slider" ? Math.max(185, cfg.gap + 16) : fam === "choice" ? Math.max(cfg.gap, 180) :
       fam === "narrow" ? Math.max(cfg.gap, 200) :
       cfg.gap + (breath ? this.BREATH_GAP : 0);
     const wres = ph ? phraseGapY(R, S, S.prevGapY, famMinGap, jumpCap, ph, idx) : walkGapY(R, S, S.prevGapY, famMinGap, jumpCap);
@@ -1583,6 +1911,50 @@ const Director = {
       if (ob.cross < 0.5) ob.cross = 0.5;
       ob.t0 = ob.hover / 2 - (ob.tArr || 0);
       if (ob.gap - 2 * ob.R - 6 < 140) ob.R = Math.max(10, (ob.gap - 146) / 2);
+    } else if (ob.fam === "jaws") { // stor polish: the open window covers the pass at the spawn speed (+0.3 s)
+      if (ob.openGap < 205) ob.openGap = 205;
+      ob.gap = ob.openGap; // band clamp below uses the open size; update() re-derives the live gap
+      const need = (ob.w + 60) / speed + 0.3, w = OBSTACLES.jaws.win(ob);
+      if (w < need) ob.period += need - w;
+      OBSTACLES.jaws.fair(ob);
+    } else if (ob.fam === "slider") { // dwell covers the pass; both stops inside the band
+      const need = (ob.w + 60) / speed + 0.3;
+      if (ob.dwell < need) ob.dwell = need;
+      const lo = 110 + ob.gap / 2, hi = gy - 95 - ob.gap / 2;
+      ob.baseY = clamp(ob.baseY, lo, Math.max(lo, hi));
+      if (ob.baseY + ob.amp > hi || ob.baseY + ob.amp < lo) ob.amp = -ob.amp;
+      if (ob.baseY + ob.amp > hi) ob.amp = hi - ob.baseY;
+      if (ob.baseY + ob.amp < lo) ob.amp = lo - ob.baseY;
+      ob.gapY = ob.baseY;
+      OBSTACLES.slider.fair(ob);
+    } else if (ob.fam === "tunnel") { // every step inside the band, exit ≥ 146
+      if (ob.gapEnd < 146) ob.gapEnd = 146;
+      const lo = 110 + ob.gap / 2, hi = gy - 95 - ob.gap / 2;
+      ob.gapY = clamp(ob.gapY, lo, Math.max(lo, hi));
+      const lo2 = 110 + ob.gapEnd / 2, hi2 = gy - 95 - ob.gapEnd / 2;
+      ob.slope = clamp(ob.gapY + ob.slope, lo2, Math.max(lo2, hi2)) - ob.gapY;
+      ob.slope = clamp(ob.slope, -Director.CLIMB * (ob.w / speed) * 0.5, Director.CLIMB * (ob.w / speed) * 0.5);
+    } else if (ob.fam === "choice") { // open window covers the pass; both lanes inside the band, never overlapping
+      const need = (ob.w + 60) / speed + 0.3, w = ob.period / 2 - ob.slide;
+      if (w < need) ob.period += 2 * (need - w);
+      const lo = 110 + ob.gap / 2, hi = gy - 95 - ob.gap / 2, sep = ob.gap + ob.mid;
+      ob.gapY = clamp(ob.gapY, lo, Math.max(lo, hi));
+      if (ob.gapY2 < lo || ob.gapY2 > hi || Math.abs(ob.gapY2 - ob.gapY) < sep) {
+        ob.gapY2 = ob.gapY - sep >= lo ? ob.gapY - sep : ob.gapY + sep;
+        if (ob.gapY2 > hi) { ob.gapY2 = null; } // no room for a second lane ⇒ plain gate with a shutter-free column
+      }
+      if (ob.gapY2 == null) { ob.gapY2 = ob.gapY; ob.single = true; }
+      OBSTACLES.choice.fair(ob);
+    } else if (ob.fam === "orbit") { // balls never reach the approach line before the bird does; centre band ≥ 2·(rad−ballR)
+      if (ob.gap < 225) ob.gap = 225;
+      ob.rad = Math.round(ob.gap * 0.36);
+      ob.period = Math.max(ob.period, 4 * (ob.rad + ob.ballR + 14) / speed);
+      ob.ph = Math.PI / 2 - ob.dir * TAU * ob.tArr / ob.period;
+    } else if (ob.fam === "rotor") { // the arm cannot sweep the approach before the bird gets there
+      if (ob.gap < 220) ob.gap = 220;
+      ob.L = Math.round(ob.gap * 0.6);
+      ob.period = Math.max(ob.period, 4.4 * ob.L / speed);
+      ob.ph = (ob.side < 0 ? -Math.PI / 2 : Math.PI / 2) - ob.dir * TAU * ob.tArr / ob.period;
     } else if (ob.fam === "lantern") { // BANOR P1-5: lamp + radius never deeper than 0.46·gap, slow swell
       if (ob.gap < 205) ob.gap = 205;
       if (ob.period < 2.0) ob.period = 2.0;
@@ -1594,7 +1966,8 @@ const Director = {
     if (lo <= hi) ob.gapY = clamp(ob.gapY, lo, hi);
     else { ob.gapY = (110 + gy - 95) / 2; }
     if (ob.baseY != null) ob.baseY = clamp(ob.baseY, lo, Math.max(lo, hi));
-    if (ob.fam === "bumble" || ob.fam === "lantern") OBSTACLES[ob.fam].update(ob, 0); // derived pose after the clamps
+    if (ob.fam === "slider" && ob.baseY != null) { const lo = 110 + ob.gap / 2, hi = gy - 95 - ob.gap / 2; if (ob.baseY + ob.amp > hi || ob.baseY + ob.amp < lo) ob.amp = clamp(ob.baseY + ob.amp, lo, Math.max(lo, hi)) - ob.baseY; }
+    if (ob.fam === "bumble" || ob.fam === "lantern" || NEW6[ob.fam]) { const t0 = ob.t; if (NEW6[ob.fam]) ob.t = 0; OBSTACLES[ob.fam].update(ob, 0); if (NEW6[ob.fam]) ob.t = t0; } // derived pose after the clamps
     return ob;
   },
 

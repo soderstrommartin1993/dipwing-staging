@@ -695,8 +695,11 @@
   #dipwingLoading.is-leaving{opacity:0;pointer-events:none}
   #dipwingLoading .load-glow{position:absolute;left:50%;top:40%;width:150vmin;height:150vmin;transform:translate(-50%,-50%);
     background:radial-gradient(circle,rgba(255,250,228,.85) 0%,rgba(255,250,228,.25) 30%,rgba(255,250,228,0) 60%);pointer-events:none}
-  #dipwingLoading .load-cloud{position:absolute;height:9vmin;min-height:34px;aspect-ratio:3.2;border-radius:999px;background:#fff;opacity:.75;
-    box-shadow:2.4vmin -2.4vmin 0 .4vmin #fff,-2vmin -1.2vmin 0 .2vmin #fff;filter:drop-shadow(0 3px 0 rgba(120,150,190,.25))}
+  #dipwingLoading .load-cloud{position:absolute;width:34vmin;min-width:128px;aspect-ratio:2.4;opacity:.82;pointer-events:none;
+    background:radial-gradient(ellipse 30% 42% at 34% 52%,#fff 0 96%,transparent 100%),radial-gradient(ellipse 26% 50% at 58% 40%,#fff 0 96%,transparent 100%),
+      radial-gradient(ellipse 20% 34% at 78% 60%,#fff 0 96%,transparent 100%),radial-gradient(ellipse 18% 28% at 16% 66%,#fff 0 96%,transparent 100%),
+      radial-gradient(ellipse 42% 18% at 48% 72%,#fff 0 96%,transparent 100%);
+    filter:drop-shadow(0 .8vmin .6vmin rgba(110,140,185,.22))}
   #dipwingLoading .load-cloud.c1{left:-6%;top:14%;animation:dwCloud 14s linear infinite}
   #dipwingLoading .load-cloud.c2{right:-8%;top:66%;transform:scale(.8);animation:dwCloud 18s linear infinite reverse}
   #dipwingLoading .load-inner{position:relative;display:flex;flex-direction:column;align-items:center;width:100%;padding:0 6vw;box-sizing:border-box;margin-top:-10vh}
@@ -1065,6 +1068,174 @@
   #gapsMenuRow{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;}
   #gapsMenuRow .btn{flex:1;min-height:44px;font-size:14px;}
 </style>
+<style id="dwMenuV2Css">
+/* ===== Menu v2 (Martin's mockup): navy base, cream surfaces, coral/amber accent, gold-rimmed dark glass. Presentation only. ===== */
+#menuOv{--m2-navy:#141a3f;--m2-navy2:#1d2559;--m2-gold:#e9b84a;--m2-gold2:#a8791f;--m2-cream:#fff4df;--m2-mute:#d9cfb8;--m2-amber:#ffb23e;--m2-orange:#ff7a1f;--m2-ink:#2b1300;}
+body.id-v1 #menuOv{background:linear-gradient(180deg,rgba(12,16,46,.38) 0,rgba(12,16,46,.06) 22%,rgba(12,16,46,0) 40%,rgba(12,16,46,.10) 58%,rgba(10,13,38,.55) 100%);align-items:stretch;}
+body.id-v1 #menuOv #menuCard.dw2{max-width:440px;width:100%;height:100%;padding:0;gap:0;font-family:"Nunito",system-ui,sans-serif;}
+body.id-v1 #menuOv #menuCard.dw2 button{font-family:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation;}
+body.id-v1 #menuOv #menuCard.dw2 button:focus-visible,#modesSheet button:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px #ff7a1f !important;}
+body.id-v1 #menuOv #menuCard.dw2 button,body.id-v1 #menuOv .dw2-sheet button{-webkit-text-stroke:0;paint-order:normal;text-shadow:none;}
+body.id-v1 #menuOv{padding:0;}
+body.id-v1 #menuOv #menuCard.dw2 #dailyBtn::before{content:none;display:none;}
+body.id-v1 #menuOv .dw2-sheet{pointer-events:auto;}
+/* top bar */
+body.id-v1 #menuOv #menuCard.dw2 .dw2-top{display:flex;align-items:center;gap:6px;padding:calc(10px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-right,0px)) 0 calc(10px + env(safe-area-inset-left,0px));width:100%;box-sizing:border-box;}
+.dw2-glass{background:linear-gradient(165deg,rgba(38,46,104,.92),rgba(15,19,52,.94));border:1.5px solid var(--m2-gold);box-shadow:0 3px 10px rgba(5,8,28,.42),inset 0 1px 0 rgba(255,236,170,.38),inset 0 -2px 0 rgba(0,0,0,.28);color:var(--m2-cream);}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-player,body.id-v1 #menuOv #menuCard.dw2 .dw2-pill,body.id-v1 #menuOv #menuCard.dw2 .dw2-cog{position:relative;margin:0;background:linear-gradient(165deg,rgba(38,46,104,.92),rgba(15,19,52,.94));border:1.5px solid var(--m2-gold);box-shadow:0 3px 10px rgba(5,8,28,.42),inset 0 1px 0 rgba(255,236,170,.38),inset 0 -2px 0 rgba(0,0,0,.28);color:var(--m2-cream);cursor:pointer;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-player::after,body.id-v1 #menuOv #menuCard.dw2 .dw2-pill::after,body.id-v1 #menuOv #menuCard.dw2 .dw2-cog::after{content:"";position:absolute;inset:-2px;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-player{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:7px;height:48px;padding:3px 10px 3px 3px;border-radius:999px;text-align:left;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-avatar{position:relative;flex:none;width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#7fb4ff,#2d5fc4 70%);border:2px solid var(--m2-gold);overflow:visible;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-avatar-art{position:absolute;inset:0;border-radius:50%;overflow:hidden;display:block;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-avatar-art svg{width:100%;height:100%;display:block;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-lvlbadge{position:absolute;right:-5px;bottom:-5px;min-width:19px;height:19px;padding:0 4px;box-sizing:border-box;border-radius:999px;background:linear-gradient(#ff9a3a,#ff6a1f);border:1.5px solid #fff4df;color:#2b1300;font:900 11px/16px "Nunito",system-ui,sans-serif;text-align:center;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-pinfo{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-lvl{font-weight:900;font-size:13px;line-height:1.05;color:var(--m2-cream);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-xpbar{display:block;height:6px;border-radius:999px;background:rgba(255,255,255,.18);overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.4);}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-xpbar i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#ffd35a,#ff8a2a);transition:width .5s ease;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-xp{font-weight:800;font-size:10px;line-height:1.05;color:var(--m2-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-pill{flex:none;display:inline-flex;align-items:center;gap:5px;height:44px;min-height:44px;padding:0 10px 0 7px;border-radius:999px;font-size:14px;font-weight:900;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-pill b{font-weight:900;font-size:14px;color:var(--m2-cream);font-variant-numeric:tabular-nums;letter-spacing:0;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-pill .dw-ico-slot{display:inline-flex;width:22px;height:22px;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-pill .dw-ico-slot svg,body.id-v1 #menuOv #menuCard.dw2 .dw2-pill .dw-ico{width:22px;height:22px;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-cog{flex:none;width:48px;height:48px;border-radius:50%;padding:0;display:inline-flex;align-items:center;justify-content:center;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-cog .dw-ico{width:26px;height:26px;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-cog .dw-ico *{stroke:#1a1433;}
+/* logo */
+body.id-v1 #menuOv #menuCard.dw2 .wordmark-wrap{position:relative;display:flex;flex-direction:column;align-items:center;width:100%;margin-top:4px;}
+body.id-v1 #menuCard.dw2 .wordmark.dw2-logo{margin:0;font-size:0 !important;line-height:0 !important;-webkit-text-stroke:0;text-shadow:none;filter:drop-shadow(0 8px 14px rgba(8,10,32,.45)) drop-shadow(0 2px 0 rgba(26,20,51,.5));}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-logo picture,body.id-v1 #menuOv #menuCard.dw2 .dw2-logo img{display:block;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-logo img{width:min(66vw,288px);height:auto;max-height:17svh;object-fit:contain;}
+body.id-v1 #menuOv #menuCard.dw2 #menuTagline,body.id-v1 #menuOv #menuCard.dw2 #menuSubtitle,body.id-v1 #menuOv #menuCard.dw2 #menuPill,body.id-v1 #menuOv #menuCard.dw2 #workingTitle,body.id-v1 #menuOv #menuCard.dw2 .desc{display:none !important;}
+body.id-v1 #menuOv #menuCard.dw2 #menuTestUnlock{font-size:10px;line-height:1;padding:3px 9px;margin:2px 0 0;}
+/* hero: free window onto the live 3D scene (Tornis perched, scarf flutter) */
+body.id-v1 #menuOv #menuCard.dw2 .dw2-hero{flex:1 1 auto;min-height:90px;pointer-events:none;}
+/* lower area */
+body.r3d-ui.id-v1 #menuCard.dw2 .menuBottom,body.id-v1 #menuCard.dw2 .menuBottom{background:none;border:0;box-shadow:none;backdrop-filter:none;transform:none;padding:0 calc(12px + env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px));max-width:none;width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:9px;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-playwrap{display:flex;flex-direction:column;gap:6px;}
+body.id-v1 #menuOv #menuCard.dw2 #playBtn.dw2-play{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:68px;margin:0;padding:6px 18px;border-radius:999px;border:2px solid #ffe3a0;background:linear-gradient(180deg,#ffd061 0%,#ffa22e 46%,#ff7418 100%);color:var(--m2-ink);box-shadow:0 5px 0 #a8420c,0 12px 24px rgba(255,110,20,.38),inset 0 2px 0 rgba(255,255,255,.7),inset 0 -4px 8px rgba(190,60,0,.30);text-shadow:0 1px 0 rgba(255,255,255,.45);cursor:pointer;overflow:hidden;}
+body.id-v1 #menuOv #menuCard.dw2 #playBtn.dw2-play::before{content:"";position:absolute;left:0;right:0;top:0;height:50%;background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,0));pointer-events:none;border-radius:999px 999px 0 0;}
+body.id-v1 #menuOv #menuCard.dw2 #playBtn.dw2-play::after{content:"";position:absolute;top:-30%;bottom:-30%;width:34%;left:-50%;background:linear-gradient(100deg,rgba(255,255,255,0),rgba(255,255,255,.55),rgba(255,255,255,0));transform:skewX(-18deg);animation:dw2Sheen 5.5s ease-in-out 1.5s infinite;pointer-events:none;}
+@keyframes dw2Sheen{0%,70%{left:-50%}100%{left:130%}}
+body.id-v1 #menuOv #menuCard.dw2 #playBtn.dw2-play:active{transform:translateY(3px);box-shadow:0 2px 0 #a8420c,0 6px 12px rgba(255,110,20,.3),inset 0 2px 0 rgba(255,255,255,.6);}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-play-tri{position:relative;flex:none;width:42px;height:42px;border-radius:50%;background:linear-gradient(160deg,#ff8a3a,#d9480a);box-shadow:inset 0 2px 3px rgba(255,255,255,.5),0 2px 4px rgba(120,40,0,.4);display:flex;align-items:center;justify-content:center;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-play-tri svg{width:20px;height:20px;display:block;margin-left:3px;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-play-txt{position:relative;display:flex;flex-direction:column;align-items:flex-start;min-width:0;line-height:1.05;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-play-txt b{font-family:"Baloo 2","Fredoka","Nunito",system-ui,sans-serif;font-weight:800;font-size:34px;letter-spacing:1.5px;line-height:1;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-play-txt small{font-weight:900;font-size:13px;letter-spacing:.2px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw;}
+/* event banner (existing #evBanner, slimmer) */
+body.id-v1 #menuOv #menuCard.dw2 #evBanner{min-height:48px;margin:0;padding:4px 12px;border-radius:16px;}
+body.id-v1 #menuOv #menuCard.dw2 #evBanner .ev-sub{font-size:11px;}
+/* 2x2 glossy tiles */
+body.id-v1 #menuOv #menuCard.dw2 .dw2-tiles{display:grid;grid-template-columns:1fr 1fr;gap:9px;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:80px;margin:0;padding:8px 6px 9px;border-radius:20px;cursor:pointer;color:var(--m2-cream);background:linear-gradient(165deg,rgba(40,49,110,.94) 0%,rgba(16,21,56,.96) 100%);border:2px solid var(--m2-gold);box-shadow:0 4px 0 rgba(8,10,30,.85),0 10px 20px rgba(5,8,28,.4),inset 0 1px 0 rgba(255,236,170,.42),inset 0 -10px 18px rgba(0,0,0,.28);overflow:hidden;transition:transform .09s ease,box-shadow .09s ease;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-tile::before{content:"";position:absolute;left:6%;right:6%;top:0;height:46%;border-radius:0 0 60% 60%/0 0 100% 100%;background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,0));pointer-events:none;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-tile.violet{background:linear-gradient(165deg,rgba(94,56,170,.95) 0%,rgba(37,20,86,.97) 100%);border-color:#d9b3ff;box-shadow:0 4px 0 rgba(20,8,48,.9),0 10px 20px rgba(60,20,120,.45),inset 0 1px 0 rgba(235,215,255,.5),inset 0 -10px 18px rgba(0,0,0,.28);}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-tile:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(8,10,30,.85),0 4px 8px rgba(5,8,28,.4),inset 0 1px 0 rgba(255,236,170,.4);}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-ticon{position:relative;display:block;width:46px;height:46px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.45));}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-ticon svg{width:100%;height:100%;display:block;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-tlabel{position:relative;font-weight:900;font-size:15px;line-height:1.05;letter-spacing:.2px;color:var(--m2-cream);text-shadow:0 1px 2px rgba(0,0,0,.5);}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-badge{position:absolute;top:7px;right:9px;min-width:22px;height:22px;border-radius:50%;background:linear-gradient(#ff5a4a,#d4261a);border:2px solid #fff4df;color:#fff;font:900 13px/18px "Nunito",system-ui,sans-serif;text-align:center;box-shadow:0 2px 4px rgba(0,0,0,.45);font-style:normal;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-dot{position:absolute;top:8px;right:10px;width:13px;height:13px;border-radius:50%;background:linear-gradient(#ff6a5a,#d4261a);border:2px solid #fff4df;box-shadow:0 1px 3px rgba(0,0,0,.5);}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-badge[hidden],body.id-v1 #menuOv #menuCard.dw2 .dw2-dot[hidden]{display:none;}
+/* wide tile */
+body.id-v1 #menuOv #menuCard.dw2 .dw2-wides{display:flex;flex-direction:column;gap:8px;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-wide{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:54px;margin:0;padding:6px 16px 6px 12px;border-radius:20px;cursor:pointer;text-align:left;color:var(--m2-cream);background:linear-gradient(165deg,rgba(40,49,110,.94),rgba(16,21,56,.96));border:2px solid var(--m2-gold);box-shadow:0 4px 0 rgba(8,10,30,.85),0 10px 20px rgba(5,8,28,.4),inset 0 1px 0 rgba(255,236,170,.42),inset 0 -8px 14px rgba(0,0,0,.26);overflow:hidden;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-wide:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(8,10,30,.85),inset 0 1px 0 rgba(255,236,170,.4);}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-wide.ready{border-color:#ffd061;box-shadow:0 4px 0 rgba(8,10,30,.85),0 0 18px rgba(255,178,62,.45),0 10px 20px rgba(5,8,28,.4),inset 0 1px 0 rgba(255,236,170,.5),inset 0 -8px 14px rgba(0,0,0,.26);}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-wicon{flex:none;display:block;width:40px;height:40px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45));}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-wicon svg{width:100%;height:100%;display:block;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-wtxt{display:flex;flex-direction:column;min-width:0;gap:1px;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-wtitle{font-weight:900;font-size:16px;line-height:1.1;color:var(--m2-cream);}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-wsub{font-weight:800;font-size:12px;line-height:1.1;color:var(--m2-mute);}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-wide.ready .dw2-wsub{color:#ffd061;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-wide .dw2-dot{top:50%;right:14px;margin-top:-7px;}
+/* bottom nav */
+body.id-v1 #menuOv #menuCard.dw2 .dw2-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:4px;border-radius:24px;background:linear-gradient(165deg,rgba(26,32,78,.95),rgba(11,14,40,.97));border:1.5px solid rgba(233,184,74,.55);box-shadow:0 6px 18px rgba(4,6,24,.5),inset 0 1px 0 rgba(255,236,170,.25);}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-nav-i{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;margin:0;padding:3px 2px;border:0;border-radius:18px;background:none;color:#cfd2ee;font-weight:900;font-size:12px;line-height:1.05;cursor:pointer;box-shadow:none;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-nav-i.on{color:#ffb23e;background:linear-gradient(180deg,rgba(255,178,62,.20),rgba(255,122,31,.08));box-shadow:inset 0 0 0 1.5px rgba(255,178,62,.55);}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-nav-i:active{background:rgba(255,255,255,.10);}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-nico{display:block;width:26px;height:26px;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-nico svg{width:100%;height:100%;display:block;}
+body.id-v1 #menuOv #menuCard.dw2 .dw2-nav-i .dw2-dot{top:4px;right:calc(50% - 22px);width:11px;height:11px;}
+/* Spellägen sheet */
+body.id-v1 #menuOv .dw2-sheet{position:absolute;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;}
+body.id-v1 #menuOv .dw2-sheet[hidden]{display:none;}
+body.id-v1 #menuOv .dw2-sheet-backdrop{position:absolute;inset:0;background:rgba(6,8,26,.62);backdrop-filter:blur(3px);}
+body.id-v1 #menuOv .dw2-sheet-card{position:relative;width:min(440px,100%);box-sizing:border-box;padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px));border-radius:26px 26px 0 0;background:linear-gradient(170deg,#2a2166,#14183f);border:2px solid #d9b3ff;border-bottom:0;box-shadow:0 -10px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(235,215,255,.5);color:var(--m2-cream);animation:dw2Up .22s ease-out;}
+@keyframes dw2Up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+body.id-v1 #menuOv .dw2-sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+body.id-v1 #menuOv .dw2-sheet-head h2{margin:0;font:800 24px/1.1 "Baloo 2","Fredoka","Nunito",system-ui,sans-serif;color:var(--m2-cream);}
+body.id-v1 #menuOv .dw2-sheet-x{width:44px;height:44px;border-radius:50%;border:1.5px solid rgba(255,255,255,.4);background:rgba(255,255,255,.1);color:#fff;font-size:18px;font-weight:900;cursor:pointer;}
+body.id-v1 #menuOv .dw2-modelist{display:flex;flex-direction:column;gap:9px;}
+body.id-v1 #menuOv .dw2-modelist .btn,body.id-v1 #menuOv .dw2-modelist #dailyCourseSlot button{width:100%;min-height:58px;margin:0;border-radius:18px;border:2px solid var(--m2-gold);background:linear-gradient(165deg,rgba(60,50,140,.95),rgba(24,22,70,.97));color:var(--m2-cream);box-shadow:0 4px 0 rgba(8,6,30,.85),inset 0 1px 0 rgba(255,236,170,.4);display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:6px 14px;text-align:left;font-size:17px !important;}
+body.id-v1 #menuOv .dw2-modelist .btn .dw-btn-ico{display:inline-flex;width:34px;height:34px;flex:none;}
+body.id-v1 #menuOv .dw2-modelist .btn .dw-btn-ico svg{width:100%;height:100%;}
+body.id-v1 #menuOv .dw2-modelist .btn .dw-btn-txt{display:flex;flex-direction:column;align-items:flex-start;}
+body.id-v1 #menuOv .dw2-modelist .btn .dw-btn-label{font-weight:900;color:var(--m2-cream);}
+body.id-v1 #menuOv .dw2-modelist .btn .dw-btn-sub{font-size:12px;font-weight:800;color:var(--m2-mute);}
+body.id-v1 #menuOv .dw2-modelist #hardcoreBtn{border-color:#ff8a6a;}
+body.id-v1 #menuOv .dw2-modelist #endlessBestLine{margin:-4px 4px 0;font-size:12px;color:var(--m2-mute);}
+body.id-v1 #menuOv .dw2-modelist #dailyCourseSlot:empty{display:none;}
+body.id-v1 #menuOv .dw2-sheet-note{margin:10px 2px 0;font-size:12px;font-weight:700;color:var(--m2-mute);}
+/* sound button: reachable in the hero window, right side, above the lower area */
+body.r3d-ui #menuOv:not([hidden]) ~ #muteBtn,body.id-v1 #menuOv:not([hidden]) ~ #muteBtn{width:48px;height:48px;top:auto;bottom:calc(var(--dw2-lower-h,380px) + 10px + env(safe-area-inset-bottom,0px));right:calc(12px + env(safe-area-inset-right,0px));}
+/* short screens (320x568 etc.): compact horizontal tiles, slimmer chrome */
+@media (max-height:700px){
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-player::after,body.id-v1 #menuOv #menuCard.dw2 .dw2-pill::after,body.id-v1 #menuOv #menuCard.dw2 .dw2-cog::after{inset:-4px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-pill{height:40px;min-height:40px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-player{height:44px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-cog{width:44px;height:44px;}
+  body.id-v1 #menuOv #menuSplash{display:none !important;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-hero{min-height:64px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-top{padding-top:calc(6px + env(safe-area-inset-top,0px));}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-logo img{width:min(46vw,236px);max-height:11svh;}
+  body.id-v1 #menuOv #menuCard.dw2 .menuBottom,body.id-v1 #menuCard.dw2 .menuBottom{gap:6px;}
+  body.id-v1 #menuOv #menuCard.dw2 #playBtn.dw2-play{min-height:50px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-play-tri{width:36px;height:36px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-play-txt b{font-size:28px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-play-txt small{font-size:12px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-tiles{gap:6px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-tile{flex-direction:row;justify-content:flex-start;gap:8px;min-height:48px;padding:3px 8px;border-radius:16px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-ticon{width:34px;height:34px;flex:none;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-tlabel{font-size:13px;text-align:left;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-badge{top:3px;right:5px;min-width:18px;height:18px;font-size:11px;line-height:14px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-tile .dw2-dot{top:5px;right:6px;width:11px;height:11px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-wide{min-height:48px;padding:3px 12px 3px 10px;border-radius:16px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-wicon{width:32px;height:32px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-wtitle{font-size:14px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-wsub{font-size:11px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-nav{padding:3px;border-radius:20px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-nav-i{min-height:48px;gap:1px;font-size:11px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-nico{width:22px;height:22px;}
+  body.id-v1 #menuOv #menuCard.dw2 #evBanner{min-height:48px;padding:2px 10px;}
+  body.id-v1 #menuOv #menuCard.dw2 #evBanner .ev-sub{display:none;}
+  body.id-v1 #menuOv #menuCard.dw2 #evBanner .ev-ico{font-size:17px;}
+  body.id-v1 #menuOv #menuCard.dw2 #menuTestUnlock{display:none;}
+}
+@media (max-width:340px){
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-tlabel{font-size:12px;letter-spacing:0;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-tile{gap:6px;padding:4px 6px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-ticon{width:30px;height:30px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-top{gap:4px;padding-left:6px;padding-right:6px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-player{height:44px;padding-right:6px;gap:5px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-avatar{width:34px;height:34px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-pill{padding:0 8px 0 6px;gap:3px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-pill b{font-size:13px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-pill .dw-ico-slot,body.id-v1 #menuOv #menuCard.dw2 .dw2-pill .dw-ico-slot svg{width:18px;height:18px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-cog{width:42px;height:42px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-lvl{font-size:12px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-xp{font-size:9.5px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-tlabel{font-size:12.5px;}
+  body.id-v1 #menuOv #menuCard.dw2 .dw2-nav-i{font-size:10.5px;}
+}
+@media (min-width:700px){body.id-v1 #menuOv #menuCard.dw2{max-width:480px;}}
+@media (max-height:520px) and (orientation:landscape){body.id-v1 #menuOv #menuCard.dw2 .dw2-hero{min-height:20px;}}
+body.reduced-motion #menuCard.dw2 #playBtn.dw2-play::after{animation:none;display:none;}
+body.reduced-motion #menuOv .dw2-sheet-card{animation:none;}
+@media (prefers-reduced-motion:reduce){body.id-v1 #menuOv #menuCard.dw2 #playBtn.dw2-play::after{animation:none;display:none;}#menuOv .dw2-sheet-card{animation:none;}#menuCard.dw2 .dw2-xpbar i{transition:none;}}
+</style>
 </head>
 <body>
 <div id="dipwingLoading" role="status" aria-live="polite" data-enabled="1">
@@ -1104,44 +1275,66 @@
     <p id="tutorialText">Tryck, klicka eller tryck <kbd>SPACE</kbd> för att flyga!</p>
   </div>
 
-  <!-- Huvudmeny / title screen (Identity V1: transparent over the live scene) -->
+
+  <!-- Huvudmeny / title screen (Menu v2: Martin's approved mockup; transparent over the live 3D scene). IDs kept so every existing handler still binds. -->
   <div class="overlay" id="menuOv">
-    <div class="card" id="menuCard">
-      <div class="menuTop">
-        <div class="chip" id="menuFeatherChip" title="Coins" data-i18n-title="hud_coins_title"><span aria-hidden="true">🪙</span><b id="menuFeathers">0 C</b></div>
-        <div class="chip" id="menuPrestigeChip" title="Guldfjädrar" data-i18n-title="hud_prestige_title"><span aria-hidden="true">✨</span><b id="menuPrestige">0 F</b></div>
-        <div class="pill" id="menuPill">Dipwing • Level 1 ready</div>
-        <button class="iconbtn" id="settingsBtn" title="Settings" aria-label="Settings" data-i18n-title="settings_aria" data-i18n-aria="settings_aria">⚙️</button>
+    <div class="card dw2" id="menuCard">
+      <div class="menuTop dw2-top">
+        <button type="button" class="dw2-player" id="menuPlayer" aria-label="Säsongsnivå">
+          <span class="dw2-avatar" aria-hidden="true"><span class="dw2-avatar-art" data-dw2-ico="avatar"></span><b class="dw2-lvlbadge" id="menuLvlBadge">1</b></span>
+          <span class="dw2-pinfo"><span class="dw2-lvl" id="menuLvlText">Nivå 1</span><span class="dw2-xpbar" id="menuXpBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="menuXpFill"></i></span><span class="dw2-xp" id="menuXpText">XP 0 / 200</span></span>
+        </button>
+        <button type="button" class="chip dw2-pill" id="menuFeatherChip" title="Coins" data-i18n-title="hud_coins_title"><span aria-hidden="true">🪙</span><b id="menuFeathers">0 C</b></button>
+        <button type="button" class="chip dw2-pill" id="menuPrestigeChip" title="Guldfjädrar" data-i18n-title="hud_prestige_title"><span aria-hidden="true">✨</span><b id="menuPrestige">0 F</b></button>
+        <button class="iconbtn dw2-cog" id="settingsBtn" title="Settings" aria-label="Settings" data-i18n-title="settings_aria" data-i18n-aria="settings_aria">⚙️</button>
       </div>
+      <div class="pill" id="menuPill">Dipwing • Level 1 ready</div>
       <div class="wordmark-wrap" id="wordmarkWrap">
-        <h1 class="wordmark" id="wordmark">dipwing</h1>
+        <h1 class="wordmark dw2-logo" id="wordmark"><span class="dw2-sr">dipwing</span><picture><source srcset="assets/dipwing-logo.webp" type="image/webp"><img src="assets/dipwing-logo.png" width="1024" height="399" alt="" decoding="async"></picture></h1>
         <div class="menu-splash" id="menuSplash" hidden aria-hidden="true"></div>
       </div>
       <div class="tagline" id="menuTagline" data-i18n="brand_tagline">Tap. Dip. Glide.</div>
       <div class="subtitle" id="menuSubtitle">Summer meadow • Learn to fly</div>
       <div class="test-unlock-chip" id="menuTestUnlock" hidden>TESTVERSION · allt upplåst</div>
       <div id="clockNotice" role="status" data-i18n="clock_skew" hidden></div>
-      <div class="menuSpacer"></div>
+      <div class="menuSpacer dw2-hero" id="menuHero"></div>
       <p class="desc" data-i18n="menu_desc">Glide through the summer meadow.</p>
-      <div class="menuBottom">
-        <button class="btn green" id="playBtn">▶ &nbsp;SPELA</button>
-        <div class="btnrow tri dw-tiles">
-          <button class="btn secondary" id="levelsBtn">Nivåer</button>
-          <button class="btn secondary" id="birdsBtn">Shop</button>
-          <div id="dailyCourseSlot"></div>
-          <button class="btn secondary" id="hardcoreBtn">Hardcore</button>
+      <div class="menuBottom dw2-lower">
+        <div class="dw2-playwrap">
+          <button class="btn green dw2-play" id="playBtn" data-dwv2="1">▶ &nbsp;SPELA</button>
         </div>
-        <div class="tiny" id="endlessBestLine"></div>
-        <div class="menu-quick-row">
-          <button class="btn secondary" id="dailyBtn" data-i18n="daily_btn">☀️ Dagens bana</button>
-          <button class="btn secondary" id="endlessBtn">∞ OÄNDLIGT</button>
-          <span class="tiny" id="menuBestLine">Personligt rekord: <b id="menuBest">0</b></span>
+        <div class="dw2-tiles">
+          <button type="button" class="dw2-tile" id="levelsBtn" data-dwv2="1"><span class="dw2-ticon" data-dw2-ico="levels" aria-hidden="true"></span><span class="dw2-tlabel" data-dw2-t="menu_levels">Nivåer</span></button>
+          <button type="button" class="dw2-tile" id="birdsBtn" data-dwv2="1"><span class="dw2-ticon" data-dw2-ico="shop" aria-hidden="true"></span><span class="dw2-tlabel" data-dw2-t="menu_shop">Butik</span><i class="dw2-badge" id="shopBadge" hidden aria-hidden="true">!</i></button>
+          <button type="button" class="dw2-tile" id="challengesBtn" data-dwv2="1"><span class="dw2-ticon" data-dw2-ico="trophy" aria-hidden="true"></span><span class="dw2-tlabel" data-dw2-t="v2_challenges">Utmaningar</span><i class="dw2-dot" id="challengesDot" hidden aria-hidden="true"></i></button>
+          <button type="button" class="dw2-tile violet" id="modesBtn" data-dwv2="1" aria-haspopup="dialog" aria-expanded="false" aria-controls="modesSheet"><span class="dw2-ticon" data-dw2-ico="modes" aria-hidden="true"></span><span class="dw2-tlabel" data-dw2-t="v2_modes">Spellägen</span></button>
         </div>
+        <div class="dw2-wides">
+          <button type="button" class="dw2-wide" id="dailyBtn" data-dwv2="1"><span class="dw2-wicon" data-dw2-ico="gift" aria-hidden="true"></span><span class="dw2-wtxt"><b class="dw2-wtitle" data-dw2-t="v2_daily_reward">Daglig belöning</b><small class="dw2-wsub" id="dailySub"></small></span><i class="dw2-dot" id="dailyDot" hidden aria-hidden="true"></i></button>
+          <!-- room for a second wide tile (e.g. "Spela med vän") once multiplayer exists -->
+        </div>
+        <nav class="dw2-nav" id="menuNav" aria-label="Huvudmeny">
+          <button type="button" class="dw2-nav-i on" id="navHome" aria-current="page"><span class="dw2-nico" data-dw2-ico="home" aria-hidden="true"></span><span data-dw2-t="v2_nav_home">Hem</span></button>
+          <button type="button" class="dw2-nav-i" id="navCollection"><span class="dw2-nico" data-dw2-ico="bird" aria-hidden="true"></span><span data-dw2-t="v2_nav_collection">Samling</span></button>
+          <button type="button" class="dw2-nav-i" id="recordsMenuBtn"><span class="dw2-nico" data-dw2-ico="records" aria-hidden="true"></span><span data-dw2-t="records_btn">Rekord</span></button>
+          <button type="button" class="dw2-nav-i" id="navSeason"><span class="dw2-nico" data-dw2-ico="crown" aria-hidden="true"></span><span data-dw2-t="v2_nav_season">Säsong</span><i class="dw2-dot" id="seasonDot" hidden aria-hidden="true"></i></button>
+        </nav>
+        <span id="menuBestLine" hidden>Personligt rekord: <b id="menuBest">0</b></span>
         <div class="tiny" id="workingTitle" data-i18n="brand_working">Working title – not a registered trademark</div>
-        <div id="gapsMenuRow">
-          <button class="btn secondary" id="trailerMenuBtn" data-i18n="trailer_btn">Kort film</button>
-          <button class="btn secondary" id="recordsMenuBtn" data-i18n="records_btn">Rekord</button>
+      </div>
+    </div>
+    <!-- Spellägen: one bottom sheet for Oändligt, Hardcore, Dagens bana (existing buttons/handlers, moved here) -->
+    <div class="dw2-sheet" id="modesSheet" hidden>
+      <div class="dw2-sheet-backdrop" id="modesBackdrop"></div>
+      <div class="dw2-sheet-card" role="dialog" aria-modal="true" aria-labelledby="modesTitle">
+        <div class="dw2-sheet-head"><h2 id="modesTitle" data-dw2-t="v2_modes">Spellägen</h2><button type="button" class="dw2-sheet-x" id="modesClose" aria-label="Stäng">✕</button></div>
+        <div class="dw2-modelist">
+          <button class="btn secondary" id="endlessBtn">∞ OÄNDLIGT</button>
+          <div class="tiny" id="endlessBestLine"></div>
+          <button class="btn secondary" id="hardcoreBtn">Hardcore</button>
+          <div id="dailyCourseSlot"></div>
         </div>
+        <p class="dw2-sheet-note" id="modesNote"></p>
       </div>
     </div>
   </div>
@@ -1190,6 +1383,7 @@
       <div class="neon" data-i18n="settings_feel" style="margin-top:12px;">Känsla</div>
       <button class="btn secondary" id="hapticsBtn" data-i18n="settings_haptics_on" style="min-height:44px;">Haptik på</button>
       <button class="btn secondary" id="contrastBtn" data-i18n="settings_contrast_off" style="min-height:44px;">Tydligare typ</button>
+      <button class="btn secondary" id="guidesBtn" data-i18n="settings_guides_off" style="min-height:44px;">Hjälplinjer av</button>
       <div class="neon" data-i18n="settings_privacy" style="margin-top:12px;">Integritet</div>
       <p class="tiny" id="privacyAge" data-i18n="privacy_age" style="margin:4px 0;text-align:left;">Spelet vänder sig till 13 år och uppåt.</p>
       <div class="tiny" id="privacyText" data-i18n="privacy_body" style="text-align:left;">Ingen spårning skickas från enheten. Framsteg sparas lokalt.</div>

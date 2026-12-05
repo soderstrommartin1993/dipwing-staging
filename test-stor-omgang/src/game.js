@@ -795,7 +795,8 @@ const Econ = {
       const pf = $("menuPrestige"); if (pf) pf.textContent = (SaveV2.getPrestigeFeathers() | 0) + " F";
       const cn = $("clockNotice"); if (cn) cn.hidden = !this.clockSkew();
       const db = $("dailyBtn");
-      if (db) {
+      if (db && db.dataset && db.dataset.dwv2) { try { if (typeof MenuV2 !== "undefined") MenuV2.syncDaily(); } catch (e) {} } // Menu v2 daily tile
+      else if (db) {
         // A10: tydlig belöning i klartext när den kan hämtas (förut bara en röd prick)
         const can = this.canClaimDaily();
         const html = can ? I18N.t("daily_btn_ready", { n: this.nextDailyReward() }) : I18N.t("daily_btn");
@@ -1565,6 +1566,7 @@ function showMenu() {
   try { if (window.SaveV2 && SaveV2.finishRunWalletKeys && Econ.runId) SaveV2.finishRunWalletKeys(Econ.runId); } catch (e) {}
   S.state = "menu";
   hideAll(); menuOv.hidden = false; hud.hidden = true;
+  try { if (typeof MenuV2 !== "undefined") MenuV2.closeSheet(true); } catch (e) {}
   refreshMenu();
   try { if (window.MenuSplash) MenuSplash.roll(); } catch (e) {}
 }
@@ -1593,6 +1595,7 @@ function refreshMenu() {
   syncModeBtns();
   try { applyShopTheme(); } catch (e) {}
   try { dwRefreshMenuChrome(); } catch (e) {} // premium pass: icon set + short labels (presentation only)
+  try { if (typeof MenuV2 !== "undefined") MenuV2.refresh(); } catch (e) {} // Menu v2 (mockup): top bar, SPELA, tiles, nav
   try { if (window.MenuSplash) MenuSplash.sync(); } catch (e) {}
 }
 function medalFor(score, target) {
@@ -1619,8 +1622,15 @@ const TIPS = [
 ];
 
 function showReady(level, seedOverride, tierOverride) {
-  if (tierOverride != null) setLevelTier(tierOverride);
-  else if (S.currentTier) setLevelTier(S.currentTier);
+  let want = tierOverride != null ? tierOverride : (S.currentTier || 1);
+  // stor polish t309u: ★★ after ★, ★★★ after ★★ — also for retries, playBtn and challenge links.
+  // DipwingStars.canSelect is already true in the test-unlock overlay; records still use realCanSelect.
+  try {
+    const def = Progress.worldDefForLevel(level);
+    const local = level - def.start + 1;
+    if (window.DipwingStars && !DipwingStars.canSelect(def.id, local, want)) want = DipwingStars.canSelect(def.id, local, 2) ? 2 : 1;
+  } catch (e) {}
+  setLevelTier(want);
   setLevel(level);
   S.runMode = "adventure"; S.diff = (S.cfg && S.cfg.dlv) || S.levelLocal || level; S.overdrive = false; S.odBaseTarget = null; // Gate D
   syncCrashMarksLevel(level); // after runMode: the stain key is level + tier
@@ -2287,7 +2297,7 @@ function showCrashQuote(el) {
      (tools/daily/check-days.mjs). Days outside the calendar are playable but labelled "not pre-checked".
    Flag: ?daily=0 or localStorage pfb_daily_course="0" hides the mode (nothing else changes).
    ============================================================ */
-const DAILY_CAL = /* @daily-calendar:begin */ {"from":"2026-11-09","to":"2027-04-07","salt":{"2026-11-24":1,"2026-11-27":1,"2026-12-11":1,"2027-01-02":1,"2027-01-11":1,"2027-01-22":1,"2027-01-23":1,"2027-02-04":1,"2027-02-15":1,"2027-02-23":1,"2027-02-27":1,"2027-03-07":1,"2027-03-16":1},"hard":{"2026-11-09":1,"2026-11-11":1,"2026-11-12":1,"2026-11-13":1,"2026-11-14":1,"2026-11-15":1,"2026-11-16":1,"2026-11-17":1,"2026-11-20":1,"2026-11-21":1,"2026-11-22":1,"2026-11-23":1,"2026-11-24":1,"2026-11-27":1,"2026-11-28":1,"2026-11-29":1,"2026-11-30":1,"2026-12-02":1,"2026-12-04":1,"2026-12-05":1,"2026-12-06":1,"2026-12-08":1,"2026-12-09":1,"2026-12-10":1,"2026-12-11":1,"2026-12-12":1,"2026-12-13":1,"2026-12-14":1,"2026-12-17":1,"2026-12-18":1,"2026-12-19":1,"2026-12-20":1,"2026-12-22":1,"2026-12-23":1,"2026-12-24":1,"2026-12-26":1,"2026-12-27":1,"2026-12-30":1,"2026-12-31":1,"2027-01-01":1,"2027-01-02":1,"2027-01-03":1,"2027-01-05":1,"2027-01-06":1,"2027-01-07":1,"2027-01-09":1,"2027-01-10":1,"2027-01-11":1,"2027-01-12":1,"2027-01-13":1,"2027-01-14":1,"2027-01-16":1,"2027-01-17":1,"2027-01-18":1,"2027-01-20":1,"2027-01-22":1,"2027-01-23":1,"2027-01-24":1,"2027-01-27":1,"2027-01-28":1,"2027-01-30":1,"2027-01-31":1,"2027-02-02":1,"2027-02-04":1,"2027-02-05":1,"2027-02-06":1,"2027-02-07":1,"2027-02-09":1,"2027-02-10":1,"2027-02-12":1,"2027-02-13":1,"2027-02-14":1,"2027-02-15":1,"2027-02-16":1,"2027-02-18":1,"2027-02-19":1,"2027-02-20":1,"2027-02-21":1,"2027-02-22":1,"2027-02-23":1,"2027-02-24":1,"2027-02-26":1,"2027-02-27":1,"2027-02-28":1,"2027-03-01":1,"2027-03-02":1,"2027-03-03":1,"2027-03-04":1,"2027-03-06":1,"2027-03-07":1,"2027-03-08":1,"2027-03-09":1,"2027-03-10":1,"2027-03-11":1,"2027-03-13":1,"2027-03-15":1,"2027-03-18":1,"2027-03-20":1,"2027-03-21":1,"2027-03-22":1,"2027-03-23":1,"2027-03-26":1,"2027-03-27":1,"2027-03-28":1,"2027-03-29":1,"2027-03-31":1,"2027-04-01":1,"2027-04-02":1,"2027-04-03":1,"2027-04-05":1,"2027-04-07":1}} /* @daily-calendar:end */;
+const DAILY_CAL = /* @daily-calendar:begin */ {"from":"2026-11-09","to":"2027-04-07","salt":{"2026-11-24":1,"2026-11-27":1,"2027-01-11":1,"2027-01-22":1,"2027-02-04":1,"2027-02-20":1,"2027-03-07":1,"2027-03-16":1},"hard":{"2026-11-10":1,"2026-11-11":1,"2026-11-12":1,"2026-11-13":1,"2026-11-14":1,"2026-11-15":1,"2026-11-16":1,"2026-11-19":1,"2026-11-20":1,"2026-11-21":1,"2026-11-22":1,"2026-11-23":1,"2026-11-24":1,"2026-11-25":1,"2026-11-26":1,"2026-11-27":1,"2026-11-28":1,"2026-12-01":1,"2026-12-05":1,"2026-12-06":1,"2026-12-07":1,"2026-12-08":1,"2026-12-10":1,"2026-12-12":1,"2026-12-16":1,"2026-12-17":1,"2026-12-18":1,"2026-12-19":1,"2026-12-20":1,"2026-12-21":1,"2026-12-22":1,"2026-12-23":1,"2026-12-24":1,"2026-12-25":1,"2026-12-26":1,"2026-12-28":1,"2026-12-30":1,"2026-12-31":1,"2027-01-01":1,"2027-01-02":1,"2027-01-03":1,"2027-01-04":1,"2027-01-05":1,"2027-01-07":1,"2027-01-09":1,"2027-01-11":1,"2027-01-12":1,"2027-01-13":1,"2027-01-14":1,"2027-01-15":1,"2027-01-17":1,"2027-01-18":1,"2027-01-19":1,"2027-01-20":1,"2027-01-21":1,"2027-01-22":1,"2027-01-23":1,"2027-01-24":1,"2027-01-26":1,"2027-01-27":1,"2027-01-29":1,"2027-01-30":1,"2027-01-31":1,"2027-02-01":1,"2027-02-02":1,"2027-02-03":1,"2027-02-04":1,"2027-02-05":1,"2027-02-06":1,"2027-02-08":1,"2027-02-09":1,"2027-02-12":1,"2027-02-13":1,"2027-02-14":1,"2027-02-15":1,"2027-02-16":1,"2027-02-17":1,"2027-02-18":1,"2027-02-19":1,"2027-02-20":1,"2027-02-21":1,"2027-02-24":1,"2027-02-25":1,"2027-02-27":1,"2027-02-28":1,"2027-03-02":1,"2027-03-03":1,"2027-03-04":1,"2027-03-05":1,"2027-03-06":1,"2027-03-07":1,"2027-03-08":1,"2027-03-09":1,"2027-03-10":1,"2027-03-11":1,"2027-03-13":1,"2027-03-14":1,"2027-03-15":1,"2027-03-16":1,"2027-03-17":1,"2027-03-18":1,"2027-03-19":1,"2027-03-20":1,"2027-03-22":1,"2027-03-23":1,"2027-03-26":1,"2027-03-27":1,"2027-03-29":1,"2027-03-30":1,"2027-03-31":1,"2027-04-01":1,"2027-04-03":1,"2027-04-04":1,"2027-04-05":1,"2027-04-06":1,"2027-04-07":1}} /* @daily-calendar:end */;
 const DAILY_ON = (function () {
   try { const q = new URLSearchParams(location.search).get("daily"); if (q === "0") return false; if (q === "1") return true;
     return SafeStorage.get("pfb_daily_course") !== "0"; } catch (e) { return true; }
@@ -2775,7 +2785,7 @@ if ($("scoutMenuBtn")) $("scoutMenuBtn").onclick = () => { AudioFX.click(); show
    ============================================================ */
 const Hardcore = {
   KEY: "pfb_hardcore_v1", PER: 16, SECTIONS: 3,
-  SALT: { meadow: 0, tropic: 0, sunset: 0, winter: 0, magic: 0 }, // satt av tests/level-exploit.mjs-reparation om det behövs
+  SALT: { meadow: 3, tropic: 0, sunset: 0, winter: 0, magic: 0 }, // stor polish: meadow salt 3 (planner+reaktiv klarar 48; salt 0 dog på laser vid 43). Reglerna oförändrade.
   seedFor(worldId) {
     let h = 2166136261; const s = "dipwing-hardcore-v1-" + worldId + "#" + (this.SALT[worldId] || 0);
     for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
@@ -3147,6 +3157,8 @@ const GapsUI = {
       }
       const cb = $("contrastBtn");
       if (cb) cb.textContent = I18N.t((window.GapsPrefs && GapsPrefs.get("contrast")) ? "settings_contrast_on" : "settings_contrast_off");
+      const gb = $("guidesBtn");
+      if (gb) gb.textContent = I18N.t((window.GapsPrefs && GapsPrefs.get("guides")) ? "settings_guides_on" : "settings_guides_off");
       const an = $("analyticsConsentBtn");
       if (an) an.textContent = I18N.t((window.Analytics && Analytics.consented && Analytics.consented()) ? "settings_analytics_on" : "settings_analytics_off");
       const pv = $("privacyText");
@@ -3270,6 +3282,11 @@ function wireGapsUi() {
   if ($("contrastBtn")) $("contrastBtn").onclick = () => {
     AudioFX.click();
     if (window.GapsPrefs) GapsPrefs.toggleContrast();
+    GapsUI.syncSettingsExtras();
+  };
+  if ($("guidesBtn")) $("guidesBtn").onclick = () => {
+    AudioFX.click();
+    if (window.GapsPrefs) GapsPrefs.set("guides", !GapsPrefs.get("guides"));
     GapsUI.syncSettingsExtras();
   };
   if ($("analyticsConsentBtn")) $("analyticsConsentBtn").onclick = () => {
@@ -3778,7 +3795,8 @@ function tierPipsHTML(worldId, local, levelOpen) {
   let h = '<span class="lv-pips">';
   for (let t = 1; t <= 3; t++) {
     const un = levelOpen && tierUnlockedForLevel(worldId, local, t), cl = tierClearedForLevel(worldId, local, t);
-    h += '<span class="lv-pip pip-' + t + (un ? '' : ' locked') + (cl ? ' cleared' : '') + '" aria-hidden="true">' + (un ? (t === 3 ? '☠' : '★') : '•') + '</span>';
+    const hint = (!un && levelOpen && t > 1) ? I18N.t("tier_locked_" + t) : "";
+    h += '<span class="lv-pip pip-' + t + (un ? '' : ' locked') + (cl ? ' cleared' : '') + '"' + (hint ? ' title="' + hint + '"' : '') + ' aria-hidden="true">' + (un ? (t === 3 ? '☠' : '★') : '🔒') + '</span>';
   }
   return h + '</span>';
 }
@@ -4203,7 +4221,7 @@ function dwIconizeChrome() {
 const DW_EMOJI_PREFIX = /^\s*(?:[\u2600-\u27BF\u2B50\u2726\u221E]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDD00-\uDFFF])[\uFE0F\u200D]*\s*(?:&nbsp;)?\s*/;
 function dwLabel(html) { return String(html || "").replace(/^\s*▶\s*(?:&nbsp;)?\s*/, "").replace(DW_EMOJI_PREFIX, "").replace(/^\s*(?:&nbsp;)+\s*/, ""); }
 function dwMenuButton(id, icon, html, sub) {
-  const el = $(id); if (!el) return;
+  const el = $(id); if (!el || (el.dataset && el.dataset.dwv2)) return; // Menu v2 tiles draw their own content
   const out = '<span class="dw-btn-ico">' + dwIcon(icon) + '</span><span class="dw-btn-txt"><span class="dw-btn-label">' + dwLabel(html) + "</span>" + (sub ? '<span class="dw-btn-sub">' + sub + "</span>" : "") + "</span>";
   if (el.innerHTML !== out) el.innerHTML = out;
 }
@@ -4219,7 +4237,7 @@ function dwRefreshMenuChrome() {
   const dc = $("dailyCourseBtn");
   if (dc) { let n = 0; try { n = Daily.info(Daily.today()).target; } catch (e) {} dwMenuButton("dailyCourseBtn", "daily", I18N.t("menu_daily"), n ? I18N.t("menu_daily_sub", { n }) : ""); }
   const db = $("dailyBtn"); if (db) db.classList.add("dw-reward");
-  for (const id of ["levelsBtn", "birdsBtn", "hardcoreBtn", "dailyCourseBtn"]) { const el = $(id); if (el) el.classList.add("dw-tile"); }
+  for (const id of ["levelsBtn", "birdsBtn", "hardcoreBtn", "dailyCourseBtn"]) { const el = $(id); if (el && !(el.dataset && el.dataset.dwv2)) el.classList.add("dw-tile"); }
 }
 /* Hardcore entry on the main menu: opens the Nivåer hub on the current world and brings its Hardcore card into view */
 if ($("hardcoreBtn")) $("hardcoreBtn").onclick = () => {
@@ -4900,6 +4918,174 @@ function renderMonetShop() {
   try { r3dShopDecorate($("birdsOv")); } catch (e) {}
   return true; /* renderShop should skip coin grid */
 }
+/* Presentation + routing only: every button calls an existing screen/handler; no sim/RNG/economy writes. */
+const MenuV2 = (() => {
+  const T = {
+    sv: { v2_challenges: "Utmaningar", v2_modes: "Spellägen", v2_daily_reward: "Daglig belöning", v2_daily_ready: "Hämta +{n} C", v2_daily_wait: "Kom tillbaka imorgon",
+      v2_nav_home: "Hem", v2_nav_collection: "Samling", v2_nav_season: "Säsong", v2_lvl: "Nivå {n}", v2_lvl_max: "Nivå {n} · MAX", v2_xp: "XP {xp} / {next}", v2_xp_max: "XP {xp}",
+      v2_shop_new: "Butik – något nytt att köpa", v2_player_aria: "Säsongsnivå {n}, {xp} XP. Öppna säsongsspåret.", v2_close: "Stäng", v2_modes_note: "Oändligt, Hardcore och Dagens bana.",
+      v2_challenges_dot: "Utmaningar – belöning att hämta", v2_season_dot: "Säsong – belöning att hämta", v2_daily_dot: "Daglig belöning – redo att hämta" },
+    en: { v2_challenges: "Challenges", v2_modes: "Game modes", v2_daily_reward: "Daily reward", v2_daily_ready: "Claim +{n} C", v2_daily_wait: "Come back tomorrow",
+      v2_nav_home: "Home", v2_nav_collection: "Collection", v2_nav_season: "Season", v2_lvl: "Level {n}", v2_lvl_max: "Level {n} · MAX", v2_xp: "XP {xp} / {next}", v2_xp_max: "XP {xp}",
+      v2_shop_new: "Shop – something new to buy", v2_player_aria: "Season level {n}, {xp} XP. Open the season track.", v2_close: "Close", v2_modes_note: "Endless, Hardcore and Daily course.",
+      v2_challenges_dot: "Challenges – reward to claim", v2_season_dot: "Season – reward to claim", v2_daily_dot: "Daily reward – ready to claim" }
+  };
+  try { Object.assign(I18N.STRINGS.sv, T.sv); Object.assign(I18N.STRINGS.en, T.en); } catch (e) {}
+  const tr = (k, v) => I18N.t(k, v);
+  const NS = 'xmlns="http://www.w3.org/2000/svg"';
+  const L = "#0f1740"; // outline ink (navy)
+  /* original drawn icons (SVG only) */
+  const ICONS = {
+    levels: `<svg ${NS} viewBox="0 0 48 48"><defs><linearGradient id="dw2gm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fe0ff"/><stop offset="1" stop-color="#3a74d6"/></linearGradient></defs><path d="M3 41 19 14l8 13 4-6 14 20z" fill="url(#dw2gm)" stroke="${L}" stroke-width="2.4" stroke-linejoin="round"/><path d="M19 14l-5 8.6 3.6-1.8 2.2 2.8 2.4-3 2.8 2.4z" fill="#fff" stroke="${L}" stroke-width="1.4" stroke-linejoin="round"/><path d="M31 21l-3.4 5.4 3.2-1.4 2.2 2.2 1.6-2z" fill="#e8f3ff"/><path d="M19 14V4.5" stroke="${L}" stroke-width="2.4" stroke-linecap="round"/><path d="M19.6 5l9 3-9 3.2z" fill="#ff5a3c" stroke="${L}" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
+    shop: `<svg ${NS} viewBox="0 0 48 48"><defs><clipPath id="dw2ca"><path d="M7 9h34l4.2 12.4H2.8z"/></clipPath></defs><rect x="7" y="21" width="34" height="22" rx="2.5" fill="#ffe8b8" stroke="${L}" stroke-width="2.4"/><rect x="12" y="27" width="13" height="16" rx="1.6" fill="#7a4a24" stroke="${L}" stroke-width="2"/><rect x="28" y="27" width="9" height="9" rx="1.6" fill="#9fd8ff" stroke="${L}" stroke-width="2"/><g clip-path="url(#dw2ca)"><rect x="0" y="6" width="48" height="18" fill="#fff4df"/><path d="M2 6h7v18H2zM16 6h7v18h-7zM30 6h7v18h-7zM44 6h4v18h-4z" fill="#e8402f"/></g><path d="M7 9h34l4.2 12.4H2.8z" fill="none" stroke="${L}" stroke-width="2.4" stroke-linejoin="round"/><path d="M2.8 21.4c2.3 3.6 5.2 3.6 7.5 0 2.3 3.6 5.2 3.6 7.5 0 2.3 3.6 5.2 3.6 7.5 0 2.3 3.6 5.2 3.6 7.5 0 2.3 3.6 5.2 3.6 7.5 0 1.6 2.4 3 3 4.6 1.4" fill="#e8402f" stroke="${L}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
+    trophy: `<svg ${NS} viewBox="0 0 48 48"><defs><linearGradient id="dw2gt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0a0"/><stop offset=".55" stop-color="#ffc83c"/><stop offset="1" stop-color="#d98a12"/></linearGradient></defs><path d="M12 8c-6 0-8 3-7 8 1 5 5 8 9 8M36 8c6 0 8 3 7 8-1 5-5 8-9 8" fill="none" stroke="${L}" stroke-width="2.4" stroke-linecap="round"/><path d="M12 5h24v10c0 8-5 13-12 13S12 23 12 15z" fill="url(#dw2gt)" stroke="${L}" stroke-width="2.4" stroke-linejoin="round"/><path d="M17 9v7c0 4 2 7 5 8" fill="none" stroke="#fff8d0" stroke-width="2.4" stroke-linecap="round"/><path d="M24 28v6" stroke="${L}" stroke-width="6" stroke-linecap="round"/><path d="M24 28v6" stroke="#e9a424" stroke-width="2.4" stroke-linecap="round"/><path d="M14 43v-4c0-2 1.6-3.4 3.4-3.4h13.2c1.8 0 3.4 1.4 3.4 3.4v4z" fill="url(#dw2gt)" stroke="${L}" stroke-width="2.4" stroke-linejoin="round"/><path d="m24 10 1.8 3.6 4 .6-2.9 2.8.7 4L24 19l-3.6 2 .7-4-2.9-2.8 4-.6z" fill="#fff" opacity=".85"/></svg>`,
+    modes: `<svg ${NS} viewBox="0 0 48 48"><defs><linearGradient id="dw2gi" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6c9ff"/><stop offset=".5" stop-color="#b27bff"/><stop offset="1" stop-color="#7a3fd8"/></linearGradient></defs><path d="M24 24c-3-5.6-6.4-9-10.4-9C9.2 15 6.5 19 6.5 24s2.7 9 7.100 9c4 0 7.400-3.400 10.400-9s6.400-9 10.400-9c4.400 0 7.100 4 7.100 9s-2.700 9-7.100 9c-4 0-7.400-3.400-10.400-9z" fill="none" stroke="${L}" stroke-width="10.500" stroke-linejoin="round" stroke-linecap="round"/><path d="M24 24c-3-5.6-6.4-9-10.4-9C9.2 15 6.5 19 6.5 24s2.7 9 7.100 9c4 0 7.400-3.400 10.400-9s6.400-9 10.400-9c4.400 0 7.100 4 7.100 9s-2.700 9-7.100 9c-4 0-7.400-3.400-10.400-9z" fill="none" stroke="url(#dw2gi)" stroke-width="6.600" stroke-linejoin="round" stroke-linecap="round"/><path d="M10 20c1.600-2.200 3.600-3 6-2.400" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".8"/></svg>`,
+    gift: `<svg ${NS} viewBox="0 0 48 48"><defs><linearGradient id="dw2gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a7a"/><stop offset="1" stop-color="#e8402f"/></linearGradient></defs><path d="M24 15c-3-7-11-8-11-3.400C13 15 20 15 24 15zM24 15c3-7 11-8 11-3.400C35 15 28 15 24 15z" fill="#ffd061" stroke="${L}" stroke-width="2.200" stroke-linejoin="round"/><rect x="6" y="15" width="36" height="9" rx="2.400" fill="url(#dw2gg)" stroke="${L}" stroke-width="2.400"/><rect x="9" y="24" width="30" height="19" rx="2.400" fill="url(#dw2gg)" stroke="${L}" stroke-width="2.400"/><rect x="20.500" y="15" width="7" height="28" fill="#ffd061" stroke="${L}" stroke-width="2"/><path d="M12 28v10" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".5"/></svg>`,
+    home: `<svg ${NS} viewBox="0 0 24 24"><path d="M3.500 11.500 12 4l8.500 7.500" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 10.500V20h4.200v-5.200h3.600V20H18v-9.500L12 5.200z" fill="currentColor"/></svg>`,
+    bird: `<svg ${NS} viewBox="0 0 24 24"><path d="M2.500 14c3-4 7-5.300 11-4.300l4-3.400 1.200.6-1.800 3.800c1.800.7 3.200 1.800 4.600 3.500l-3.600.4c-1 2-3.200 3.300-5.800 3.300C8 17.900 4.800 16.600 2.500 14z" fill="currentColor"/><circle cx="17.200" cy="9.400" r=".9" fill="#14183f"/></svg>`,
+    records: `<svg ${NS} viewBox="0 0 24 24"><path d="M7 4h10v6c0 3-2.200 5.200-5 5.200S7 13 7 10z" fill="currentColor"/><path d="M7 6H4.300c0 3 1.200 4.600 3.200 5M17 6h2.700c0 3-1.200 4.600-3.200 5" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/><path d="M12 15.200V18M8.500 20h7M9.500 18h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
+    crown: `<svg ${NS} viewBox="0 0 24 24"><path d="M3.500 8.500 7.600 12 12 5.500 16.400 12l4.100-3.500-1.700 10H5.200z" fill="currentColor" stroke="currentColor" stroke-width="1.400" stroke-linejoin="round"/><circle cx="3.500" cy="8" r="1.400" fill="currentColor"/><circle cx="12" cy="5" r="1.400" fill="currentColor"/><circle cx="20.500" cy="8" r="1.400" fill="currentColor"/><path d="M6.600 17h10.800" stroke="#14183f" stroke-width="1.200" stroke-linecap="round" opacity=".5"/></svg>`,
+    play: `<svg ${NS} viewBox="0 0 24 24"><path d="M6.500 3.800v16.400L20.400 12z" fill="#fff4df" stroke="#fff4df" stroke-width="2.600" stroke-linejoin="round"/></svg>`,
+    /* Tornis: blue swift head + coral scarf, round avatar crop */
+    avatar: `<svg ${NS} viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#27408f"/><path d="M8 52c10-14 28-18 50-8v20H8z" fill="#3974cf"/><ellipse cx="32" cy="30" rx="15" ry="14" fill="#3974cf" stroke="#172d60" stroke-width="2.600"/><path d="M20 24c3-6 10-8 15-5-5 0-8 2-10 6z" fill="#7fb4ff" opacity=".75"/><path d="M44 29l12 3-11 5z" fill="#f5c65d" stroke="#9b6b32" stroke-width="1.600" stroke-linejoin="round"/><circle cx="37" cy="26" r="4.400" fill="#fff"/><circle cx="38.200" cy="26.400" r="2.200" fill="#14213d"/><path d="M17 41c9 5 21 5 30 0l1.600 6c-10 5-23 5-33 0z" fill="#ff765f" stroke="#a94342" stroke-width="1.800" stroke-linejoin="round"/><path d="M42 44l7 10-8-2z" fill="#ff765f" stroke="#a94342" stroke-width="1.600" stroke-linejoin="round"/></svg>`
+  };
+  let _sheetOpen = false, _ready = false;
+  const el = id => document.getElementById(id);
+  function mountIcons() {
+    document.querySelectorAll("#menuOv [data-dw2-ico]").forEach(n => { const k = n.getAttribute("data-dw2-ico"); if (ICONS[k] && !n.firstChild) n.innerHTML = ICONS[k]; });
+  }
+  function syncLabels() {
+    document.querySelectorAll("#menuOv [data-dw2-t]").forEach(n => { const v = tr(n.getAttribute("data-dw2-t")); if (n.textContent !== v) n.textContent = v; });
+    const x = el("modesClose"); if (x) x.setAttribute("aria-label", tr("v2_close"));
+    const nt = el("modesNote"); if (nt) nt.hidden = true;
+  }
+  /* real season XP (MONET): level = season tier + 1 (tier 0 = first 200 XP), bar = progress inside the tier. */
+  function seasonInfo() {
+    const r = { n: 1, xp: 0, next: 200, pct: 0, max: false, claim: false };
+    try {
+      if (!window.MONET) return r;
+      const s = MONET.currentSeason(), st = MONET.seasonState(s.id), per = MONET.XP.perTier, tiers = MONET.XP.tiers;
+      const tier = MONET.tierOf(st.xp);
+      r.xp = st.xp | 0; r.max = tier >= tiers; r.n = Math.min(tiers, tier + 1);
+      r.next = Math.min(tiers, tier + 1) * per; r.pct = r.max ? 100 : Math.round(((st.xp - tier * per) / per) * 100);
+      for (let t = 1; t <= tier; t++) {
+        if (s.free[t - 1] && st.claimedFree.indexOf(t) < 0) { r.claim = true; break; }
+        if (st.premium && s.premium[t - 1] && st.claimedPremium.indexOf(t) < 0) { r.claim = true; break; }
+      }
+    } catch (e) {}
+    return r;
+  }
+  function questClaimable() {
+    try {
+      if (!window.MONET) return false;
+      const q = MONET.ensureQuests();
+      return q.daily.concat(q.weekly).some(i => !i.paid && i.prog >= i.target);
+    } catch (e) { return false; }
+  }
+  function shopNew() { try { return !!(window.MONET && MONET.affordableCoinItems().items.length); } catch (e) { return false; } }
+  function syncPlayer(si) {
+    const a = el("menuLvlText"), b = el("menuLvlBadge"), f = el("menuXpFill"), x = el("menuXpText"), bar = el("menuXpBar"), p = el("menuPlayer");
+    if (!a) return;
+    const fmt = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00A0");
+    a.textContent = tr(si.max ? "v2_lvl_max" : "v2_lvl", { n: si.n });
+    b.textContent = si.n;
+    f.style.width = si.pct + "%";
+    x.textContent = tr(si.max ? "v2_xp_max" : "v2_xp", { xp: fmt(si.xp), next: fmt(si.next) });
+    if (bar) bar.setAttribute("aria-valuenow", String(si.pct));
+    if (p) p.setAttribute("aria-label", tr("v2_player_aria", { n: si.n, xp: si.xp }));
+  }
+  function setDot(id, on, label, host) {
+    const d = el(id); if (!d) return; d.hidden = !on;
+    const h = el(host); if (h) { if (on) h.setAttribute("data-dw2-note", label); else h.removeAttribute("data-dw2-note"); }
+  }
+  function syncDaily() {
+    const b = el("dailyBtn"), s = el("dailySub"); if (!b || !s) return;
+    let can = false, n = 0; try { can = !!Econ.canClaimDaily(); n = Econ.nextDailyReward(); } catch (e) {}
+    const txt = can ? tr("v2_daily_ready", { n }) : tr("v2_daily_wait");
+    if (s.textContent !== txt) s.textContent = txt;
+    b.classList.toggle("ready", can);
+    const d = el("dailyDot"); if (d) d.hidden = !can;
+    b.setAttribute("aria-label", tr("v2_daily_reward") + ", " + txt);
+  }
+  function syncPlay() {
+    const pb = el("playBtn"); if (!pb) return;
+    let sub = "";
+    try { const sel = S.selectedLevel, def = Progress.worldDefForLevel(sel), wi = WORLD_INFO[def.id] || {};
+      sub = tr("menu_play_sub", { icon: wi.icon || "", name: wi.name || "", n: sel - def.start + 1 }); } catch (e) {}
+    const out = '<span class="dw2-play-tri" aria-hidden="true">' + ICONS.play + '</span><span class="dw2-play-txt"><b>' + tr("menu_play") + "</b><small>" + sub + "</small></span>";
+    if (pb.innerHTML !== out) pb.innerHTML = out;
+  }
+  function measure() { // lets the 3D hero + the sound button follow the real layout (presentation only)
+    try {
+      const card = el("menuCard"), low = card && card.querySelector(".dw2-lower"), hero = el("menuHero"), mo = el("menuOv");
+      if (!low || !mo || mo.hidden) return;
+      const vh = window.innerHeight || 800, lr = low.getBoundingClientRect(), hr = hero.getBoundingClientRect();
+      document.body.style.setProperty("--dw2-lower-h", Math.max(0, Math.round(vh - lr.top)) + "px");
+      if (hr.height > 40) window.DW_MENU_HERO_Y = Math.max(0.25, Math.min(0.62, (hr.top + Math.max(hr.height * 0.44, vh * 0.05 + 6)) / vh)); // bird centre: upper-middle of the free window, perch below
+    } catch (e) {}
+  }
+  function refresh() {
+    if (!_ready) init();
+    mountIcons(); syncLabels(); syncPlay();
+    const si = seasonInfo(); syncPlayer(si);
+    const sb = el("shopBadge"), sn = shopNew(); if (sb) sb.hidden = !sn; el("birdsBtn").setAttribute("aria-label", tr("menu_shop") + (sn ? " – " + tr("v2_shop_new") : ""));
+    const qc = questClaimable(); const cd = el("challengesDot"); if (cd) cd.hidden = !qc; el("challengesBtn").setAttribute("aria-label", tr("v2_challenges") + (qc ? " – " + tr("v2_challenges_dot") : ""));
+    const sd = el("seasonDot"); if (sd) sd.hidden = !si.claim; el("navSeason").setAttribute("aria-label", tr("v2_nav_season") + (si.claim ? " – " + tr("v2_season_dot") : ""));
+    syncDaily();
+    try { requestAnimationFrame(measure); } catch (e) { measure(); }
+  }
+  /* routing: every control opens an existing screen */
+  function toShop(shelf, tab, scrollSel) {
+    AudioFX.click(); closeSheet(true);
+    if (shelf) { try { SHOP_SHELF = shelf; } catch (e) {} }
+    if (tab) { try { SHOP_TAB = tab; } catch (e) {} }
+    openBirds("menu");
+    if (scrollSel) { const go = () => { const n = document.querySelector(scrollSel); if (n) try { n.scrollIntoView({ block: "start" }); } catch (e) {} };
+      try { requestAnimationFrame(() => { go(); setTimeout(go, 60); }); } catch (e) { go(); } }
+  }
+  function openSheet() {
+    const sh = el("modesSheet"); if (!sh) return; _sheetOpen = true; sh.hidden = false; el("modesBtn").setAttribute("aria-expanded", "true");
+    try { AudioFX.click(); } catch (e) {}
+    const first = sh.querySelector("#endlessBtn"); if (first) try { first.focus({ preventScroll: true }); } catch (e) {}
+  }
+  function closeSheet(silent) {
+    const sh = el("modesSheet"); if (!sh || sh.hidden) { _sheetOpen = false; return; }
+    sh.hidden = true; _sheetOpen = false; const mb = el("modesBtn"); if (mb) { mb.setAttribute("aria-expanded", "false"); if (!silent) try { mb.focus({ preventScroll: true }); } catch (e) {} }
+  }
+  function init() {
+    if (_ready) return; _ready = true;
+    const on = (id, fn) => { const n = el(id); if (n) n.addEventListener("click", fn); };
+    on("menuPlayer", () => toShop("season", null, ".season-head"));
+    on("menuFeatherChip", () => toShop("coins", "birds"));
+    on("menuPrestigeChip", () => toShop("coins", "archive"));
+    on("challengesBtn", () => toShop("season", null, ".quest-box"));
+    on("navSeason", () => toShop("season", null, ".season-track"));
+    on("navCollection", () => toShop("coins", "collection"));
+    on("navHome", () => { try { AudioFX.click(); } catch (e) {} closeSheet(true); });
+    on("modesBtn", () => { if (_sheetOpen) closeSheet(); else openSheet(); });
+    on("modesClose", () => { try { AudioFX.click(); } catch (e) {} closeSheet(); });
+    on("modesBackdrop", () => closeSheet());
+    // birdsBtn keeps its existing handler (50-input-fx: openBirds("menu")); make it land on the coin shelf
+    const bb = el("birdsBtn"); if (bb) bb.addEventListener("click", () => { try { SHOP_SHELF = "coins"; if (SHOP_TAB === "collection" || SHOP_TAB === "archive") SHOP_TAB = "birds"; } catch (e) {} }, true);
+    const sh = el("modesSheet");
+    if (sh) {
+      // choosing a mode (existing handler runs first) closes the sheet; Esc closes; Tab stays inside
+      sh.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest(".dw2-modelist button"); if (b) setTimeout(() => closeSheet(true), 0); });
+      sh.addEventListener("keydown", ev => {
+        if (ev.key === "Escape") { ev.stopPropagation(); closeSheet(); return; }
+        if (ev.key !== "Tab") return;
+        const f = Array.from(sh.querySelectorAll("button:not([disabled])")).filter(n => n.offsetParent !== null); if (!f.length) return;
+        const first = f[0], last = f[f.length - 1];
+        if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); } else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+      });
+    }
+    window.addEventListener("resize", () => { try { measure(); } catch (e) {} });
+    try { window.addEventListener("orientationchange", () => setTimeout(measure, 250)); } catch (e) {}
+    try { if (window.ResizeObserver) { const low = document.querySelector("#menuCard .dw2-lower"); if (low) new ResizeObserver(() => measure()).observe(low); } } catch (e) {}
+  }
+  return { refresh, syncDaily, closeSheet, measure, seasonInfo, ICONS, get sheetOpen() { return _sheetOpen; } };
+})();
+try { MenuV2.refresh(); } catch (e) {}
 /* ============================================================
    Ljudtest (sound test) — STAGING/DEV ONLY panel to audition every glide-v1 music theme and SFX
    on a phone. Shown from Settings when the build channel is "staging"/"dev" (or ?soundtest=1).
@@ -5305,7 +5491,7 @@ function crashKiller(hitGround) {
   try { S.lastCrash = (window.Flavor && Flavor.describeCrash) ? Flavor.describeCrash(hitGround) : { type: fam, killer: fam }; } catch (e) { S.lastCrash = { type: fam, killer: fam }; }
   return fam;
 }
-const CRASH_QUOTES_N = { classic: 5, twin: 3, drift: 4, pulse: 4, wind: 4, weave: 4, pendulum: 4, rock: 4, laser: 4, blade: 4, ground: 4, gust: 4, narrow: 4, swinglog: 4, icicle: 4, coconut: 4, crystal: 4, bumble: 4, lantern: 4 };
+const CRASH_QUOTES_N = { classic: 5, twin: 3, drift: 4, pulse: 4, wind: 4, weave: 4, pendulum: 4, rock: 4, laser: 4, blade: 4, ground: 4, gust: 4, narrow: 4, swinglog: 4, icicle: 4, coconut: 4, crystal: 4, bumble: 4, lantern: 4, jaws: 4, slider: 4, tunnel: 4, choice: 4, orbit: 4, rotor: 4 };
 let _lastQuote = "";
 function crashQuoteFor(killer) {
   const fam = CRASH_QUOTES_N[killer] ? killer : "classic";
@@ -5534,9 +5720,9 @@ window.FeedbackFX = FeedbackFX;
    ============================================================ */
 const PIPE_LIKE = { classic: 1, twin: 1, drift: 1, pulse: 1, weave: 1, narrow: 1 };
 const KNOWN_TYPES = { classic: 1, twin: 1, drift: 1, pulse: 1, crystal: 1, wind: 1, gust: 1, weave: 1,
-  pendulum: 1, swinglog: 1, rock: 1, laser: 1, blade: 1, icicle: 1, coconut: 1, bumble: 1, lantern: 1, narrow: 1, ground: 1, ceiling: 1, generic: 1 };
+  pendulum: 1, swinglog: 1, rock: 1, laser: 1, blade: 1, icicle: 1, coconut: 1, bumble: 1, lantern: 1, jaws: 1, slider: 1, tunnel: 1, choice: 1, orbit: 1, rotor: 1, narrow: 1, ground: 1, ceiling: 1, generic: 1 };
 const QUOTE_COUNTS = { classic: 12, twin: 8, drift: 10, pulse: 8, crystal: 8, wind: 8, gust: 6, weave: 8,
-  pendulum: 8, swinglog: 8, rock: 8, laser: 8, blade: 8, icicle: 8, coconut: 8, bumble: 8, lantern: 8, narrow: 6, ground: 12, ceiling: 12, generic: 8 };
+  pendulum: 8, swinglog: 8, rock: 8, laser: 8, blade: 8, icicle: 8, coconut: 8, bumble: 8, lantern: 8, jaws: 4, slider: 4, tunnel: 4, choice: 4, orbit: 4, rotor: 4, narrow: 6, ground: 12, ceiling: 12, generic: 8 };
 const SKIN_COUNTS = { wood: 3, moss: 3, bamboo: 3, coral: 3, sandstone: 3, terracotta: 3, ice: 3, frost: 3, crystal: 3, amethyst: 3 };
 const WORLD_COUNTS = { meadow: 3, tropic: 3, sunset: 3, winter: 3, magic: 3 };
 const BIRD_COUNTS = { tornis: 3, sunny: 2, ang: 2, glod: 2, frost: 2, natt: 2, guld: 2, lagoon: 2 };
@@ -7047,7 +7233,8 @@ function drawBird() {
 
 const CRASH_TINT = { classic: "120,170,90", twin: "120,170,90", drift: "110,160,210", pulse: "230,140,80", wind: "150,200,230",
   weave: "180,130,220", pendulum: "210,170,90", rock: "150,130,110", laser: "240,90,110", blade: "200,200,215", ground: "150,120,80",
-  gust: "60,200,160", narrow: "230,200,90", swinglog: "160,100,50", icicle: "180,220,240", coconut: "160,90,40", crystal: "180,120,230", bumble: "240,180,40", lantern: "255,170,80" };
+  gust: "60,200,160", narrow: "230,200,90", swinglog: "160,100,50", icicle: "180,220,240", coconut: "160,90,40", crystal: "180,120,230", bumble: "240,180,40", lantern: "255,170,80",
+  jaws: "240,236,220", slider: "124,232,255", tunnel: "200,140,90", choice: "255,194,58", orbit: "200,210,230", rotor: "232,106,58" };
 /* bird plumage for the ground feathers (equipped skin; falls back to Tornis blue/cream). Cached per skin. */
 let _plumKey = "", _plum = ["#3B4CC0", "#232B7A", "#4F63E0", "#FFF1DC", "#D9CDB8"];
 function crashPlumage() {
@@ -7292,7 +7479,7 @@ function r3dBirdPose(rm, V) {
   const pal = (I && I.BIRD_PAL[sk.pal]) || (I && I.BIRD_PAL.tornis);
   let x = b.x, y = b.y, rot = b.rot, scale = 1;
   const perch = menu && !!(window.R3D_SHOWCASE && R3D_SHOWCASE.installed); // t235u: the chosen bird sits on a branch (no hover bob)
-  if (menu) { x = V.W * 0.47; y = V.camY + (V.viewH || V.H) * 0.405 + (rm || perch ? 0 : Math.sin(V.time * TAU / 2.2) * 8); rot = -0.06; scale = 2.65; } // premium pass: Tornis is the hero (bigger, centred in the open middle)
+  if (menu) { x = V.W * 0.47; y = V.camY + (V.viewH || V.H) * (window.DW_MENU_HERO_Y || 0.405) + (rm || perch ? 0 : Math.sin(V.time * TAU / 2.2) * 8); rot = -0.06; scale = 2.65; } // premium pass: Tornis is the hero (bigger, centred in the open middle)
   const since = b.flapAt != null ? V.time - b.flapAt : null;
   const wingDeg = dead ? 10 : menu ? (rm ? 0 : Math.sin(V.time * 2.2 * TAU) * 3) : (I ? I.wingAngle(since, b.vy, V.time, rm) : 0);
   return { x, y, rot, scale, vy: menu ? 0 : b.vy, wingDeg, since: menu || dead ? null : since, dead, happy: V.state === "clear", menu,
@@ -7419,6 +7606,8 @@ function r3dSyncChip() {
     c.style.cssText = "position:absolute;right:calc(6px + env(safe-area-inset-right));bottom:calc(4px + env(safe-area-inset-bottom));z-index:70;background:#1A1433cc;color:#fff;font:800 10px/1.3 Nunito,system-ui,sans-serif;padding:3px 7px;border-radius:8px;pointer-events:none;";
     stage.appendChild(c); }
   c.textContent = R3D.active ? "3D · " + R3D.tier : R3D.loading ? "3D laddar…" : "2D (3D av: " + (R3D.failed || "–") + ")";
+  /* storomg.4: the "3D · high" debug chip overlapped the menu's bottom nav – hide it once 3D runs (text kept for tests; ?r3dchip shows it) */
+  c.style.display = (R3D.active && !/[?&]r3dchip/.test(location.search)) ? "none" : "";
 }
 if (R3D.want) { try { r3dSyncChip(); } catch (e) {} setTimeout(r3dStart, 0); }
 window.__R3D = R3D; // read-only status for tests (no game state inside)

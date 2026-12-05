@@ -138,9 +138,61 @@ function install(API) {
     out.push(ctrl[ctrl.length - 1].slice()); return out;
   }
   const BR_CTRL = [[-46, -12.2, -4, 0.45], [-40, -11.6, -4, 0.9], [-24, -10.6, -4, 1.9], [-8, -10.0, -4, 2.7], [10, -10.0, -4, 3.1], [34, -9.0, -5, 3.7], [62, -6.4, -6, 4.5], [96, -3.0, -8, 5.6]];
-  SC.branch = { pts: null, top(x) { const p = this.pts; if (!p) return -7; if (x <= p[0][0]) return p[0][1] + p[0][3]; for (let i = 0; i < p.length - 1; i++) if (x <= p[i + 1][0]) { const t = (x - p[i][0]) / ((p[i + 1][0] - p[i][0]) || 1); return p[i][1] + (p[i + 1][1] - p[i][1]) * t + (p[i][3] + (p[i + 1][3] - p[i][3]) * t) * 0.93; } const l = p[p.length - 1]; return l[1] + l[3]; },
-    z(x) { const p = this.pts; if (!p) return -4; for (let i = 0; i < p.length - 1; i++) if (x <= p[i + 1][0]) { const t = Math.max(0, (x - p[i][0]) / ((p[i + 1][0] - p[i][0]) || 1)); return p[i][2] + (p[i + 1][2] - p[i][2]) * t; } return p[p.length - 1][2]; } };
+  SC.branch = { pts: null, rock: null, top(x) { if (this.rock) return this.rock.y; const p = this.pts; if (!p) return -7; if (x <= p[0][0]) return p[0][1] + p[0][3]; for (let i = 0; i < p.length - 1; i++) if (x <= p[i + 1][0]) { const t = (x - p[i][0]) / ((p[i + 1][0] - p[i][0]) || 1); return p[i][1] + (p[i + 1][1] - p[i][1]) * t + (p[i][3] + (p[i + 1][3] - p[i][3]) * t) * 0.93; } const l = p[p.length - 1]; return l[1] + l[3]; },
+    z(x) { if (this.rock) return this.rock.z; const p = this.pts; if (!p) return -4; for (let i = 0; i < p.length - 1; i++) if (x <= p[i + 1][0]) { const t = Math.max(0, (x - p[i][0]) / ((p[i + 1][0] - p[i][0]) || 1)); return p[i][2] + (p[i + 1][2] - p[i][2]) * t; } return p[p.length - 1][2]; } };
 
+
+  /* ---------- menu v2 (Martin's approved mockup): Tornis perches on a mossy rock outcrop instead of the tree branch.
+     A flat-shaded rock pillar (flat mossy top the feet land on, ledges, moss tufts, season-aware: snow cap in winter) that rises out of the bottom
+     of the screen. Presentation only. window.DW_MENU_PERCH = "branch" brings the old branch + crown back (one switch, same code path). ---------- */
+  const rockOn = () => (typeof window === "undefined" || window.DW_MENU_PERCH !== "branch");
+  function buildRock(G, season, top0, z0, low) {
+    let sd = 4242; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    const SEG = low ? 14 : 20, RINGS = low ? 16 : 24, DEPTH = 330, c = new T.Color(), c2 = new T.Color();
+    const winter = season === "winter", autumn = season === "autumn", spring = season === "spring";
+    const MOSS = winter ? ["#EAF2FF", "#D4E4F8"] : autumn ? ["#8C8A34", "#B08A2C"] : spring ? ["#6FBE4A", "#8BD05A"] : ["#4F8F36", "#6DAF45"];
+    const STONE = winter ? ["#8E96A8", "#737C90"] : ["#8D8574", "#6E6759"];
+    const ph = [rnd() * 6.28, rnd() * 6.28, rnd() * 6.28], band = []; for (let i = 0; i < 12; i++) band.push(0.9 + rnd() * 0.28);
+    const rx = d => 15 + 9 * (1 - Math.exp(-d / 22)) + d * 0.11, rz = d => 11 + 6 * (1 - Math.exp(-d / 22)) + d * 0.075;
+    const pos = [], col = [], idx = [], dep = [];
+    pos.push(0, top0, z0); dep.push(0); // 0 = flat top centre
+    for (let r = 0; r <= RINGS; r++) {
+      const d = r === 0 ? 0 : r === 1 ? 2.6 : (r - 1) / (RINGS - 1) * DEPTH, rr = r === 0 ? 0.62 : 1;
+      for (let i = 0; i < SEG; i++) {
+        const a = i / SEG * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+        const lump = 1 + 0.10 * Math.sin(3 * a + d * 0.045 + ph[0]) + 0.07 * Math.sin(5 * a - d * 0.09 + ph[1]) + 0.05 * Math.sin(8 * a + d * 0.13 + ph[2]) + (band[Math.floor(d / 28) % 12] - 1) * 0.55;
+        const k = (r <= 1 ? (r === 0 ? 0.62 : 1) : 1) * (r === 0 ? 1 : lump * (r === 1 ? 0.97 + 0.03 * lump : 1));
+        const flatTop = r <= 1 ? 1 : lump; // keep the rim round/clean where the feet stand
+        pos.push(ca * rx(d) * (r <= 1 ? rr : 1) * (r <= 1 ? 1 : flatTop) , top0 - d - (r === 1 ? 0.0 : 0), z0 + sa * rz(d) * (r <= 1 ? rr : 1) * (r <= 1 ? 1 : flatTop)); dep.push(d);
+      }
+    }
+    const ri = (r, i) => 1 + r * SEG + (i % SEG);
+    for (let i = 0; i < SEG; i++) idx.push(0, ri(0, i + 1), ri(0, i));
+    for (let r = 0; r < RINGS; r++) for (let i = 0; i < SEG; i++) { const a = ri(r, i), b = ri(r, i + 1), cc = ri(r + 1, i), dd = ri(r + 1, i + 1); idx.push(a, b, cc, b, dd, cc); }
+    const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+    const gn = g.toNonIndexed(); gn.computeVertexNormals(); // flat shading by face normals
+    const P = gn.getAttribute("position"), N = gn.getAttribute("normal"), C = [];
+    for (let i = 0; i < P.count; i += 3) {
+      const ny = (N.getY(i) + N.getY(i + 1) + N.getY(i + 2)) / 3, nz = (N.getZ(i) + N.getZ(i + 1) + N.getZ(i + 2)) / 3;
+      const y = (P.getY(i) + P.getY(i + 1) + P.getY(i + 2)) / 3, d = top0 - y, n = Math.sin((P.getX(i) + P.getX(i + 1)) * 0.9 + y * 0.31) * 0.5 + 0.5;
+      const moss = Math.max(0, Math.min(1, (ny - 0.18) * 2.4 + (d < 16 ? 0.55 : 0) + (n - 0.5) * 0.5 - d * 0.0035 + (nz > 0.2 ? 0.08 : 0)));
+      c.set(STONE[(Math.floor(d / 24) + (n > 0.62 ? 1 : 0)) % 2]); c.multiplyScalar(0.62 + 0.38 * Math.exp(-d / 220));
+      c2.set(MOSS[n > 0.5 ? 0 : 1]); c.lerp(c2, moss);
+      for (let q = 0; q < 3; q++) C.push(c.r, c.g, c.b);
+    }
+    gn.setAttribute("color", new T.Float32BufferAttribute(C, 3));
+    const mat = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: new T.Color(winter ? "#26324A" : "#1C2410") });
+    const rock = new T.Mesh(gn, mat); rock.name = "menu-rock";
+    // moss tufts on the rim + shelves, a few pebbles at the foot of the seat
+    const parts = [];
+    const tuft = (x, y, z, s, k) => parts.push([ico(1), trs(x, y, z, rnd() * 3, rnd() * 3, rnd() * 3, s * 1.15, s * 0.62, s), MOSS[k % 2]]);
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2 + rnd() * 0.5; if (Math.sin(a) < -0.4) continue; tuft(Math.cos(a) * 13.6, top0 - 0.6, z0 + Math.sin(a) * 9.6, 1.8 + rnd() * 1.8, i); }
+    for (let i = 0; i < 9; i++) { const d = 34 + rnd() * 190, a = (-0.1 + rnd() * 1.3) * Math.PI; tuft(Math.cos(a) * rx(d) * 0.96, top0 - d, z0 + Math.sin(a) * rz(d) * 0.9 + 1, 2.4 + rnd() * 2.6, i); }
+    for (let i = 0; i < 3; i++) parts.push([ico(0), trs(-19 + i * 5.2 + rnd() * 3, top0 - 17 - rnd() * 14, z0 + 9 + rnd() * 3, rnd() * 3, rnd() * 3, 0, 2 + rnd() * 1.8, 1.4 + rnd(), 1.8 + rnd()), STONE[i % 2]]);
+    const tg = merge(parts), tm = new T.Mesh(tg, mat); tm.name = "menu-rock-tufts";
+    const grp = new T.Group(); grp.name = "menu-rock-seat"; grp.add(rock); grp.add(tm);
+    G.add(grp); return { grp, mat };
+  }
   /* stor omgång fb: leaf card texture (pointed oval leaf + midrib, white so instance colours tint it), cached */
   let _leafTex = null;
   function leafCardTex() { if (_leafTex) return _leafTex; const c = document.createElement("canvas"); c.width = 64; c.height = 96; const x = c.getContext("2d");
@@ -241,6 +293,12 @@ function install(API) {
     const sh = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: _shadowTex(), transparent: true, opacity: 0.55, depthWrite: false, fog: false })); sh.name = "tree-contact-shadow"; sh.renderOrder = 2; G.add(sh);
     const decor = new T.Group(); decor.name = "tree-decor"; G.add(decor);
     G.userData = { wood: woodM, leaves, cards, wind: windU, feet, decor, snow: snowM, shadow: sh, mats: [woodMat, leafMat, footMat, cardMat].concat(snowM ? [snowM.material] : []), season };
+    SC.branch.rock = null;
+    if (rockOn()) { // menu v2: the rock outcrop is the seat (feet land on its flat top); branch + crown + string lights stay built but hidden
+      const top0 = SC.branch.top(0), z0 = SC.branch.z(0), rk = buildRock(G, season, top0, z0, low);
+      SC.branch.rock = { y: top0, z: z0 }; G.userData.mats.push(rk.mat); G.userData.rock = rk.grp;
+      for (const n of [woodM, leaves, cards, snowM, decor]) if (n) n.visible = false;
+    }
     G.visible = false; R.fg.add(G);
     return G;
   }
@@ -545,7 +603,7 @@ function install(API) {
     if (menu) {
       PERCH.x = B.x; PERCH.y = B.y; PERCH.s = B.scale;
       tree.visible = true; tree.position.set(B.x, -B.y, 0); tree.scale.setScalar(B.scale); setTreeFade(1);
-      TD.leaves.visible = true;
+      TD.leaves.visible = !SC.branch.rock; // menu v2: no crown when the rock is the seat
       // idle life (reduced motion: static perch, normal blinking off as in the studio)
       const PPm = b.vis && b.p && b.p.perch; // species: 3/4 turn so beak and profile read, species posture (owl upright, flamingo/crane tall)
       let yaw = REST.yaw + (PPm ? (PPm.yaw != null ? PPm.yaw : 0.62) : 0) + (SC.debugYaw || 0), roll = REST.roll, pitch = PPm && PPm.pitch != null ? PPm.pitch : REST.pitch, hop = 0, wingW = 0, wingAmp = 0.5, tailK = 0, eyeK = null, lean = 0, fluff = 1;

@@ -379,7 +379,8 @@ function drawWeaveMark(c, ob, S) {
   let rm = false; try { rm = !!(window.DW_reducedMotion && window.DW_reducedMotion()); } catch (e) {}
   c.save();
   // drawn with column 2 (painted after column 1) so neither pillar hides the line; gone once column 1 is behind the bird
-  if (ob.role === 2 && ob.pairDx && S.bird && S.bird.x - 12 < ob.x - ob.pairDx + w) {
+  const guides = !window.DW_guidesOn || window.DW_guidesOn(S); // stor polish: S-line only while onboarding / assist on
+  if (guides && ob.role === 2 && ob.pairDx && S.bird && S.bird.x - 12 < ob.x - ob.pairDx + w) {
     const x0 = cx - ob.pairDx, y0 = ob.pairY1, x1 = cx, y1 = ob.gapY, mx = (x0 + x1) / 2;
     const path = () => { c.beginPath(); c.moveTo(x0 - w * 0.9, y0 + 18); c.bezierCurveTo(x0 - w * 0.3, y0 + 18, x0, y0, mx, (y0 + y1) / 2);
       c.bezierCurveTo(x1, y1, x1 + w * 0.3, y1 - 18, x1 + w * 0.9, y1 - 18); };
@@ -389,9 +390,11 @@ function drawWeaveMark(c, ob, S) {
     c.setLineDash([]);
   }
   // chevron inne i öppningen: kolumn 1 pekar ned (dyk), kolumn 2 upp (klättra)
-  const dir = ob.role === 2 ? -1 : 1, y = ob.gapY + (rm ? 0 : Math.sin((S.time || 0) * 4) * 3) * dir;
-  c.globalAlpha = 0.9; c.fillStyle = C.coral; c.strokeStyle = C.ink; c.lineWidth = 2; c.lineJoin = "round";
-  c.beginPath(); c.moveTo(cx - 10, y - 6 * dir); c.lineTo(cx + 10, y - 6 * dir); c.lineTo(cx, y + 7 * dir); c.closePath(); c.fill(); c.stroke();
+  if (guides) {
+    const dir = ob.role === 2 ? -1 : 1, y = ob.gapY + (rm ? 0 : Math.sin((S.time || 0) * 4) * 3) * dir;
+    c.globalAlpha = 0.9; c.fillStyle = C.coral; c.strokeStyle = C.ink; c.lineWidth = 2; c.lineJoin = "round";
+    c.beginPath(); c.moveTo(cx - 10, y - 6 * dir); c.lineTo(cx + 10, y - 6 * dir); c.lineTo(cx, y + 7 * dir); c.closePath(); c.fill(); c.stroke();
+  }
   c.restore();
 }
 

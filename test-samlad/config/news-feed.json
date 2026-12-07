@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-06T08:00:00+01:00",
+  "items": [
+    {
+      "id": "patch-inbox-2026-12",
+      "type": "patch",
+      "title": "Ny inkorg i menyn",
+      "body": "Uppdateringar, event och enstaka gåvor landar här. Gåvor hämtas bara en gång per sparfil, och bara med de Coins som redan finns i ekonomin.",
+      "publishedAt": "2026-12-06T08:00:00+01:00"
+    },
+    {
+      "id": "event-winter-note-2026",
+      "type": "event",
+      "title": "Vinterhimmel över ängen",
+      "body": "Säsongens tema är igång. Titta under Event när vinterbanorna är öppna — samma regler som vanligt, inga nya valutor.",
+      "publishedAt": "2026-12-01T08:00:00+01:00",
+      "startAt": "2026-12-01T00:00:00+01:00",
+      "endAt": "2027-01-07T23:59:59+01:00"
+    },
+    {
+      "id": "gift-welcome-15c",
+      "type": "gift",
+      "title": "Välkommen!",
+      "body": "Ett litet tack för att du flyger med Tornis. 15 Coins, en gång per sparfil.",
+      "publishedAt": "2026-12-06T08:00:00+01:00",
+      "gift": { "currency": "coins", "amount": 15 }
+    }
+  ]
+}

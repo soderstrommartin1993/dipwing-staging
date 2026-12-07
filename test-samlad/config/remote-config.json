@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "semverMin": "0.9.0-alpha.2",
+  "allowRemoteFetch": false,
+  "remoteEndpoint": null,
+  "flags": {
+    "news": false,
+    "v2final": false
+  },
+  "events": [],
+  "offers": [],
+  "newsFeed": null
+}

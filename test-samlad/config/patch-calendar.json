@@ -1,0 +1,29 @@
+{
+  "timezone": "Europe/Stockholm",
+  "cadence": {
+    "patch": "vid behov, sikte på en liten patch per vecka efter lansering om det finns något att rätta",
+    "minor": "planerad innehållsuppdatering, ungefär månadsvis, bara efter Martins godkännande",
+    "hotfix": "samma dag vid allvarligt fel, minsta möjliga ändring, samma godkännandetoken"
+  },
+  "windows": [
+    {
+      "id": "launch-week",
+      "kind": "watch",
+      "start": "2026-12-08",
+      "end": "2026-12-14",
+      "note": "Lanseringsvecka: bara hotfix om något går sönder. Ingen ny funktion utan särskilt beslut."
+    },
+    {
+      "id": "2026-w51-patch",
+      "kind": "patch",
+      "start": "2026-12-15",
+      "end": "2026-12-21",
+      "note": "Första planerade patchfönstret efter lansering. Innehåll bestäms av det som faktiskt behöver rättas."
+    }
+  ],
+  "open": [
+    "Exakt lanseringsdatum är inte låst här.",
+    "Fjärrkonfigens adress och ev. kostnad kräver Martins godkännande.",
+    "Om nyhetsgåvor ska ingå i Ekonomi 3.1-budgeten på 615 C-ekv/vecka eller ligga som en egen, låg cap (förslag: 45 C/vecka, max 15 C per gåva)."
+  ]
+}

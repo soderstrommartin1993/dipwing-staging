@@ -11,7 +11,8 @@ const DEFAULTS = Object.freeze({
   flags: Object.freeze({ news: false, v2final: false }),
   events: Object.freeze([]),
   offers: Object.freeze([]),
-  newsFeed: null
+  newsFeed: null,
+  eventCollect: null
 });
 let _cfg = clone(DEFAULTS);
 let _source = "embedded";
@@ -43,6 +44,8 @@ function sanitize(raw) {
   d.events = Array.isArray(raw.events) ? raw.events.slice(0, 40).map(e => (e && typeof e === "object" ? { id: String(e.id || "").slice(0, 80), start: e.start || null, end: e.end || null } : null)).filter(Boolean) : [];
   d.offers = Array.isArray(raw.offers) ? raw.offers.slice(0, 20).map(o => (o && typeof o === "object" ? { id: String(o.id || "").slice(0, 80), kind: String(o.kind || "info").slice(0, 20) } : null)).filter(Boolean) : [];
   d.newsFeed = raw.newsFeed && typeof raw.newsFeed === "object" ? raw.newsFeed : null;
+  /* event collectibles + reward ladders (src/event-collect.js re-validates every field and enforces the Coins budget) */
+  d.eventCollect = raw.eventCollect && typeof raw.eventCollect === "object" && JSON.stringify(raw.eventCollect).length < 40000 ? clone(raw.eventCollect) : null;
   if (!d.allowRemoteFetch) d.remoteEndpoint = null;
   return d;
 }
@@ -50,6 +53,7 @@ function apply(raw, source) {
   _cfg = frozen(sanitize(raw));
   _source = source || "apply";
   try { if (window.DWNews && DWNews.ingestRemote) DWNews.ingestRemote(_cfg); } catch (e) {}
+  try { if (window.DW_COLLECT && DW_COLLECT.ingestRemote) DW_COLLECT.ingestRemote(_cfg); } catch (e) {}
   return _cfg;
 }
 async function loadLocal() {
@@ -83,6 +87,7 @@ window.DWRemote = {
   events() { return _cfg.events; },
   offers() { return _cfg.offers; },
   newsFeed() { return _cfg.newsFeed; },
+  eventCollect() { return _cfg.eventCollect; },
   allowRemoteFetch() { return _cfg.allowRemoteFetch === true && !!_cfg.remoteEndpoint; },
   apply, loadLocal, fetchRemote,
   /* tests only: reset memory, never writes */

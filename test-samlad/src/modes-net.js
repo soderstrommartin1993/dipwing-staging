@@ -157,16 +157,20 @@ class ServerTransport extends Transport { constructor() { super(); this._set("un
    Varje peer kan spela upp motståndarens inputlogg med sin egen sim-core och jämföra hash ⇒ desynk/fusk upptäcks. */
 class Session {
   constructor(tr, o) {
-    this.tr = tr; this.o = o || {}; this.me = this.o.me || "p" + Math.floor(performance.now()); this.peer = null; this.buf = []; this.rtt = []; this.offset = 0;
+    this.tr = tr; this.o = o || {}; this.me = this.o.me || "p" + Math.floor(performance.now()); this.peer = null; this.buf = []; this.rtt = []; this.offs = []; this.offset = 0; this.startInfo = null;
     this.inputs = []; this.remoteInputs = []; this.remoteEnd = null; this.events = []; this.started = null; this.lastStateT = -1;
     tr.onmessage = m => this._on(m);
   }
   _ev(k, d) { this.events.push(Object.assign({ k, at: Math.round(performance.now()) }, d || {})); if (this.o.onEvent) try { this.o.onEvent(k, d); } catch (e) {} }
   hello(info, re) { this.tr.send({ p: C.MP.PROTO, k: "hello", id: this.me, info: info || {}, re: !!re }, true); }
   ping() { this.tr.send({ p: C.MP.PROTO, k: "ping", t0: performance.now() }, true); }
-  start(spec, leadMs) { // värden bestämmer läge/frö/bana och en gemensam starttid (nu + lead, kompenserat med halva RTT)
-    const lead = leadMs || 1500; this.started = Object.assign({ at: performance.now() + lead }, spec);
-    this.tr.send({ p: C.MP.PROTO, k: "start", spec, inMs: lead - this.medianRtt() / 2 }, true); this._ev("start", spec); return this.started;
+  /* Klocksynk (NTP-stil): varje pong bär motpartens performance.now() (t1). offset = motpartens klocka − min klocka, tagen från de
+     prover som hade lägst RTT (minst asymmetri). Utan prover (äldre motpart) används gamla halva-RTT-metoden. */
+  resetClock() { this.rtt.length = 0; this.offs.length = 0; }
+  clockOffset() { if (this.offs.length < 3) return null; const s = this.offs.slice().sort((a, b) => a.rtt - b.rtt).slice(0, Math.min(5, this.offs.length)).map(x => x.off).sort((a, b) => a - b); return s[s.length >> 1]; }
+  start(spec, leadMs) { // värden bestämmer läge/frö/bana och en gemensam starttid i VÄRDENS klocka (nu + lead); gästen räknar om med klockoffset
+    const lead = leadMs || 1500, at = performance.now() + lead; this.started = Object.assign({ at }, spec);
+    this.tr.send({ p: C.MP.PROTO, k: "start", spec, at, inMs: lead - this.medianRtt() / 2 }, true); this._ev("start", spec); return this.started;
   }
   medianRtt() { if (!this.rtt.length) return 0; const s = this.rtt.slice().sort((a, b) => a - b); return s[s.length >> 1]; }
   state(st) { if (st.t - this.lastStateT < C.MP.STATE_EVERY && st.alive) return; this.lastStateT = st.t; this.tr.send(Object.assign({ p: C.MP.PROTO, k: "st" }, st), false); }
@@ -183,9 +187,13 @@ class Session {
   _on(m) {
     if (!m || m.p !== C.MP.PROTO) return;
     if (m.k === "hello") { this.peer = { id: m.id, info: m.info }; this._ev("hello", m.info); if (!this._helloSent || !m.re) { this._helloSent = true; this.hello(this.o.info, true); } } // svara alltid på ett första hello (ena sidan kan ha öppnat först)
-    else if (m.k === "ping") this.tr.send({ p: C.MP.PROTO, k: "pong", t0: m.t0 }, true);
-    else if (m.k === "pong") { this.rtt.push(performance.now() - m.t0); if (this.rtt.length > 20) this.rtt.shift(); }
-    else if (m.k === "start") { this.started = Object.assign({ at: performance.now() + Math.max(0, m.inMs) }, m.spec); this._ev("start", m.spec); }
+    else if (m.k === "ping") this.tr.send({ p: C.MP.PROTO, k: "pong", t0: m.t0, t1: performance.now() }, true);
+    else if (m.k === "pong") { const now = performance.now(), r = now - m.t0; this.rtt.push(r); if (this.rtt.length > 20) this.rtt.shift();
+      if (typeof m.t1 === "number") { this.offs.push({ rtt: r, off: m.t1 - (m.t0 + r / 2) }); if (this.offs.length > 24) this.offs.shift(); } }
+    else if (m.k === "start") { const now = performance.now(), off = typeof m.at === "number" ? this.clockOffset() : null; let at = null, how = "rtt/2";
+      if (off != null) { const a = m.at - off; if (a - now > -200 && a - now < 15000) { at = a; how = "clock"; } }
+      if (at == null) at = now + Math.max(0, m.inMs);
+      this.started = Object.assign({ at }, m.spec); this.startInfo = { how, off, rtt: this.medianRtt(), leftMs: at - now }; this._ev("start", m.spec); }
     else if (m.k === "st") { if (this.buf.length && m.t <= this.buf[this.buf.length - 1].t) { this.outOfOrder = (this.outOfOrder | 0) + 1; return; }
       this.buf.push({ t: m.t, y: m.y, vy: m.vy, camX: m.camX, speed: m.speed, score: m.score, alive: m.alive }); if (this.buf.length > 240) this.buf.shift(); }
     else if (m.k === "in") { for (const s of m.steps) if (!this.remoteInputs.length || s > this.remoteInputs[this.remoteInputs.length - 1]) this.remoteInputs.push(s); }
@@ -194,5 +202,5 @@ class Session {
     else if (m.k === "lobby" || m.k === "kick" || m.k === "nudge") this._ev(m.k, m); // lobbyn (redo, läge, puff, sparka)
   }
 }
-window.DWModesNet = { compactSdp, expandSdp, b32enc, b32dec, groupCode, loopbackPair, LatencyTransport, QrP2PTransport, ServerTransport, Session, packSdp, unpackSdp, PREFIX_OFFER, PREFIX_ANSWER };
+window.DWModesNet = { Transport, compactSdp, expandSdp, b32enc, b32dec, groupCode, loopbackPair, LatencyTransport, QrP2PTransport, ServerTransport, Session, packSdp, unpackSdp, PREFIX_OFFER, PREFIX_ANSWER };
 })();

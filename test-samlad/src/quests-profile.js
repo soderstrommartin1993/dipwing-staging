@@ -125,12 +125,14 @@ const AVATARS = Object.freeze([].concat(
   [["jul", "Julstjärna", "#E8434B"], ["halloween", "Pumpa", "#FF8A2A"], ["sommar", "Midsommarsol", "#FFD94A"]]
     .map(([e, sv, col]) => Object.freeze({ id: "av_" + e, kind: "event", event: e, sv, col, how: "Eventquest" }))
 ));
+/* event ladders (src/event-collect.js, only with the collect flag): frames + badges the reward ladders hand out */
+const EVC = slot => { try { const D = window.DW_COLLECT; return D && D.flagOn() ? D.CATALOG.cat[slot].map(d => Object.freeze({ id: d.id, sv: d.sv, col: d.col })) : []; } catch (e) { return []; } };
 const EMBLEMS_EXTRA = Object.freeze([["em_vag_brons", "Flygvägen brons", "#B9773C"], ["em_vag_silver", "Flygvägen silver", "#E6ECF5"], ["em_vag_guld", "Flygvägen guld", "#FFD24A"]]
-  .map(([id, sv, col]) => Object.freeze({ id, sv, col })));
+  .map(([id, sv, col]) => Object.freeze({ id, sv, col })).concat(EVC("emblem")));
 const PET_AVATARS_PLANNED = Object.freeze(["seglarunge", "ugglunge", "molntuss"]); // husdjursströmmen (stor-kryp-pets, t363u) – visas låsta "kommer"
 const FRAMES = Object.freeze([["fr_std", "Standard", "#C9D6FF"], ["fr_brons", "Brons", "#C98A4B"], ["fr_silver", "Silver", "#D6DEE8"],
   ["fr_guld", "Guld", "#F2C14E"], ["fr_mastare", "Mästare", "#FF6B4A"], ["fr_jul", "Jul", "#E8434B"],
-  ["fr_vag_brons", "Flygväg brons", "#B9773C"], ["fr_vag_silver", "Flygväg silver", "#E6ECF5"], ["fr_vag_guld", "Flygväg guld", "#FFD24A"]].map(([id, sv, col]) => Object.freeze({ id, sv, col })));
+  ["fr_vag_brons", "Flygväg brons", "#B9773C"], ["fr_vag_silver", "Flygväg silver", "#E6ECF5"], ["fr_vag_guld", "Flygväg guld", "#FFD24A"]].map(([id, sv, col]) => Object.freeze({ id, sv, col })).concat(EVC("frame")));
 const BANNERS = Object.freeze([["bn_meadow", "Sommaräng", "#7CC66A", "#2E7D4F"], ["bn_tropic", "Tropik", "#33C1B1", "#0E6C78"], ["bn_sunset", "Solnedgång", "#FF9A5A", "#7A2E6A"],
   ["bn_winter", "Vinter", "#BFE6FF", "#3C628F"], ["bn_magic", "Magi", "#B47FE8", "#2C1A55"], ["bn_natt", "Natthimmel", "#2E3778", "#090B22"], ["bn_halloween", "Halloween", "#FF8A2A", "#2A1438"]]
   .map(([id, sv, a, b]) => Object.freeze({ id, sv, a, b })));

@@ -51,14 +51,18 @@ window.ECON = {
     iapCatalog: [] // future cosmetic-only structure; intentionally empty and never rendered while flags are false
   },
   placedCoins: {
-    fixedMin: 6, fixedMax: 10, fixedValue: 1, riskValue: 5,
+    /* feedback1 (t364u): rare coins. Each ordinary slot rolls (seeded) normal 1 C / silver 3 C (8 %) / gold 10 C (2 %):
+       EV per slot = 0.90·1 + 0.08·3 + 0.02·10 = 1.34 C. Slots drop from 6–10 (mean 8 → 8.00 C) to 5–7 (mean 6 → 8.04 C),
+       so a level is worth 8.04 + 5 (risk) = 13.04 C vs 13.00 C before (+0.3 %, inside ±2 %). See FEEDBACK1.md. */
+    fixedMin: 5, fixedMax: 7, fixedValue: 1, riskValue: 5,
+    rare: { silver: { p: 0.08, value: 3 }, gold: { p: 0.02, value: 10 } },
     fullValueDailyCap: 150, postCapValuePerCoin: 0.25,
     endlessEvery: 9, endlessOffset: 5, coinRadius: 9,
     safeCenterFraction: 0, riskOffsetFraction: 0.52, riskSafeFraction: 0.24, riskMaxOffsetRadius: 2.8,
     riskGroupFraction: 0.7, minEdgeClearance: 18,
     schedule(target, ordinaryCount) {
       const totalGroups = Math.max(8, Math.floor(Number(target) || 20));
-      const count = Math.max(6, Math.min(10, Math.floor(Number(ordinaryCount) || 6)));
+      const count = Math.max(this.fixedMin | 0 || 5, Math.min(this.fixedMax | 0 || 7, Math.floor(Number(ordinaryCount) || this.fixedMin || 5)));
       const ordinaryGroups = Array.from({ length: count }, (_, i) =>
         Math.max(2, Math.min(totalGroups, Math.ceil((i + 1) * totalGroups / (count + 1))))).sort((a, b) => a - b);
       const riskGroup = Math.max(2, Math.min(totalGroups, Math.ceil(totalGroups * this.riskGroupFraction)));

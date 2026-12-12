@@ -105,5 +105,19 @@ body.reduced-motion #moOv *,body.reduced-motion #moRest *{transition:none!import
 .mo-fc{font:900 15px/1.2 var(--mo-font);letter-spacing:.4px;color:var(--mo-gold-2);word-break:break-all;user-select:all}
 .mo-season{margin:0 0 6px!important;font:800 12px/1.2 var(--mo-font);color:var(--mo-gold-2)!important}
 .mo-fl li{min-height:44px}
+
+/* duo-lobby (pt365u) */
+.mo-duohero h3{font-size:24px}
+.mo-roomcode{margin:6px auto 4px;text-align:center;font:900 54px/1 var(--mo-font);letter-spacing:.12em;color:var(--mo-gold-2);text-shadow:0 4px 0 rgba(5,9,30,.7),0 0 24px rgba(242,193,78,.45);user-select:all;padding-left:.12em}
+.mo-roomcard .mo-qr canvas,.mo-roomcard .mo-qr img{width:min(46vw,170px)}
+.mo-codein{width:100%;box-sizing:border-box;text-align:center;font:900 40px/1 var(--mo-font)!important;letter-spacing:.3em;text-transform:uppercase;min-height:64px!important;margin:6px 0 8px;padding-left:.3em!important}
+.mo-chiprow{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+.mo-pill.ok{border-color:rgba(79,210,122,.8);color:#c9ffd9}
+.mo-pl.wait{border-style:dashed;opacity:.9}
+.mo-pl .mo-av.mo-q{font:900 34px/1 var(--mo-font);color:var(--mo-muted)}
+.mo-status.mo-err{color:#ffb3a3}
+.mo-dots::after{content:"";display:inline-block;width:1.2em;text-align:left;animation:moDots 1.2s steps(4,end) infinite}
+@keyframes moDots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+.mo-btn.mo-sm{min-height:36px;font-size:14px;padding:6px 12px}
 `;
 })();

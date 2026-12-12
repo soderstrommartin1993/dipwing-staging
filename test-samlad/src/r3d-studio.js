@@ -60,6 +60,52 @@ function isFoliageVert(r, g, b) {
   if (mx - mn < 0.07 && mx < 0.5) return false;
   return true;
 }
+/* gfx2 (Martin t369u "träden ser enkla och plastiga ut, buskarna är gröna klumpar"): shared ORGANIC builders for every
+   world kit. lumpy(): a smooth 3-octave displacement along the radial direction (keyed on position, so split vertices move
+   together) turns smooth icosa crowns into irregular leaf clusters with their own lit bumps and shaded dips; jaggedCone():
+   conifer tiers with alternating branch tips / notches and drooping tips instead of a smooth cone. Presentation only. */
+function gfxNoise(x, y, z, s) { return Math.sin(x * 1.9 + s) * Math.sin(y * 2.3 + s * 1.3) * Math.sin(z * 2.1 + s * 0.7) + 0.5 * Math.sin(x * 4.3 + y * 3.1 + z * 3.7 + s * 2.1) + 0.25 * Math.sin(x * 8.9 - y * 7.3 + z * 6.1 + s); }
+function lumpy(geo, amt, seed) {
+  const g = geo.index ? geo.toNonIndexed() : geo, p = g.getAttribute("position"); seed = seed || 0;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, y, z) || 1, k = 1 + amt * gfxNoise(x, y, z, seed);
+    p.setXYZ(i, x * k, y * k * (y < 0 ? 0.86 : 1), z * k); } // flatter underside like a real crown
+  g.computeVertexNormals(); return g;
+}
+function jaggedCone(n, seed) {
+  const g = new T.ConeGeometry(1, 1, n * 2, 2), p = g.getAttribute("position"), step = Math.PI / n; seed = seed || 0;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z); if (r < 1e-4) continue;
+    const k = Math.round(Math.atan2(x, z) / step), tip = (k & 1) === 0, h = 0.5 - y; // 0 at apex … 1 at the rim
+    const f = tip ? 1 + 0.08 * Math.sin(k * 2.7 + seed) : 0.66, dy = tip ? -0.1 * h * h : 0.05 * h;
+    p.setXYZ(i, x * f, y + dy, z * f); }
+  g.computeVertexNormals(); return g;
+}
+/* gfx2 terrain (Martin 20:37): soft rolling hills on the valley floor between the play ground and the first ridge, in every
+   world. Visual only, in the BACKGROUND scene (collision and the ground line live in the sim/fg and are untouched). Lumpy
+   half-domes with baked base occlusion (darker at the foot, lighter crowns), tinted every frame by the live floor colour so
+   time of day / world palette carry over. One instanced draw; low tier halves the count. */
+let HILL_GEO = null;
+function hillGeo() {
+  if (HILL_GEO) return HILL_GEO;
+  const g = lumpy(new T.SphereGeometry(1, 28, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0.07, 5.5), p = g.getAttribute("position"), c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) { const y = Math.max(0, p.getY(i)), k = 0.72 + 0.38 * Math.sqrt(y) + 0.05 * gfxNoise(p.getX(i) * 3, y, p.getZ(i) * 3, 2); c[i * 3] = k * 0.98; c[i * 3 + 1] = k; c[i * 3 + 2] = k * 0.94; }
+  g.setAttribute("color", new T.Float32BufferAttribute(c, 3)); return (HILL_GEO = g);
+}
+function floorHills(G, seed) {
+  const rnd = lcg(seed), items = [];
+  for (let i = 0; i < 16; i++) items.push({ bx: rnd() * 3600, d: 420 + rnd() * 190, w: 200 + rnd() * 260, h: 7 + rnd() * 15, /* low swells near the horizon line, never up into the play area */ ds: 0.45 + rnd() * 0.3, c: 0.9 + rnd() * 0.18, r: rnd() * 6 });
+  const m = new T.InstancedMesh(hillGeo(), new T.MeshLambertMaterial({ vertexColors: true }), items.length); m.frustumCulled = false; m.name = "gfx2Hills"; G.add(m);
+  items.forEach((it, k) => m.setColorAt(k, new T.Color(it.c, it.c, it.c * 0.98))); m.instanceColor.needsUpdate = true;
+  const mm = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), pp = new T.Vector3(), sc = new T.Vector3();
+  return (camx, gy, lo, floorCol) => { let n = 0; if (floorCol) m.material.color.copy(floorCol);
+    items.forEach((it, k) => { if (lo && k % 2) return; e.set(0, it.r, 0); q.setFromEuler(e); pp.set(wrapX(it.bx, camx, 3600), -gy - 1.5, -it.d); sc.set(it.w, it.h, it.w * it.ds); mm.compose(pp, q, sc); m.setMatrixAt(n++, mm); });
+    m.count = n; m.instanceMatrix.needsUpdate = true; };
+}
+/* gfx2 depth: one extra, very distant atmospheric range behind the farthest ridge in every world (paler, softer, mostly
+   carried by fog) so the background reads as foreground / midground / background / far distance. Appended LAST to the
+   ridge list so every index other code relies on (E.ridges[3], [4], the haze on [0]/[1]) is unchanged. */
+function farRange(a) { const [P, cols, base, amp, depth, seed, c0, c1, snowAt, jag] = a;
+  const C0 = new T.Color(c0).lerp(new T.Color(c1), 0.55).lerp(new T.Color("#DCE6F0"), 0.25), C1 = new T.Color(c1).lerp(new T.Color("#EEF3F8"), 0.3);
+  return ridge(P * 1.37, Math.round(cols * 0.8), base + amp * 0.3, amp * 1.3, depth * 1.32, seed + 101, "#" + C0.getHexString(), "#" + C1.getHexString(), snowAt == null ? null : snowAt + amp * 0.3, jag); }
 function shadeFoliage(geo, topAmt, underAmt, aoAmt) {
   if (!geo.getAttribute("normal")) geo.computeVertexNormals();
   const p = geo.getAttribute("position"), n = geo.getAttribute("normal"), c = geo.getAttribute("color");
@@ -639,6 +685,7 @@ function equipItem(bird, id) {
   const slots = def.slot === "wing" ? ["wingL", "wingR"] : [def.slot]; const out = [];
   for (const sl of slots) { const geo = def.build(bird.metrics); const grp = withHull(geo, vc("lam"), 0.45, bird.sockets[sl], "item:" + id).g;
     if (sl === "wingR") grp.scale.y = -1; out.push(grp); bird.hulls.push(...grp.children.filter(c => c.userData.hull)); }
+  if (def.also && !bird.__also) { bird.__also = 1; for (const a of def.also) if (ITEMS[a]) out.push(...(equipItem(bird, a) || [])); bird.__also = 0; } // event costumes: head piece + back piece
   return out;
 }
 function buildScarf(bird, col, col2) {
@@ -1214,6 +1261,7 @@ function buildGV(R) {
   GV.mid2 = ridge(3600, 60, -gy - 10, 260, 1500, 41, "#6A8A54", "#8AAA6A", null, 0); G.add(GV.mid2);
   GV.near = ridge(2400, 48, -gy - 30, 70, 620, 53, "#537A44", "#6A8E54", null, 0); G.add(GV.near);
   GV.ridges = [GV.far1, GV.far2, GV.mid1, GV.mid2, GV.near]; GV.haze = addHaze(G, GV.ridges);
+  GV.ultra = farRange([9000, 90, -gy + 260, 900, 6200, 11, "#AFC3DC", "#C9D8EA", -gy + 1000, 60]); G.add(GV.ultra); GV.ridges.push(GV.ultra); GV.hills = floorHills(G, 0x4111); // gfx2
   /* ---- FLORA (round 2b: Martin wants more detail + varied greenery). One instanced draw per species; crowns are
      authored white-ish with flat shading and tinted per instance (species colour, variety jitter, aerial-perspective haze). */
   const HAZE = new T.Color("#CFE6F5"), hzOf = L => L === GV.near ? 0.1 : L === GV.mid2 ? 0.26 : 0.42; // tuned by the QA edge-contrast probe
@@ -1222,9 +1270,9 @@ function buildGV(R) {
   // clumps with smooth sphere normals → rounded, soft-lit crowns (conifers/trunks unaffected by the extra detail).
   const flat = new T.MeshLambertMaterial({ flatShading: true }), flatVC = new T.MeshLambertMaterial({ flatShading: false, vertexColors: true });
   const bark = "#5A3A22", bark2 = "#4A2E1C";
-  const cl = (x, y, z, sx, sy, sz, col, rx, ry, rz) => part(new T.IcosahedronGeometry(1, 1), trs(x, y, z, rx || 0, ry || 0, rz || 0, sx, sy == null ? sx : sy, sz == null ? sx : sz), col);
+  let clSeed = 0; const cl = (x, y, z, sx, sy, sz, col, rx, ry, rz) => part(lumpy(new T.IcosahedronGeometry(1, RIDGE_LO ? 1 : 2), 0.2, (clSeed += 2.3)), trs(x, y, z, rx || 0, ry || 0, rz || 0, sx, sy == null ? sx : sy, sz == null ? sx : sz), col);
   const br = (x, y, z, len, yaw, pitch, r) => part(new T.CylinderGeometry(r || 0.05, (r || 0.05) * 0.55, len, 4), trs(x, y, z, pitch || 0, yaw || 0, 0), bark);
-  const SPEC = {
+  const buildSPEC = () => ({
     oak: { geo: shadeFoliage(merge([
         cl(0, 0.95, 0, 0.95, 0.7, 0.9, "#3A7A30"), cl(-0.62, 0.78, 0.22, 0.55, 0.48, 0.55, "#2E6230", 0.35),
         cl(0.64, 0.82, -0.14, 0.58, 0.5, 0.56, "#4A8A38", 0, 0.4), cl(0.08, 1.42, 0.06, 0.55, 0.42, 0.55, "#5A9A40"),
@@ -1260,43 +1308,63 @@ function buildGV(R) {
         br(0.32, 0.55, 0, 0.65, 0.55, 1.1, 0.055), br(-0.28, 0.5, 0.12, 0.5, -0.75, 1.0, 0.045)
       ])), trunkH: 0.5, crownW: 32, crownH: 26 },
     pine: { geo: shadeFoliage(merge([
-        part(new T.ConeGeometry(1, 0.85, 7), trs(0, 0.55, 0, 0, 0.2, 0), "#1E5A38"),
-        part(new T.ConeGeometry(0.82, 0.8, 7), trs(0, 1.05, 0, 0, 0.5, 0), "#2A6A44"),
-        part(new T.ConeGeometry(0.62, 0.75, 7), trs(0, 1.5, 0, 0, 0.1, 0), "#245A3C"),
-        part(new T.ConeGeometry(0.4, 0.7, 7), trs(0, 1.95, 0, 0, 0.7, 0), "#327A4C")
+        part(jaggedCone(8, 1.9), trs(0, 0.55, 0, 0, 0.2, 0, 1, 0.85, 1), "#1E5A38"),
+        part(jaggedCone(8, 3.8), trs(0, 1.05, 0, 0, 0.5, 0, 0.82, 0.8, 0.82), "#2A6A44"),
+        part(jaggedCone(8, 5.7), trs(0, 1.5, 0, 0, 0.1, 0, 0.62, 0.75, 0.62), "#245A3C"),
+        part(jaggedCone(8, 7.6), trs(0, 1.95, 0, 0, 0.7, 0, 0.4, 0.7, 0.4), "#327A4C")
       ])), trunkH: 0.22, crownW: 20, crownH: 40 },
     spruce: { geo: shadeFoliage(merge([
-        part(new T.ConeGeometry(1, 0.7, 7), trs(0, 0.45, 0, 0, 0.15, 0), "#1A4E36"),
-        part(new T.ConeGeometry(0.82, 0.68, 7), trs(0, 0.9, 0, 0, 0.4, 0), "#215844"),
-        part(new T.ConeGeometry(0.64, 0.66, 7), trs(0, 1.35, 0, 0, 0.05, 0), "#1C5640"),
-        part(new T.ConeGeometry(0.46, 0.62, 7), trs(0, 1.78, 0, 0, 0.55, 0), "#28684A"),
-        part(new T.ConeGeometry(0.28, 0.58, 7), trs(0, 2.15, 0, 0, 0.3, 0), "#2E7450")
-      ])), trunkH: 0.18, crownW: 22, crownH: 44 }
-  };
+        part(jaggedCone(8, 9.5), trs(0, 0.45, 0, 0, 0.15, 0, 1, 0.7, 1), "#1A4E36"),
+        part(jaggedCone(8, 11.4), trs(0, 0.9, 0, 0, 0.4, 0, 0.82, 0.68, 0.82), "#215844"),
+        part(jaggedCone(8, 13.3), trs(0, 1.35, 0, 0, 0.05, 0, 0.64, 0.66, 0.64), "#1C5640"),
+        part(jaggedCone(8, 15.2), trs(0, 1.78, 0, 0, 0.55, 0, 0.46, 0.62, 0.46), "#28684A"),
+        part(jaggedCone(8, 17.1), trs(0, 2.15, 0, 0, 0.3, 0, 0.28, 0.58, 0.28), "#2E7450")
+      ])), trunkH: 0.18, crownW: 22, crownH: 44 },
+    fir: { geo: shadeFoliage(merge([ // gfx2: tall narrow fir, 6 jagged tiers
+        ...[0, 1, 2, 3, 4, 5].map(k => part(jaggedCone(7, 3 + k), trs(0, 0.42 + k * 0.36, 0, 0, k * 0.7, 0, 0.78 - k * 0.11, 0.62, 0.78 - k * 0.11), ["#1C5238", "#22603F", "#1E5A3C", "#2A6C48", "#2E7650", "#367E56"][k]))
+      ])), trunkH: 0.16, crownW: 16, crownH: 48 },
+    aspen: { geo: shadeFoliage(merge([ // gfx2: columnar aspen/poplar, stacked irregular leaf clusters on a pale trunk
+        cl(0, 0.9, 0, 0.42, 0.55, 0.42, "#6E9A3A"), cl(0.12, 1.35, 0.05, 0.4, 0.55, 0.4, "#86AE48"), cl(-0.1, 1.8, -0.04, 0.34, 0.5, 0.34, "#9CBE52"),
+        cl(0.05, 2.2, 0.02, 0.24, 0.36, 0.24, "#AECB5E"), cl(-0.2, 1.1, 0.18, 0.26, 0.4, 0.26, "#5E8A34"), cl(0.22, 1.6, -0.16, 0.25, 0.38, 0.25, "#78A244"),
+        br(0.12, 1.0, 0, 0.45, 0.4, 0.5, 0.03)
+      ])), trunkH: 0.6, crownW: 14, crownH: 40, birch: true },
+  });
+  const SPEC = buildSPEC(), SPEC_LO = (!RIDGE_LO && R.quality !== "low") ? (RIDGE_LO = true, (() => { const S2 = buildSPEC(); RIDGE_LO = false; return S2; })()) : SPEC; // gfx2 r4: high tier keeps full crowns only on the near grove
   GV.trees = []; GV.spec = {};
   const pick = (r, w) => { let s = 0; for (const k in w) s += w[k]; let x = r * s; for (const k in w) { x -= w[k]; if (x <= 0) return k; } return Object.keys(w)[0]; };
   const addTrees = (n, layer, dMin, dMax, sMin, sMax, w) => { for (let i = 0; i < n; i++) { const sp = pick(rnd(), w); GV.trees.push({ layer, sp, d: dMin + rnd() * (dMax - dMin), bx: rnd() * layer.userData.P, s: sMin + rnd() * (sMax - sMin), ph: rnd() * 6.28, c: rnd(), lean: (rnd() - 0.5) * 0.06 }); } };
   // groves: species mix differs by distance (birch/oak meadow edge near, mixed mid, conifer-dominated far ridges)
-  addTrees(38, GV.near, 520, 740, 0.7, 1.2, { fruit: 2, oak: 3, maple: 2, birch: 3, willow: 2, pine: 1, spruce: 1 });
-  addTrees(60, GV.mid2, 1380, 1600, 1.3, 2.05, { fruit: 1, oak: 2, maple: 1, birch: 2, willow: 2, pine: 2, spruce: 3 });
-  addTrees(66, GV.mid1, 2480, 2700, 2.0, 2.95, { oak: 2, willow: 1, pine: 3, spruce: 4, birch: 1, maple: 1 });
+  addTrees(38, GV.near, 520, 740, 0.7, 1.2, { fruit: 2, oak: 3, maple: 2, birch: 3, willow: 2, pine: 1, spruce: 1, aspen: 2, fir: 1 });
+  addTrees(60, GV.mid2, 1380, 1600, 1.3, 2.05, { fruit: 1, oak: 2, maple: 1, birch: 2, willow: 2, pine: 2, spruce: 2, aspen: 1, fir: 2 });
+  addTrees(66, GV.mid1, 2480, 2700, 2.0, 2.95, { oak: 2, willow: 1, pine: 3, spruce: 3, birch: 1, maple: 1, fir: 2 });
   const leafMat = new T.MeshLambertMaterial({ vertexColors: true });
-  for (const k in SPEC) { const list = GV.trees.filter(t => t.sp === k); if (!list.length) continue; const m = inst(SPEC[k].geo, leafMat, list.length); GV.spec[k] = { mesh: m, list, def: SPEC[k] };
-    list.forEach((t, i) => { const c = new T.Color("#ffffff"); c.offsetHSL((t.ph - 3) * 0.012, (t.c - 0.5) * 0.07, (t.c - 0.5) * 0.06); t.col = c.lerp(HAZE, hzOf(t.layer) * 0.5); m.setColorAt(i, t.col); });
-    m.instanceColor.needsUpdate = true; }
+  for (const k in SPEC) { const all = GV.trees.filter(t => t.sp === k); if (!all.length) continue; const split = SPEC_LO !== SPEC;
+    for (const far of split ? [false, true] : [false]) { const list = split ? all.filter(t => (t.layer !== GV.near) === far) : all; if (!list.length) continue;
+      const def = far ? SPEC_LO[k] : SPEC[k], m = inst(def.geo, leafMat, list.length); GV.spec[far ? k + "~far" : k] = { mesh: m, list, def: SPEC[k] };
+      list.forEach((t, i) => { const c = new T.Color("#ffffff"); c.offsetHSL((t.ph - 3) * 0.012, (t.c - 0.5) * 0.07, (t.c - 0.5) * 0.06); t.col = c.lerp(HAZE, hzOf(t.layer) * 0.5); m.setColorAt(i, t.col); });
+      m.instanceColor.needsUpdate = true; } }
   GV.trunk = inst(new T.CylinderGeometry(0.6, 1, 1, 5), flat, GV.trees.length);
   GV.trees.forEach(t => { t.trunkCol = new T.Color(SPEC[t.sp].birch ? "#EDEAE0" : "#6B4423").lerp(HAZE, hzOf(t.layer) * 0.8); });
   GV.trunkCol = t => t.trunkCol; GV.trees.forEach((t, i) => GV.trunk.setColorAt(i, t.trunkCol)); GV.trunk.instanceColor.needsUpdate = true;
   // bushes: plain, berry (red dots) and flowering (pink) shrubs at the meadow edge
+  // gfx2: separate leaf clusters around each bush (5 small lumpy clumps, light tips / dark inner) + a dark core for depth
+  const bushSub = () => { const q = lcg(0xB05 + (k2 += 7)), o = [part(lumpy(new T.IcosahedronGeometry(1, 1), 0.2, k2), trs(0, -0.15, 0, 0, 0, 0, 0.85, 0.6, 0.85), "#2E5A26")];
+    for (let i = 0; i < 5; i++) { const a = i / 5 * 6.28 + q(), r = 0.8 + q() * 0.35; o.push(part(lumpy(new T.IcosahedronGeometry(1, 1), 0.22, k2 + i), trs(Math.cos(a) * r, 0.05 + q() * 0.45, Math.sin(a) * r * 0.8, 0, q() * 6, 0, 0.32 + q() * 0.18), ["#78B05A", "#5E9A48", "#8CBE62", "#4E8A3C", "#6AA650"][i])); } return o; };
+  let k2 = 0;
   const bushG = { plain: shadeFoliage(merge([
-    part(new T.IcosahedronGeometry(1, 0), null, "#5A9A48"), part(new T.IcosahedronGeometry(1, 0), trs(0.7, -0.1, 0.15, 0, 0.6, 0, 0.7), "#4E8A3E"),
-    part(new T.IcosahedronGeometry(1, 0), trs(-0.55, 0.05, -0.2, 0.2, 0.4, 0, 0.62), "#6AAA54"), part(new T.IcosahedronGeometry(1, 0), trs(0.15, 0.45, 0.05, 0, 0.2, 0, 0.55), "#6A9A44")])) };
+    part(lumpy(new T.IcosahedronGeometry(1, RIDGE_LO ? 1 : 2), 0.24, 3.1), null, "#5A9A48"), part(lumpy(new T.IcosahedronGeometry(1, RIDGE_LO ? 1 : 2), 0.24, 6.2), trs(0.7, -0.1, 0.15, 0, 0.6, 0, 0.7), "#4E8A3E"),
+    part(lumpy(new T.IcosahedronGeometry(1, RIDGE_LO ? 1 : 2), 0.24, 9.3), trs(-0.55, 0.05, -0.2, 0.2, 0.4, 0, 0.62), "#6AAA54"), part(lumpy(new T.IcosahedronGeometry(1, RIDGE_LO ? 1 : 2), 0.24, 12.4), trs(0.15, 0.45, 0.05, 0, 0.2, 0, 0.55), "#6A9A44"), ...bushSub()])) };
   const dots = (col, n, r) => { const o = []; const q = lcg(n * 31); for (let i = 0; i < n; i++) { const a = q() * 6.28, e = q() * 1.2 - 0.2; o.push(part(new T.IcosahedronGeometry(1, 0), trs(Math.cos(a) * r * Math.cos(e), 0.2 + Math.sin(e) * r * 0.8, Math.sin(a) * r * Math.cos(e), 0, 0, 0, 0.16), col)); } return o; };
-  bushG.berry = shadeFoliage(merge([part(new T.IcosahedronGeometry(1, 0), null, "#4E8E3E"), part(new T.IcosahedronGeometry(1, 0), trs(0.55, 0.1, -0.2, 0, 0.5, 0, 0.65), "#5A9A48"), ...dots("#C44A4A", 9, 0.98)]));
-  bushG.bloom = shadeFoliage(merge([part(new T.IcosahedronGeometry(1, 0), null, "#5A9648"), part(new T.IcosahedronGeometry(1, 0), trs(-0.6, -0.05, 0.1, 0, 0.4, 0, 0.72), "#4E8A40"), part(new T.IcosahedronGeometry(1, 0), trs(0.2, 0.4, -0.15, 0, 0.2, 0, 0.5), "#6AAA52"), ...dots("#F6A6C8", 8, 1.0), ...dots("#FFF6E0", 3, 0.95)]));
+  bushG.berry = shadeFoliage(merge([part(lumpy(new T.IcosahedronGeometry(1, RIDGE_LO ? 1 : 2), 0.24, 15.5), null, "#4E8E3E"), part(lumpy(new T.IcosahedronGeometry(1, RIDGE_LO ? 1 : 2), 0.24, 18.6), trs(0.55, 0.1, -0.2, 0, 0.5, 0, 0.65), "#5A9A48"), ...bushSub(), ...dots("#C44A4A", 9, 0.98)]));
+  bushG.bloom = shadeFoliage(merge([part(lumpy(new T.IcosahedronGeometry(1, RIDGE_LO ? 1 : 2), 0.24, 21.7), null, "#5A9648"), part(lumpy(new T.IcosahedronGeometry(1, RIDGE_LO ? 1 : 2), 0.24, 24.8), trs(-0.6, -0.05, 0.1, 0, 0.4, 0, 0.72), "#4E8A40"), part(lumpy(new T.IcosahedronGeometry(1, RIDGE_LO ? 1 : 2), 0.24, 27.9), trs(0.2, 0.4, -0.15, 0, 0.2, 0, 0.5), "#6AAA52"), ...bushSub(), ...dots("#F6A6C8", 8, 1.0), ...dots("#FFF6E0", 3, 0.95)]));
   GV.bushes = []; for (const k of ["plain", "berry", "bloom"]) { const n = k === "plain" ? 22 : 10, items = [];
     for (let i = 0; i < n; i++) items.push({ d: 90 + rnd() * 360, bx: rnd() * 2000, s: 7 + rnd() * 9 });
     const m = inst(bushG[k], flatVC, n); items.forEach((b, i) => m.setColorAt(i, new T.Color("#FFFFFF").lerp(HAZE, 0.06))); m.instanceColor.needsUpdate = true; GV.bushes.push({ m, items }); }
+  // gfx2: soft contact shadows under every bush and near-grove tree (radial-gradient decal, ONE instanced draw)
+  { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 2, 32, 32, 32);
+    g.addColorStop(0, "rgba(0,0,0,0.85)"); g.addColorStop(0.45, "rgba(0,0,0,0.5)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    const tex = new T.CanvasTexture(c), geo = new T.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
+    GV.cshadow = inst(geo, new T.MeshBasicMaterial({ map: tex, color: new T.Color("#1C2A12"), transparent: true, opacity: 0.42, depthWrite: false }), 96); GV.cshadow.renderOrder = -1; }
   // meadow texture: soft patches of lighter/darker grass on the valley floor (one instanced draw)
   GV.patchItems = []; for (let i = 0; i < 40; i++) GV.patchItems.push({ d: 60 + rnd() * 600, bx: rnd() * 2600, w: 36 + rnd() * 120, l: 16 + rnd() * 48, c: i % 5 });
   GV.patches = inst(new T.CylinderGeometry(1, 1, 0.35, 12), new T.MeshLambertMaterial({}), GV.patchItems.length);
@@ -1479,6 +1547,7 @@ function updateGV(R, S, o) {
   const cam = R.bgCam, camx = cam.position.x, t = o.rm ? 0 : (S.time || 0), v = R.view, DC = 760, gy = S.H - S.groundH;
   const visW = d => v.viewW * (DC + d) / DC;
   placeRidges(GV.ridges, GV.haze, camx, S, R, visW);
+  if (GV.hills) { const gp = R.world && R.world.groundPlane; GV.hills(camx, gy, R.quality === "low", gp && gp.material && gp.material.color); } // gfx2
   let i = 0;
   const lo = R.quality === "low"; // low tier: fewer trees/flowers/animals (instancing count), same look
   // PRES (t277u): keep a clearing in the mid grove around the mill (landmark spacing), same predicate for crowns and trunks
@@ -1495,6 +1564,11 @@ function updateGV(R, S, o) {
     _p.set(x, base + h / 2, -tr.d); _s.set((def.birch ? 1.6 : 2.4) * s, h, (def.birch ? 1.6 : 2.4) * s); _m.compose(_p, _q, _s); GV.trunk.setMatrixAt(ti, _m); GV.trunk.setColorAt(ti, _c0.copy(GV.trunkCol(tr)).multiply(todTint(S))); ti++; }
   GV.trunk.count = ti; GV.trunk.instanceMatrix.needsUpdate = true; GV.trunk.instanceColor.needsUpdate = true;
   for (const B of GV.bushes) { let n = 0; B.items.forEach((b, k) => { if (lo && k % 2) return; const x = wrapX(b.bx, camx, 2000); _p.set(x, -gy + b.s * 0.3, -b.d); _s.set(b.s * 1.3, b.s, b.s); _m.compose(_p, _q, _s); B.m.setMatrixAt(n++, _m); }); B.m.count = n; B.m.instanceMatrix.needsUpdate = true; }
+  if (GV.cshadow) { let n = 0; const sh = GV.cshadow; _q.identity(); // gfx2 contact shadows (bushes + near trees)
+    for (const B of GV.bushes) B.items.forEach((b, k) => { if ((lo && k % 2) || n >= 96) return; _p.set(wrapX(b.bx, camx, 2000) + b.s * 0.25, -gy + 0.35, -b.d + 0.5); _s.set(b.s * 3.0, 1, b.s * 2.2); _m.compose(_p, _q, _s); sh.setMatrixAt(n++, _m); });
+    for (const k in GV.spec) { const def = GV.spec[k].def; for (const tr of GV.spec[k].list) { if (tr.layer !== GV.near || (lo && tr.c > 0.6) || n >= 96) continue; const x = wrapX(tr.bx, camx, tr.layer.userData.P * 0.5);
+      _p.set(x + def.crownW * tr.s * 0.15, ridgeHeightAt(tr.layer, x) - 5, -tr.d + 1); _s.set(def.crownW * tr.s * 1.5, 1, def.crownW * tr.s * 0.9); _m.compose(_p, _q, _s); sh.setMatrixAt(n++, _m); } }
+    sh.count = n; sh.instanceMatrix.needsUpdate = true; }
   { const gp = R.world && R.world.groundPlane; if (gp && gp.material && gp.material.color) GV.patches.material.color.copy(gp.material.color); }
   GV.patchItems.forEach((p2, k) => { const x = wrapX(p2.bx, camx, 2600); _p.set(x, -gy + 0.15, -p2.d); _s.set(p2.w, 0.18, p2.l); _m.compose(_p, _q, _s); GV.patches.setMatrixAt(k, _m); }); GV.patches.instanceMatrix.needsUpdate = true;
   if (GV.rocks) { let rn = 0; GV.rockItems.forEach((rk, k) => { if (lo && k % 2) return; const x = wrapX(rk.bx, camx, 2200); _e.set(0, rk.r, 0); _q.setFromEuler(_e); _p.set(x, -gy + 1.2, -rk.d); _s.set(rk.s, rk.s * 0.7, rk.s * 0.85); _m.compose(_p, _q, _s); GV.rocks.setMatrixAt(rn++, _m); }); GV.rocks.count = rn; GV.rocks.instanceMatrix.needsUpdate = true; _q.identity(); }
@@ -1563,7 +1637,7 @@ const KIT = { built: {}, cur: null };
 const vcp = (g, mtx, col) => part(g, mtx, col);
 let LODQ = 0; // r3 LOD: 1 while building the far-grove version of a species (fewer radial / trunk segments)
 const lodN = n => LODQ ? Math.max(3, Math.round(n / 2)) : n;
-const ico = (d) => new T.IcosahedronGeometry(1, d || 0), cone = (n) => new T.ConeGeometry(1, 1, lodN(n || 6)), cy = (n) => new T.CylinderGeometry(1, 1, 1, lodN(n || 6));
+let ICO_SEED = 0; const ico = (d) => lumpy(new T.IcosahedronGeometry(1, LODQ ? 1 : Math.max(1, d || 0)), 0.16, (ICO_SEED += 1.7)), cone = (n) => (n || 6) >= 6 && !LODQ ? jaggedCone(Math.max(6, n), (ICO_SEED += 1.3)) : new T.ConeGeometry(1, 1, lodN(n || 6)), cy = (n) => new T.CylinderGeometry(1, 1, 1, lodN(n || 6));
 function flatLeaf(len, w, col, mtx) { const P = [0, 0, 0, len * 0.45, w, 0, len, 0, 0, 0, 0, 0, len, 0, 0, len * 0.45, -w * 0.35, 0]; const Q = P.slice();
   for (let i = 0; i < 18; i += 9) { const t = [Q[i + 3], Q[i + 4], Q[i + 5]]; Q[i + 3] = Q[i + 6]; Q[i + 4] = Q[i + 7]; Q[i + 5] = Q[i + 8]; Q[i + 6] = t[0]; Q[i + 7] = t[1]; Q[i + 8] = t[2]; }
   const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(P.concat(Q), 3)); g.computeVertexNormals(); return part(g, mtx, col); } // LOD leaf: 2 tris per face, both faces
@@ -1727,6 +1801,7 @@ function buildKit(R, key) {
   const glowDim = new T.MeshBasicMaterial({ vertexColors: true, color: new T.Color(0.62, 0.62, 0.68) }); // unlit but dimmed (Magi ground glow stays under the gates' contrast)
   E.sky = canvasTex(2, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); K.sky.forEach((c, i) => g.addColorStop(i / (K.sky.length - 1), c)); x.fillStyle = g; x.fillRect(0, 0, w, h); });
   E.ridges = K.ridges.map(a => { const m = ridge(...a); G.add(m); return m; }); E.haze = addHaze(G, E.ridges);
+  { const fr = farRange(K.ridges[0]); G.add(fr); E.ridges.push(fr); } E.hills = floorHills(G, 0x4111 + key.length * 131); // gfx2: far atmospheric range + floor hills
   // trees: groves per distance band → one instanced draw per species
   E.trees = {}; const all = [];
   const pick = (r, w) => { let s = 0; for (const k in w) s += w[k]; let x = r * s; for (const k in w) { x -= w[k]; if (x <= 0) return k; } return Object.keys(w)[0]; };
@@ -1971,6 +2046,7 @@ function updateKit(R, S, o, E) {
   const visW = d => v.viewW * (DC + d) / DC; gapRects(R, S); const dt = Math.min(0.1, Math.max(0, (S.time || 0) - (E.tPrev == null ? (S.time || 0) : E.tPrev))); E.tPrev = S.time || 0; const fade = (cur, tgt) => cur + (tgt - cur) * Math.min(tgt < cur ? 0.45 : 0.12, dt * (tgt < cur ? 14 : 5)); // B-12 P2: out over ~0.3 s inside the approach zone, back in gently (also with reduced motion: a fade is not motion); per-frame step capped so a slow frame cannot turn a fade into a pop
   const guard = (g, hard, soon) => { g = g == null ? 1 : g; if (hard && g > 0.02) { GG.stats.hard++; return 0; } return fade(g, soon ? 0 : 1); }; // safety rule kept: anything still visible inside the gap margin is hidden at once
   placeRidges(E.ridges, E.haze, camx, S, R, visW);
+  if (E.hills) { const fm = KIT.floorMat || (R.world && R.world.groundPlane && R.world.groundPlane.material); E.hills(camx, gy, lo, fm && fm.color); } // gfx2
   for (const sp in E.trees) { const { m, list } = E.trees[sp]; let n = 0;
     for (const tr of list) { if (lo && tr.c > 0.6) continue; const L = tr.L, x = wrapX(tr.bx, camx, L ? L.userData.P * 0.5 : 1800), base = L ? ridgeHeightAt(L, x) - 6 : -gy;
       _e.set(0, tr.ph, RIGID[tr.sp] ? 0 : Math.sin(t * 1.05 + tr.ph) * 0.05 * windSway() + tr.lean); _q.setFromEuler(_e); _p.set(x, base, -tr.d); _s.setScalar(tr.s); _m.compose(_p, _q, _s); m.setMatrixAt(n, _m); m.setColorAt(n, _c0.setScalar(0.92 + tr.c * 0.14).multiply(todTint(S))); n++; }

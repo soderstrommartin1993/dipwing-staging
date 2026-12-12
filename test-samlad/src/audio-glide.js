@@ -310,7 +310,7 @@ async function renderTheme(id, layer, sr, mkBuffer) {
   for (let i = 0; i < N; i++) out[i] = src[i];
   for (let i = N; i < T; i++) out[i - N] += src[i];
   let ss = 0, pk = 0; for (let i = 0; i < N; i++) { ss += out[i] * out[i]; const a = Math.abs(out[i]); if (a > pk) pk = a; }
-  const rms = Math.sqrt(ss / N) || 1e-9; let k = LAYER_RMS[layer] / rms; if (pk * k > 0.85) k = 0.85 / pk;
+  const rms = Math.sqrt(ss / N) || 1e-9; let k = LAYER_RMS[layer] / rms; if (pk * k > 0.7) k = 0.7 / pk; // feedback1: base+drive summed must keep headroom before the music/master gains
   for (let i = 0; i < N; i++) out[i] *= k;
   const buf = mkBuffer ? mkBuffer(1, N, sr) : new AudioBuffer({ length: N, sampleRate: sr, numberOfChannels: 1 });
   buf.copyToChannel(out, 0);

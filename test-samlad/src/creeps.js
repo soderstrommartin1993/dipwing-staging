@@ -103,7 +103,10 @@
         y = alternatives.find(function (candidate) { return !coinNear(coins, x, candidate); });
         if (y == null) return;
       }
-      planned.push({ x: x, y: y, baseY: y, phase: rand() * Math.PI * 2,
+      // feedback1 (t364u "krypen kan flyga runt lite, variation"): each kryp gets its own small flight path (seeded):
+      // 0 hover-loop, 1 figure-eight, 2 lazy zig-zag. Amplitude stays small (<= 7 px, inside the safe corridor) so they stay fair to eat.
+      var room = Math.max(0, Math.min(y - top, bottom - y));
+      planned.push({ x: x, y: y, baseY: y, baseX: x, phase: rand() * Math.PI * 2, path: Math.floor(rand() * 3), amp: Math.min(7, 3 + room * 0.5), fq: 0.8 + rand() * 0.7, ox: 0, variant: Math.floor(rand() * 3),
         color: color[(spawned + i) % color.length], r: 2.1 + rand() * 0.6, age: 0, species: species.id });
     }
     if (dots.length + planned.length > 30) return;
@@ -118,7 +121,14 @@
     var eaten = 0, speciesEaten = Object.create(null);
     for (var i = dots.length - 1; i >= 0; i--) {
       var d = dots[i]; d.x -= scroll; d.age += dt;
-      if (!reduced) d.y = d.baseY + Math.sin(d.age * 3.2 + d.phase) * 3.5;
+      if (!reduced) {
+        var w = d.age * 2.2 * (d.fq || 1) + d.phase, a = d.amp == null ? 3.5 : d.amp, nx, ny;
+        if (d.path === 1) { nx = Math.sin(w) * a; ny = Math.sin(2 * w) * a * 0.55; }
+        else if (d.path === 2) { nx = Math.sin(w * 0.5) * a * 0.7; ny = (Math.abs(((w / Math.PI) % 2) - 1) * 2 - 1) * a * 0.8; }
+        else if (d.path === 0) { nx = Math.cos(w) * a * 0.8; ny = Math.sin(w) * a * 0.8; }
+        else { nx = 0; ny = Math.sin(d.age * 3.2 + d.phase) * 3.5; }
+        d.x += nx - (d.ox || 0); d.ox = nx; d.y = d.baseY + ny; d.vx = Math.cos(w);
+      }
       if (S.state === "playing" && S.bird && Math.hypot(S.bird.x - d.x, S.bird.y - d.y) < 20) {
         sparks.push({ x: d.x, y: d.y, t: 0 }); dots.splice(i, 1);
         eaten++; speciesEaten[d.species] = (speciesEaten[d.species] || 0) + 1;
@@ -157,7 +167,7 @@
   function collection() { return collectionRead(); }
   // Read-only render copy: the 3D renderer consumes this as a single InstancedMesh.
   // Returning coordinates never exposes a mutation path back into the game or sim.
-  function visuals() { return dots.slice(0, 30).map(function (d) { return { x: d.x, y: d.y, r: d.r, color: d.color, age: d.age, ph: d.phase }; }); }
+  function visuals() { return dots.slice(0, 30).map(function (d) { return { x: d.x, y: d.y, r: d.r, color: d.color, age: d.age, ph: d.phase, variant: d.variant | 0, dir: d.vx || 0 }; }); }
   function inspect() { return { activeDots: dots.length, scheduledGates: schedule.slice(), swarmCount: spawned, maxDots: 30, runCollected: runCollected, runSpecies: Object.assign({}, runSpecies) }; }
   window.Creeps = Object.freeze({ reset: reset, onSpawn: onSpawn, update: update, draw: draw, visuals: visuals, inspect: inspect, collection: collection, species: SPECIES });
 })();

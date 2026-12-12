@@ -10,7 +10,9 @@
   const IDS = (window.PetEquip && PetEquip.IDS) || ["seglarunge", "ugglunge", "molntuss"];
 
   const CSS = `
-#atelierOv{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;justify-content:flex-end;background:linear-gradient(180deg,rgba(8,12,36,.28) 0%,rgba(8,12,36,.55) 28%,rgba(10,14,40,.78) 100%);padding:env(safe-area-inset-top,0px) 12px calc(12px + env(safe-area-inset-bottom,0px));box-sizing:border-box;}
+#atelierOv{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;justify-content:flex-end;background:linear-gradient(180deg,rgba(8,12,36,.28) 0%,rgba(8,12,36,.55) 28%,rgba(10,14,40,.78) 100%);padding:env(safe-area-inset-top,0px) 12px calc(12px + env(safe-area-inset-bottom,0px));box-sizing:border-box;pointer-events:auto;touch-action:manipulation;}
+/* feedback1: the shared .overlay class sets pointer-events:none (only .card re-enables it). The panel is not a .card, so every tap fell through to Hem. */
+#atelierOv .dwa-panel,#atelierOv button{pointer-events:auto;}
 #atelierOv[hidden]{display:none !important;}
 #atelierOv .dwa-panel{position:relative;max-height:min(78vh,720px);display:flex;flex-direction:column;border-radius:24px;background:linear-gradient(165deg,rgba(28,38,92,.94),rgba(12,16,48,.97));border:2px solid #e8c36a;box-shadow:0 8px 0 rgba(8,10,30,.85),0 18px 36px rgba(5,8,28,.5),inset 0 1px 0 rgba(255,236,170,.4);color:#fff6e8;overflow:hidden;font-family:Nunito,system-ui,sans-serif;}
 #atelierOv .dwa-head{display:flex;align-items:flex-start;gap:10px;padding:12px 12px 8px;flex-shrink:0;}
@@ -35,6 +37,8 @@
 #atelierOv .dwa-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #1A1433;}
 #atelierOv .dwa-btn[disabled]{background:#4a5070;color:#c8c0b0;border-style:dashed;box-shadow:none;cursor:default;transform:none;}
 #atelierOv .dwa-btn.ghost{background:transparent;color:#fff6e8;border-color:#e8c36a;box-shadow:0 3px 0 rgba(8,10,30,.7);}
+#atelierOv .dwa-foot{flex-shrink:0;display:flex;justify-content:center;padding:4px 12px 12px;}
+#atelierOv .dwa-back{min-width:160px;}
 #atelierOv .dwa-wide{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;margin:0;padding:6px 16px 6px 12px;border-radius:20px;cursor:pointer;text-align:left;color:var(--m2-cream,#fff6e8);background:linear-gradient(165deg,rgba(40,49,110,.94),rgba(16,21,56,.96));border:2px solid var(--m2-gold,#e8c36a);box-shadow:0 4px 0 rgba(8,10,30,.85),0 10px 20px rgba(5,8,28,.4),inset 0 1px 0 rgba(255,236,170,.42),inset 0 -8px 14px rgba(0,0,0,.26);font:inherit;}
 #atelierOv-entry.dwa-wide .dwa-wicon{width:36px;height:36px;flex-shrink:0;display:flex;}
 #atelierOv-entry.dwa-wide .dwa-wtitle{display:block;font-family:"Baloo 2",Nunito,system-ui,sans-serif;font-weight:800;font-size:15px;line-height:1.1;}
@@ -175,6 +179,7 @@ body.id-v1 #menuOv #menuCard.dw2 .dw2-wides.dwa-split{display:grid;grid-template
       card.addEventListener("click", () => { if (!lock) { applyPreview(id); if (id && soundOn()) playPreview(id); } renderList(); });
       list.appendChild(card);
     }
+    try { if (window.DW_COLLECT_UI) DW_COLLECT_UI.atelier(list, renderList); } catch (e) {} // event-collect: ladder cosmetics (equip with real taps)
   }
 
   function choose(id, unequip) {
@@ -214,13 +219,14 @@ body.id-v1 #menuOv #menuCard.dw2 .dw2-wides.dwa-split{display:grid;grid-template
     ov = document.createElement("div");
     ov.className = "overlay"; ov.id = "atelierOv"; ov.hidden = true;
     ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-labelledby", "atelierTitle");
-    ov.innerHTML = `<div class="dwa-panel"><div class="dwa-head"><div class="dwa-titles"><h1 id="atelierTitle"></h1><p id="atelierSub"></p></div><button type="button" class="dwa-x" data-atelier-close="1" aria-label="">✕</button></div><div class="dwa-list" id="atelierList"></div></div>`;
+    ov.innerHTML = `<div class="dwa-panel"><div class="dwa-head"><div class="dwa-titles"><h1 id="atelierTitle"></h1><p id="atelierSub"></p></div><button type="button" class="dwa-x" data-atelier-close="1" aria-label="">✕</button></div><div class="dwa-list" id="atelierList"></div><div class="dwa-foot"><button type="button" class="dwa-btn ghost dwa-back" data-atelier-close="1"></button></div></div>`;
     document.body.appendChild(ov);
     list = ov.querySelector("#atelierList");
     ov.querySelector("#atelierTitle").textContent = T("atelier_title");
     ov.querySelector("#atelierSub").textContent = T("atelier_sub");
     const x = ov.querySelector(".dwa-x"); x.setAttribute("aria-label", T("atelier_close"));
-    x.addEventListener("click", close);
+    x.addEventListener("click", ev => { ev.stopPropagation(); close(); });
+    const bk = ov.querySelector(".dwa-back"); bk.textContent = T("atelier_back"); bk.addEventListener("click", ev => { ev.stopPropagation(); close(); });
     ov.addEventListener("click", e => { if (e.target === ov) close(); });
     document.addEventListener("keydown", e => { if (e.key === "Escape" && ov && !ov.hidden) close(); });
     return ov;
@@ -270,6 +276,7 @@ body.id-v1 #menuOv #menuCard.dw2 .dw2-wides.dwa-split{display:grid;grid-template
       if (h) h.textContent = T("atelier_title");
       if (p) p.textContent = T("atelier_sub");
       if (x) x.setAttribute("aria-label", T("atelier_close"));
+      const bk = ov.querySelector(".dwa-back"); if (bk) bk.textContent = T("atelier_back");
       if (!ov.hidden) renderList();
     }
   }

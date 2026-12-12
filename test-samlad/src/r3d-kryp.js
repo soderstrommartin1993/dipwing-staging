@@ -284,6 +284,7 @@ function install(API) {
   }
   function eatAt(d, pk, rm) { // d = the dot that was just eaten (last render position), pk = its species pick
     EAT.count++; EAT.t = 0; eatSound();
+    try { if (window.R3D_COLLECT && R3D_COLLECT.eatBurst) R3D_COLLECT.eatBurst(d.x, d.y); } catch (e) {} // event effect equipped: shaped eat burst (t368u)
     if (rm || low()) return;
     const col = pk.gold ? GOLD : ({ ladybug: "#FF8A7A", butterfly: "#FFC07A", bee: "#FFE070", beetle: "#7FFFD8", firefly: "#E4FF6A", icemoth: "#BFEFFF", wisp: "#9DFFE6" })[pk.kind] || "#FFFFFF";
     const n = pk.gold ? 9 : 6; FX.n += 1;
@@ -409,7 +410,22 @@ function install(API) {
     const camY = S.camY || 0, floorY = S.H - (S.groundH || 0) - 28; ty = Math.max(camY + 26, Math.min(floorY, ty));
     if (!PET.pos || Math.hypot(PET.pos[0] - tx, PET.pos[1] - ty) > 220 || (PET.lastState !== state && (menu || state === "ready"))) PET.pos = [tx, ty];
     if (KP.demo && KP.demo.petPos) PET.pos = KP.demo.petPos.slice();
-    const k = 1 - Math.exp(-dt * (rm ? 9 : 5.5)); if (!(KP.demo && KP.demo.petPos)) { PET.pos[0] += (tx - PET.pos[0]) * k; PET.pos[1] += (ty - PET.pos[1]) * k; }
+    /* feedback1 (t364u): the pet used to FADE OUT whenever a pipe column overlapped it, so it blinked out at every gate.
+       Now it threads the gate instead: while a column is near, it tucks in tight behind Tornis and its height is clamped
+       into the open passage Tornis is flying through, so it stays visible and never pokes into a pillar. */
+    const speed0 = Math.max(0, Number(S.speed) || 0), half0 = P.scale * 1.15, look0 = menu ? 0 : 40 + speed0 * 0.35;
+    let gate = null;
+    if (!menu && state === "playing") for (const p of (S.pipes || [])) { if (p.x - look0 < tx + half0 + 40 && p.x + p.w + 16 > tx - half0) { gate = p; break; } }
+    PET.thread = !!gate;
+    if (gate) {
+      tx = B.x - 40; ty = B.y - 6;
+      const lanes = [];
+      if (gate.gapY != null && gate.gap > 0 && !gate.ang) lanes.push([gate.gapY - gate.gap / 2, gate.gapY + gate.gap / 2]);
+      if (gate.gapY2 != null && gate.gap2 > 0 && !gate.ang) lanes.push([gate.gapY2 - gate.gap2 / 2, gate.gapY2 + gate.gap2 / 2]);
+      const lane = lanes.find(l => B.y >= l[0] - 4 && B.y <= l[1] + 4);
+      if (lane) { const m = half0 + 8; ty = lane[1] - lane[0] > 2 * m ? Math.max(lane[0] + m, Math.min(lane[1] - m, ty)) : (lane[0] + lane[1]) / 2; }
+    }
+    const k = 1 - Math.exp(-dt * (rm ? 9 : gate ? 12 : 5.5)); if (!(KP.demo && KP.demo.petPos)) { PET.pos[0] += (tx - PET.pos[0]) * k; PET.pos[1] += (ty - PET.pos[1]) * k; }
     // reactions (presentation only; all skipped under reduced motion)
     KP.rmNow = rm; injectToggle(); if (tgl && (PET.t | 0) % 2 === 0) syncToggle();
     if (S.score > PET.lastScore && state === "playing") {
@@ -434,8 +450,10 @@ function install(API) {
     PET.lastState = state;
     // obstacle guard: the pet fades out BEFORE any obstacle column (pillars + the gap between them + a depth/shear margin) reaches it
     const speed = Math.max(0, Number(S.speed) || 0), half = P.scale * 1.15, look = menu ? 0 : 12 + speed * (0.2 + rdt); // + the distance covered in one (possibly slow) frame
-    let blocked = false;
-    for (const p of (S.pipes || [])) { if (p.x - look < PET.pos[0] + half && p.x + p.w + 12 > PET.pos[0] - half) { blocked = true; break; } }
+    let blocked = false; // feedback1: only a column the pet could NOT thread (rotating/odd family, pet outside every open lane) still dims it
+    for (const p of (S.pipes || [])) { if (p.x - look < PET.pos[0] + half && p.x + p.w + 12 > PET.pos[0] - half) {
+      const ln = []; if (p.gapY != null && p.gap > 0 && !p.ang) ln.push([p.gapY - p.gap / 2, p.gapY + p.gap / 2]); if (p.gapY2 != null && p.gap2 > 0 && !p.ang) ln.push([p.gapY2 - p.gap2 / 2, p.gapY2 + p.gap2 / 2]);
+      if (!ln.some(l => PET.pos[1] - half >= l[0] - 2 && PET.pos[1] + half <= l[1] + 2)) { blocked = true; break; } } }
     let bossOn = false; try { bossOn = !!(R.boss && R.boss.group && R.boss.group.visible); } catch (e) {}
     if (KP.demo && KP.demo.noBlock) { blocked = false; bossOn = false; }
     const want = ACTIVE.has(state) && !blocked && !bossOn && !(state === "dying" || state === "gameover") ? 1 : 0;

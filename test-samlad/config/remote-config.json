@@ -9,5 +9,670 @@
   },
   "events": [],
   "offers": [],
-  "newsFeed": null
+  "newsFeed": null,
+  "eventCollect": {
+    "softDailyCap": 24,
+    "events": [
+      {
+        "id": "jul",
+        "kind": "present",
+        "from": "12-01",
+        "to": "01-06",
+        "ladder": [
+          {
+            "need": 8,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 10
+              }
+            ]
+          },
+          {
+            "need": 24,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "scarf_ev_jul"
+              }
+            ]
+          },
+          {
+            "need": 48,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "fx_ev_jul"
+              }
+            ]
+          },
+          {
+            "need": 80,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 15
+              }
+            ]
+          },
+          {
+            "need": 120,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "trail_ev_jul"
+              }
+            ]
+          },
+          {
+            "need": 170,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "fr_ev_jul"
+              }
+            ]
+          },
+          {
+            "need": 230,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 20
+              }
+            ]
+          },
+          {
+            "need": 290,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "em_ev_jul"
+              }
+            ]
+          },
+          {
+            "need": 340,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 25
+              }
+            ]
+          },
+          {
+            "need": 400,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "hat_ev_jul"
+              },
+              {
+                "t": "coins",
+                "n": 25
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "var",
+        "kind": "flower",
+        "from": "03-20",
+        "to": "04-25",
+        "ladder": [
+          {
+            "need": 8,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 10
+              }
+            ]
+          },
+          {
+            "need": 24,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "scarf_ev_var"
+              }
+            ]
+          },
+          {
+            "need": 48,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "fx_ev_var"
+              }
+            ]
+          },
+          {
+            "need": 80,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 15
+              }
+            ]
+          },
+          {
+            "need": 120,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "trail_ev_var"
+              }
+            ]
+          },
+          {
+            "need": 170,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "fr_ev_var"
+              }
+            ]
+          },
+          {
+            "need": 230,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 20
+              }
+            ]
+          },
+          {
+            "need": 290,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "em_ev_var"
+              }
+            ]
+          },
+          {
+            "need": 340,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 25
+              }
+            ]
+          },
+          {
+            "need": 400,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "hat_ev_var"
+              },
+              {
+                "t": "coins",
+                "n": 25
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "midsommar",
+        "kind": "strawberry",
+        "from": "06-12",
+        "to": "07-01",
+        "ladder": [
+          {
+            "need": 5,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 10
+              }
+            ]
+          },
+          {
+            "need": 14,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "scarf_ev_midsommar"
+              }
+            ]
+          },
+          {
+            "need": 28,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "fx_ev_midsommar"
+              }
+            ]
+          },
+          {
+            "need": 46,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 15
+              }
+            ]
+          },
+          {
+            "need": 68,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "trail_ev_midsommar"
+              }
+            ]
+          },
+          {
+            "need": 92,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "fr_ev_midsommar"
+              }
+            ]
+          },
+          {
+            "need": 118,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 20
+              }
+            ]
+          },
+          {
+            "need": 148,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "em_ev_midsommar"
+              }
+            ]
+          },
+          {
+            "need": 176,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 25
+              }
+            ]
+          },
+          {
+            "need": 200,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "hat_ev_midsommar"
+              },
+              {
+                "t": "coins",
+                "n": 25
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "halloween",
+        "kind": "pumpkin",
+        "from": "10-20",
+        "to": "11-03",
+        "ladder": [
+          {
+            "need": 4,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 8
+              }
+            ]
+          },
+          {
+            "need": 10,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "scarf_ev_halloween"
+              }
+            ]
+          },
+          {
+            "need": 20,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "fx_ev_halloween"
+              }
+            ]
+          },
+          {
+            "need": 34,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 12
+              }
+            ]
+          },
+          {
+            "need": 50,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "trail_ev_halloween"
+              }
+            ]
+          },
+          {
+            "need": 70,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "fr_ev_halloween"
+              }
+            ]
+          },
+          {
+            "need": 90,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 16
+              }
+            ]
+          },
+          {
+            "need": 110,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "em_ev_halloween"
+              }
+            ]
+          },
+          {
+            "need": 130,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 22
+              }
+            ]
+          },
+          {
+            "need": 150,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "hat_ev_halloween"
+              },
+              {
+                "t": "coins",
+                "n": 22
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "storm",
+        "kind": "crystal",
+        "mode": "storm",
+        "cycleDays": 28,
+        "ladder": [
+          {
+            "need": 6,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 5
+              }
+            ]
+          },
+          {
+            "need": 14,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "scarf_ev_storm"
+              }
+            ]
+          },
+          {
+            "need": 24,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "fx_ev_storm"
+              }
+            ]
+          },
+          {
+            "need": 36,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 10
+              }
+            ]
+          },
+          {
+            "need": 50,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "trail_ev_storm"
+              }
+            ]
+          },
+          {
+            "need": 64,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "fr_ev_storm"
+              }
+            ]
+          },
+          {
+            "need": 78,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 15
+              },
+              {
+                "t": "item",
+                "id": "em_ev_storm"
+              }
+            ]
+          },
+          {
+            "need": 90,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "hat_ev_storm"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "mirror",
+        "kind": "shard",
+        "mode": "mirror",
+        "cycleDays": 28,
+        "ladder": [
+          {
+            "need": 6,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 5
+              }
+            ]
+          },
+          {
+            "need": 14,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "scarf_ev_mirror"
+              }
+            ]
+          },
+          {
+            "need": 24,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "fx_ev_mirror"
+              }
+            ]
+          },
+          {
+            "need": 36,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 10
+              }
+            ]
+          },
+          {
+            "need": 50,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "trail_ev_mirror"
+              }
+            ]
+          },
+          {
+            "need": 64,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "fr_ev_mirror"
+              }
+            ]
+          },
+          {
+            "need": 78,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 15
+              },
+              {
+                "t": "item",
+                "id": "em_ev_mirror"
+              }
+            ]
+          },
+          {
+            "need": 90,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "hat_ev_mirror"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "dark",
+        "kind": "firefly",
+        "mode": "dark",
+        "cycleDays": 28,
+        "ladder": [
+          {
+            "need": 6,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 5
+              }
+            ]
+          },
+          {
+            "need": 14,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "scarf_ev_dark"
+              }
+            ]
+          },
+          {
+            "need": 24,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "fx_ev_dark"
+              }
+            ]
+          },
+          {
+            "need": 36,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 10
+              }
+            ]
+          },
+          {
+            "need": 50,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "trail_ev_dark"
+              }
+            ]
+          },
+          {
+            "need": 64,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "fr_ev_dark"
+              }
+            ]
+          },
+          {
+            "need": 78,
+            "rewards": [
+              {
+                "t": "coins",
+                "n": 15
+              },
+              {
+                "t": "item",
+                "id": "em_ev_dark"
+              }
+            ]
+          },
+          {
+            "need": 90,
+            "rewards": [
+              {
+                "t": "item",
+                "id": "hat_ev_dark"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
 }

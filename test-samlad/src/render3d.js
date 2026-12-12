@@ -80,6 +80,37 @@ const GEO = {
   cyl6: new T.CylinderGeometry(1, 1, 1, 6),
   cyl10: new T.CylinderGeometry(1, 1, 1, 10)
 };
+/* feedback1 (t364u, "rören ser inte 3d ut"): pillars and gap collars are rounded pipes now, not flat boxes. A 20-sided unit
+   cylinder (r 0.5, h 1) with smooth normals so the scene light rolls across it; side UVs are re-projected PLANAR (u = x + 0.5)
+   so every baked pipe skin / shading strip maps exactly as it did on the box front. Same draw calls (one mesh swapped for another). */
+GEO.pillar = (() => { const g = new T.CylinderGeometry(0.5, 0.5, 1, 20, 1, false); const pos = g.attributes.position, uv = g.attributes.uv, nrm = g.attributes.normal;
+  for (let i = 0; i < pos.count; i++) if (Math.abs(nrm.getY(i)) < 0.5) uv.setXY(i, pos.getX(i) + 0.5, pos.getY(i) + 0.5); else uv.setXY(i, pos.getX(i) + 0.5, pos.getZ(i) + 0.5);
+  uv.needsUpdate = true; g.userData.round = true; return g; })();
+/* gfx2 (Martin t369u "rören ser ut som bruna cylindrar, kantiga avslutningar"): the gap collars are a LATHE with a real lip –
+   rounded outer shoulder, a bevelled rim of visible thickness and a recessed mouth whose inner wall and floor are darkened
+   through the aDark attribute (pipe shader below), so the opening reads as a hollow pipe end, not a flat disc. Same unit
+   bounds as GEO.pillar (r 0.5, h 1) ⇒ placeRound keeps the silhouette exactly on the hitbox outline. mouth +1 = opening at +y. */
+/* minimal lathe (the vendored Three subset has no LatheGeometry): same vertex order / winding as three's LatheGeometry */
+function latheGeo(P, seg) {
+  const n = P.length, pos = [], uv = [], idx = [];
+  for (let i = 0; i <= seg; i++) { const ph = i / seg * Math.PI * 2, sn = Math.sin(ph), cs = Math.cos(ph);
+    for (let j = 0; j < n; j++) { pos.push(P[j][0] * sn, P[j][1], P[j][0] * cs); uv.push(i / seg, j / (n - 1)); } }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < n - 1; j++) { const a = j + i * n, b = a + n, c = a + n + 1, d = a + 1; idx.push(a, b, d, c, d, b); }
+  const g = new T.BufferGeometry(); g.setIndex(idx); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals(); return g;
+}
+function collarGeo(mouth) {
+  const P = [[0.0005, -0.5], [0.4, -0.5], [0.465, -0.492], [0.494, -0.46], [0.5, -0.4], [0.5, 0.34], [0.497, 0.41], [0.485, 0.455], [0.462, 0.488], [0.43, 0.5],
+    [0.395, 0.5], [0.372, 0.49], [0.36, 0.465], [0.355, 0.42], [0.352, 0.05], [0.0005, 0.05]];
+  const g = latheGeo(P, 28);
+  if (mouth < 0) g.applyMatrix4(new T.Matrix4().makeRotationX(Math.PI));
+  const pos = g.attributes.position, n = pos.count, uv = g.attributes.uv, dk = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const x = pos.getX(i), y = pos.getY(i) * mouth, z = pos.getZ(i), r = Math.hypot(x, z);
+    uv.setXY(i, x + 0.5, y + 0.5);
+    dk[i] = r < 0.358 ? (y < 0.1 ? 0.88 : 0.55 + 0.33 * (0.42 - Math.min(0.42, y)) / 0.37) : (r < 0.38 && y > 0.4 ? 0.25 : 0); }
+  uv.needsUpdate = true; g.setAttribute("aDark", new T.BufferAttribute(dk, 1)); g.userData.round = true; return g;
+}
+GEO.collarUp = collarGeo(1); GEO.collarDown = collarGeo(-1);
 
 /* ============================================================
    BIRD RIG — Tornis is the reference model; every bird uses the same rig and the same sockets.
@@ -420,9 +451,28 @@ function resize(cssW, cssH, view) {
 }
 
 /* ---------- gameplay ground (top face starts exactly at the lethal line gy, z ∈ [0, 80]) ---------- */
+/* gfx2 (t369u "jord, stenar, rötter"): neutral-toned soil texture for the ground's front face (tinted by each world's dirt
+   colour, so it works in every world): darker band under the grass lip, wavy strata, embedded stones with a lit top and a
+   shaded underside, fine roots near the top and a gentle darkening with depth. World-anchored (scrolls with camX). */
+function dirtTex() {
+  const c = document.createElement("canvas"); c.width = 256; c.height = 128; const x = c.getContext("2d"), r = lcg(0xD1A7);
+  x.fillStyle = "#d8d8d8"; x.fillRect(0, 0, 256, 128);
+  for (let k = 0; k < 7; k++) { const y0 = 14 + k * 16 + r() * 6; x.fillStyle = k % 2 ? "rgba(255,240,220,0.10)" : "rgba(0,0,0,0.09)"; x.beginPath(); x.moveTo(0, y0);
+    for (let u = 0; u <= 256; u += 16) x.lineTo(u, y0 + Math.sin(u * 0.0245 * Math.PI * 2 / 1 + k) * 3); x.lineTo(256, y0 + 9); for (let u = 256; u >= 0; u -= 16) x.lineTo(u, y0 + 9 + Math.sin(u * 0.0245 * Math.PI * 2 + k * 2) * 2); x.fill(); }
+  for (let i = 0; i < 260; i++) { x.fillStyle = r() < 0.5 ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.10)"; x.fillRect(r() * 256, r() * 128, 1 + r() * 2, 1 + r() * 2); }
+  for (let i = 0; i < 16; i++) { const sx = r() * 256, sy = 24 + r() * 96, w = 3 + r() * 7, h = w * (0.5 + r() * 0.3);
+    for (const dx of [-256, 0, 256]) { x.fillStyle = "rgba(0,0,0,0.28)"; x.beginPath(); x.ellipse(sx + dx + 1, sy + 1.5, w, h, 0, 0, 7); x.fill();
+      x.fillStyle = "#efeae2"; x.beginPath(); x.ellipse(sx + dx, sy, w, h, 0, 0, 7); x.fill(); x.fillStyle = "rgba(255,255,255,0.35)"; x.beginPath(); x.ellipse(sx + dx - w * 0.2, sy - h * 0.35, w * 0.55, h * 0.35, 0, 0, 7); x.fill(); } }
+  x.strokeStyle = "rgba(40,24,12,0.35)"; x.lineCap = "round";
+  for (let i = 0; i < 9; i++) { let px = r() * 256, py = 6; x.lineWidth = 0.8 + r() * 1.4; x.beginPath(); x.moveTo(px, py); for (let k = 0; k < 5; k++) { px += (r() - 0.5) * 10; py += 3 + r() * 5; x.lineTo(px, py); } x.stroke(); }
+  const g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, "rgba(0,0,0,0.42)"); g.addColorStop(0.09, "rgba(0,0,0,0.12)"); g.addColorStop(0.2, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,0.25)");
+  x.fillStyle = g; x.fillRect(0, 0, 256, 128);
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping; t.wrapT = T.ClampToEdgeWrapping; return t;
+}
 function buildGround() {
   const g = new T.Group();
   const mats = [0, 1, 2, 3, 4, 5].map(i => i === 2 ? lam("#6dbe45") : lam("#8a5a2b"));
+  mats[4] = new T.MeshLambertMaterial({ color: new T.Color("#8a5a2b"), map: dirtTex() }); // gfx2: the visible dirt face gets soil strata, stones, roots and a grass-lip shadow
   const box = new T.Mesh(GEO.box, mats); g.add(box);
   const tufts = new T.InstancedMesh(GEO.cone4, lam("#3f8f2f"), 48); tufts.frustumCulled = false; g.add(tufts);
   const pebbles = new T.InstancedMesh(GEO.sphLo, lam("#000000", { transparent: true, opacity: 0.16 }), 24); pebbles.frustumCulled = false; g.add(pebbles);
@@ -435,6 +485,7 @@ function updateGround(S, P) {
   const x0 = -v.offX - 60, x1 = S.W + v.offX + 60, yBot = S.camY + v.viewH + 60;
   gr.box.position.set((x0 + x1) / 2, -(gy + yBot) / 2, 40); gr.box.scale.set(x1 - x0, yBot - gy, 80);
   gr.mats[2].color.set(P.ground); for (const i of [0, 1, 3, 4, 5]) gr.mats[i].color.set(P.dirt);
+  { const mp = gr.mats[4].map; if (mp) { const H = Math.max(1, yBot - gy); mp.repeat.set((x1 - x0) / 256, Math.max(1, H / 128)); mp.offset.set(((x0 + (S.camX || 0)) / 256) % 1, 1 - Math.max(1, H / 128)); } }
   gr.tufts.material.color.set(P.hill[1]);
   const span = 560, n = gr.tufts.count;
   for (let i = 0; i < n; i++) {
@@ -584,6 +635,14 @@ function placeExact(m, x0, x1, gyTop, gyBot, h) {
   if (b - a < 0.2 || d - c < 0.2) { m.visible = false; return false; }
   m.visible = true; m.position.set((a + b) / 2, (c + d) / 2, 0); m.scale.set(b - a, d - c, 2 * h); return true;
 }
+/* feedback1: rounded version of placeExact for GEO.pillar. Under the shear x' = x + KX·z an ellipse of half-width s and
+   half-depth h reaches sqrt(s² + (KX·h)²), so s is chosen to make the silhouette EXACTLY [x0,x1] (same as the box). The caps
+   project like the box faces, so the y extent keeps the box formula. Hitboxes are untouched (sim-core). */
+function placeRound(m, x0, x1, gyTop, gyBot, h) {
+  const hw = (x1 - x0) / 2, s2 = hw * hw - (KX * h) * (KX * h), c = -gyBot + K * h, d = -gyTop - K * h;
+  if (s2 < 0.04 || d - c < 0.2) { m.visible = false; return false; }
+  m.visible = true; m.position.set((x0 + x1) / 2, (c + d) / 2, 0); m.scale.set(2 * Math.sqrt(s2), d - c, 2 * h); return true;
+}
 /* thin decal box lying on a front face at depth z (screen rect [x0,x1]×[gyTop,gyBot] after projection) */
 function placeFront(m, x0, x1, gyTop, gyBot, z) {
   if (x1 - x0 < 0.2 || gyBot - gyTop < 0.2) { m.visible = false; return; }
@@ -593,13 +652,16 @@ function placeFront(m, x0, x1, gyTop, gyBot, z) {
 function placeRimmed(e, idx, x0, x1, gyTop, gyBot, h, hi) {
   const inner = e.inner[idx], hull = e.hull[idx];
   if (gyBot - gyTop < 0.5) { inner.visible = hull.visible = false; return; }
-  if (hi) { placeExact(hull, x0, x1, gyTop, gyBot, h); placeExact(inner, x0 + 1.8, x1 - 1.8, gyTop + 1.8, gyBot - 1.8, h - 0.6); }
-  else { hull.visible = false; placeExact(inner, x0, x1, gyTop, gyBot, h); }
+  const P = inner.geometry.userData.round ? placeRound : placeExact, PH = hull.geometry.userData.round ? placeRound : placeExact;
+  if (hi) { PH(hull, x0, x1, gyTop, gyBot, h); P(inner, x0 + 1.8, x1 - 1.8, gyTop + 1.8, gyBot - 1.8, h - 0.6); }
+  else { hull.visible = false; P(inner, x0, x1, gyTop, gyBot, h); }
 }
+function setGeo(e, i, geo) { if (e.inner[i].geometry !== geo) { e.inner[i].geometry = geo; e.hull[i].geometry = geo; } }
 function newGate() {
   const g = new T.Group(), e = { g, inner: [], hull: [], lamps: [], posts: [], air: null };
   for (let i = 0; i < 8; i++) { // 0 topBody 1 topBand 2 botBand 3 botBody 4..7 rail parts
-    const hull = new T.Mesh(GEO.box, basic(INK, { side: T.BackSide })); const inner = new T.Mesh(GEO.box, lam("#ffffff"));
+    const geo = GEO.pillar; // feedback1: pillars, gap collars and rails are all rounded pipes
+    const hull = new T.Mesh(geo, basic(INK, { side: T.BackSide })); const inner = new T.Mesh(geo, lam("#ffffff"));
     g.add(hull); g.add(inner); e.hull.push(hull); e.inner.push(inner);
   }
   for (let i = 0; i < 2; i++) { const l = new T.Mesh(GEO.sphLo, basic("#8DF2DC")); g.add(l); e.lamps.push(l); }
@@ -657,10 +719,36 @@ function skinTex(skin) {
   } else tex = pipeTex();
   SKIN_TEX[skin] = tex; return tex;
 }
+/* gfx2 ROOT CAUSE of the bright pipe edges: since feedback1 the pillars are smooth cylinders, so the fg back RIM light
+   (R.fgRim, there for Tornis) grazes their silhouette normals and paints a hot line along the right edge; together with the
+   cream r2.2 "halo" box and the 25 % white gloss / seam-highlight decals this read as white outlines. Fix at the source for
+   the pipe material only (Tornis keeps his light rig): a view-space edge falloff (normal·view → soft cylindrical AO toward the
+   silhouette, so no light can bloom on the edge), plus the aDark mouth occlusion from the collar lathe. Matte Lambert: no plastic gloss. */
+function pipeShade(m) {
+  m.customProgramCacheKey = () => "gfx2-pipe";
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = "attribute float aDark;\nvarying float vDark;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vDark = aDark;");
+    sh.fragmentShader = "varying float vDark;\n" + sh.fragmentShader.replace("#include <opaque_fragment>",
+      "float gfxE = 1.0 - clamp(abs(normal.z), 0.0, 1.0);\n  outgoingLight *= (1.0 - 0.5 * gfxE * gfxE) * (1.0 - 0.82 * vDark);\n  #include <opaque_fragment>");
+  };
+}
+/* gfx2: soft edge glow for night worlds. Back faces of a 6 px wider pipe drawn additively; the falloff is driven by the OBJECT-SPACE x of the
+   wider pipe (planar, so it interpolates exactly across the 20 facets, unlike the normal which steps per facet), so the smoothstep^2 falloff is even across the 6 px instead of
+   stepping up at the outer rim (Martin 20:37: tighter, no band) (a gradient, never a crisp line).
+   Visual only: the glow is not solid and sits behind the pipe; hitboxes are unchanged. */
+function edgeGlowMat(hex) {
+  const k = "G" + hex; let m = MATS.get(k);
+  if (!m) { m = new T.MeshLambertMaterial({ color: 0x000000, emissive: new T.Color(hex), side: T.BackSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending });
+    m.customProgramCacheKey = () => "gfx2-glow";
+    m.onBeforeCompile = sh => { sh.vertexShader = "varying float vGX;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vGX = position.x;"); sh.fragmentShader = "varying float vGX;\n" + sh.fragmentShader.replace("#include <opaque_fragment>", "float gT = clamp((0.5 - abs(vGX)) / 0.07, 0.0, 1.0), gG = gT * gT * (3.0 - 2.0 * gT);\n  outgoingLight *= 0.5 * gG * gG;\n  diffuseColor.a = 1.0;\n  #include <opaque_fragment>"); };
+    MATS.set(k, m); }
+  return m;
+}
 function pipeMat(hex, skin) {
   const k = "P" + (skin || "") + hex; let m = MATS.get(k);
   if (!m) {
     m = new T.MeshLambertMaterial({ color: new T.Color(skin && !skin.startsWith("ev:") ? "#ffffff" : hex), map: skin ? skinTex(skin) : pipeTex() });
+    pipeShade(m);
     if (skin === "ice" || skin === "frost" || skin === "crystal" || skin === "amethyst") {
       m.transparent = true; m.opacity = skin === "crystal" || skin === "amethyst" ? 0.92 : 0.88; m.depthWrite = true;
     }
@@ -689,8 +777,9 @@ const EVENT_SKIN_GEN = { // merge: renamed from events SKIN_TEX (obst owns SKIN_
 function pipeDecals() {
   if (R.pipeDeco) return R.pipeDeco;
   const mk = (geo, mat, n) => { const m = new T.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.count = 0; R.fg.add(m); return m; };
-  R.pipeDeco = { rivet: mk(GEO.sphLo, new T.MeshLambertMaterial({ color: new T.Color("#FFF4DC"), emissive: new T.Color("#3a3326") }), 96), seam: mk(GEO.box, basic("#1A1433", { transparent: true, opacity: 0.2, depthWrite: false }), 64),
-    seamHi: mk(GEO.box, basic("#FFFFFF", { transparent: true, opacity: 0.28, depthWrite: false }), 64), o: new T.Object3D() };
+  const ringM = new T.MeshLambertMaterial({ color: new T.Color("#5A5560") }); pipeShade(ringM);
+  R.pipeDeco = { rivet: mk(GEO.sphLo, new T.MeshLambertMaterial({ color: new T.Color("#B8B2A4"), emissive: new T.Color("#1c1a16") }), 192), seam: mk(GEO.pillar, ringM, 64),
+    seamHi: mk(GEO.box, basic("#FFFFFF", { transparent: true, opacity: 0.28, depthWrite: false }), 1), o: new T.Object3D() }; // gfx2: seamHi retired (white line)
   return R.pipeDeco;
 }
 
@@ -781,10 +870,13 @@ function updateGates(S, o) {
   const evSkin = pal && pal.skin && EVENT_SKIN_GEN[pal.skin] ? "ev:" + pal.skin : null;
   const PD = pipeDecals(), dO = PD.o; let nRiv = 0, nSeam = 0;
   const FX = pipeSkinFX(); let nIce = 0, nMoss = 0, nNode = 0, nShard = 0, nNub = 0;
-  const rivet = (gx, gyv, z) => { if (nRiv >= 96) return; dO.position.set(gx - KX * z, -gyv + K * z, z); dO.scale.set(2.3, 2.3, 1.4); dO.rotation.set(0, 0, 0); dO.updateMatrix(); PD.rivet.setMatrixAt(nRiv++, dO.matrix); };
-  const seam = (x0, x1, gyv) => { if (nSeam >= 64) return; const z = 26.4; dO.rotation.set(0, 0, 0);
-    dO.position.set((x0 + x1) / 2 - KX * z, -gyv + K * z, z); dO.scale.set(x1 - x0, 3, 0.4); dO.updateMatrix(); PD.seam.setMatrixAt(nSeam, dO.matrix);
-    dO.position.set((x0 + x1) / 2 - KX * z, -(gyv + 2.5) + K * z, z); dO.scale.set(x1 - x0, 1.4, 0.4); dO.updateMatrix(); PD.seamHi.setMatrixAt(nSeam++, dO.matrix); };
+  const rivet = (gx, gyv, z) => { if (nRiv >= 192) return; dO.position.set(gx - KX * z, -gyv + K * z, z); dO.scale.set(2.3, 2.3, 1.4); dO.rotation.set(0, 0, 0); dO.updateMatrix(); PD.rivet.setMatrixAt(nRiv++, dO.matrix); };
+  // gfx2: metal bracket ring (exact pillar silhouette, 0.9 px proud at the front) + two bolts on its front arc
+  const seam = (x0, x1, gyv) => { if (nSeam >= 64) return; const h = 26.9; dO.rotation.set(0, 0, 0); dO.scale.set(1, 1, 1);
+    if (!placeRound(dO, x0, x1, gyv - 3.5, gyv + 3.5, h)) return; dO.updateMatrix(); PD.seam.setMatrixAt(nSeam++, dO.matrix);
+    const s = dO.scale.x / 2, cx = (x0 + x1) / 2; for (const u of [-0.5, 0.5]) { const z = h * Math.sqrt(1 - u * u) + 0.4; rivet(cx + u * s + KX * z, gyv, z); } };
+  const bolts = (x0, x1, gyv, h) => { const hw = (x1 - x0) / 2, s = Math.sqrt(Math.max(0, hw * hw - (KX * h) * (KX * h))), cx = (x0 + x1) / 2;
+    for (const u of [-0.62, 0, 0.62]) { const z = h * Math.sqrt(1 - u * u) + 0.4; rivet(cx + u * s + KX * z, gyv, z); } };
   // readability: the ink rim of the 2D look disappears on dark worlds (dusk/neon/night) ⇒ rim in the world's band accent there
   _c.set(pal.gate); const dark = !!pal.rim || (0.2126 * _c.r + 0.7152 * _c.g + 0.0722 * _c.b) < 0.06; // pal.rim: explicit event rim (säsongsevent)
   // contrast guard (BANOR_granskning P1-4): judge the world's SKINS against its sky/fog/ground, not the old gate tint
@@ -792,10 +884,11 @@ function updateGates(S, o) {
     ? PIPE_SKINS.worldGuard(S.worldKey || o.worldKey || "meadow", [].concat(wp.sky || [], wp.fog || [], wp.ground || [])) : null;
   R.debug.contrastGuard = CG && { world: S.worldKey || o.worldKey, min: CG.min, ok: CG.ok, mode: CG.mode, rimRatio: CG.rimRatio };
   const guardOn = !evSkin && !pal.rim && !!(CG && !CG.ok); // event course: the event palette owns the rim
-  const rimHex = pal.rim ? pal.rim : guardOn ? CG.rim : (dark ? "#" + new T.Color(pal.band).lerp(new T.Color("#FFFFFF"), 0.3).getHexString() : "#1A1433");
-  const haloHex = guardOn ? CG.halo : (dark ? "#05030B" : "#FFF4DC");
+  const glowMode = !pal.rim && (guardOn ? CG.mode === "dark" : dark); // gfx2 (Martin 20:05): night worlds – no hard light rim line, a soft warm edge glow instead
+  const rimHex = pal.rim ? pal.rim : glowMode ? "#05030B" : guardOn ? CG.rim : "#1A1433";
+  const haloHex = guardOn ? (CG.mode === "dark" ? CG.halo : "#2A1C2E") : (dark ? "#05030B" : "#2A1C2E"); // gfx2 ROOT CAUSE #1: the contrast guard's light-mode halo was cream #FFF4DC (2 px, meadow/tropic/winter guard is ON) → dark ink; the ink rim + halo keep the edge ≥ 3:1 // gfx2: the cream light-world halo was one of the white outlines → soft dark ink
   const rimMat = basic(rimHex, { side: T.BackSide }), // r3: neon rim = band accent lifted 30 % toward white (≥ 4.5:1 on the Magi night sky)
-    haloMat = basic(haloHex, { side: T.BackSide }), hw = (dark || guardOn) ? 2 : 1; // guard/dark: 2 px halo
+    haloMat = glowMode ? edgeGlowMat("#" + new T.Color(pal.band).lerp(new T.Color("#FFB070"), 0.45).getHexString()) : basic(haloHex, { side: T.BackSide }), hw = glowMode ? 6 : (dark || guardOn) ? 2 : 1; // guard/dark: 2 px halo
   let free = 0;
   R.debug.lastBounds = null;
   const used = [];
@@ -817,22 +910,23 @@ function updateGates(S, o) {
     const spal = evSkin ? pal : (window.PIPE_SKINS && PIPE_SKINS.palOf(skin, S)) || pal;
     const gateMat = pipeMat(spal.gate, skin), bandMat = evSkin ? pipeMat(pal.band) : pipeMat(spal.band, skin), lampMat = basic(spal.lamp), railMat = pipeMat(spal.gate, skin);
     if (PAIR[ob.fam]) {
+      setGeo(e, 1, GEO.collarDown); setGeo(e, 2, GEO.collarUp); setGeo(e, 4, GEO.collarDown); setGeo(e, 6, GEO.collarUp); setGeo(e, 5, GEO.pillar);
       // identity.js drawGatePair: pillars [x, x+w], bands [x−6, x+w+6] × 22 px at the gap
       for (const i of [0, 3]) e.inner[i].material = gateMat; for (const i of [1, 2]) e.inner[i].material = bandMat;
-      if (top > -20) { placeRimmed(e, 0, x, x + w, S.camY - 80, top - 12, 26, hi || guardOn); placeExact(e.halo[0], x - hw, x + w + hw, S.camY - 80, top - 12, 26.6); }
+      if (top > -20) { placeRimmed(e, 0, x, x + w, S.camY - 80, top - 12, 26, hi || guardOn); placeRound(e.halo[0], x - hw, x + w + hw, S.camY - 80, top - 12, 26.6); }
       // r3: the bands get the same side halo, stopping 3 px short of the gap edge so the gap edge stays pure ink (R6)
-      if (top > 0) { placeRimmed(e, 1, x - 6, x + w + 6, top - 22, top, 32, hi || guardOn); placeExact(e.halo[2], x - 6 - hw, x + w + 6 + hw, top - 22, top - 3, 32.6); }
-      if (bot < gy) { placeRimmed(e, 2, x - 6, x + w + 6, bot, bot + 22, 32, hi || guardOn); placeExact(e.halo[3], x - 6 - hw, x + w + 6 + hw, bot + 3, bot + 22, 32.6); }
-      if (bot < gy + 20) { placeRimmed(e, 3, x, x + w, bot + 12, gy + 40, 26, hi || guardOn); placeExact(e.halo[1], x - hw, x + w + hw, bot + 12, gy + 40, 26.6); }
+      if (top > 0) { placeRimmed(e, 1, x - 6, x + w + 6, top - 22, top, 32, hi || guardOn); placeRound(e.halo[2], x - 6 - hw, x + w + 6 + hw, top - 22, top - 3, 32.6); }
+      if (bot < gy) { placeRimmed(e, 2, x - 6, x + w + 6, bot, bot + 22, 32, hi || guardOn); placeRound(e.halo[3], x - 6 - hw, x + w + 6 + hw, bot + 3, bot + 22, 32.6); }
+      if (bot < gy + 20) { placeRimmed(e, 3, x, x + w, bot + 12, gy + 40, 26, hi || guardOn); placeRound(e.halo[1], x - hw, x + w + hw, bot + 12, gy + 40, 26.6); }
       // gloss line (identity.js: 6 px white 25 % on the pillar), lying on the front face
-      if (top - 40 > S.camY) placeFront(e.gloss[0], x + 10, x + 16, S.camY - 10, top - 40, 26.3);
-      if (gy - 10 > bot + 40) placeFront(e.gloss[1], x + w - 18, x + w - 12, bot + 40, gy - 10, 26.3);
+      if (false && top - 40 > S.camY) placeFront(e.gloss[0], x + 10, x + 16, S.camY - 10, top - 40, 26.3);
+      if (false && gy - 10 > bot + 40) placeFront(e.gloss[1], x + w - 18, x + w - 12, bot + 40, gy - 10, 26.3);
       // premium: two rivets per band front + seam rings every 120 px along the visible pillar (decals on the front face only)
-      if (hi) {
-        if (top > 0) { rivet(x - 1, top - 11, 32.6); rivet(x + w + 1, top - 11, 32.6); }
-        if (bot < gy) { rivet(x - 1, bot + 11, 32.6); rivet(x + w + 1, bot + 11, 32.6); }
-        for (let sy = top - 12 - 70; sy > S.camY + 10; sy -= 120) seam(x + 3, x + w - 3, sy);
-        for (let sy = bot + 12 + 70; sy < gy - 14; sy += 120) seam(x + 3, x + w - 3, sy);
+      { // gfx2: bolts on the collars + bracket rings along the pipe, both tiers (2 instanced draws for all gates)
+        if (top > 0) bolts(x - 6, x + w + 6, top - 13, 32);
+        if (bot < gy) bolts(x - 6, x + w + 6, bot + 13, 32);
+        for (let sy = top - 12 - 70; sy > S.camY + 10; sy -= 120) seam(x, x + w, sy);
+        for (let sy = bot + 12 + 70; sy < gy - 14; sy += 120) seam(x, x + w, sy);
       }
       // gap lanterns on the band fronts (projected centre = the 2D lantern position)
       const lz = 33;
@@ -845,7 +939,7 @@ function updateGates(S, o) {
         if (top2 > 0) placeRimmed(e, 4, x - 6, x + w + 6, top2 - 22, top2, 32, hi);
         if (bot2 < gy) placeRimmed(e, 6, x - 6, x + w + 6, bot2, bot2 + 22, 32, hi);
         if (bot2 + 12 < gy + 40) placeRimmed(e, 3, x, x + w, bot2 + 12, gy + 40, 26, hi);
-        if (hi) placeExact(e.halo[1], x - hw, x + w + hw, bot2 + 12, gy + 40, 26.6);
+        if (hi) placeRound(e.halo[1], x - hw, x + w + hw, bot2 + 12, gy + 40, 26.6);
       }
       if (hi) { const c = placeSkinDecor(FX, { nIce, nMoss, nNode, nShard, nNub }, ob, skin, x, w, top, bot, gy, S, dO);
         nIce = c.nIce; nMoss = c.nMoss; nNode = c.nNode; nShard = c.nShard; nNub = c.nNub; }
@@ -864,7 +958,7 @@ function updateGates(S, o) {
       }
     } else {
       // identity.js drawGateRails: two 8 px rails at x+1 and x+w−9 with 12×8 bands at the gap (same corridor as corridorHit)
-      let k = 4;
+      let k = 4; for (const i of [4, 5, 6, 7]) setGeo(e, i, GEO.pillar); setGeo(e, 1, GEO.collarDown); setGeo(e, 2, GEO.collarUp);
       const RW = ob.fam === "gust" ? 15 : 8, RD = ob.fam === "gust" ? 12 : 5; // gust has no solid hit in the sim: chunky skinned posts frame the wind zone (visual only)
       for (const rx of [x + 1, x + w - 1 - RW]) {
         for (const i of [k, k + 1]) { e.inner[i].material = railMat; }
@@ -888,8 +982,8 @@ function updateGates(S, o) {
   for (const e of R.gates) if (!e.used) { e.g.visible = false; e.owner = null; }
   PD.rivet.count = nRiv; PD.rivet.visible = nRiv > 0; PD.rivet.instanceMatrix.needsUpdate = true;
   PD.seam.count = PD.seamHi.count = nSeam; PD.seam.visible = PD.seamHi.visible = nSeam > 0; PD.seam.instanceMatrix.needsUpdate = PD.seamHi.instanceMatrix.needsUpdate = true;
-  PD.rivet.material.color.set(dark ? "#" + new T.Color(pal.band).lerp(new T.Color("#FFFFFF"), 0.45).getHexString() : "#FFF4DC");
-  if (!R.haloI) { R.haloI = new T.InstancedMesh(GEO.box, haloMat, 64); R.haloI.frustumCulled = false; R.fg.add(R.haloI); }
+  PD.rivet.material.color.set(dark ? "#" + new T.Color(pal.band).lerp(new T.Color("#FFFFFF"), 0.3).getHexString() : "#B8B2A4"); // gfx2: brushed-metal bolts, not cream dots
+  if (!R.haloI) { R.haloI = new T.InstancedMesh(GEO.pillar, haloMat, 64); R.haloI.frustumCulled = false; R.fg.add(R.haloI); }
   let nh = 0; R.haloI.material = haloMat;
   for (const { e } of used) for (const m of e.halo) if (m.visible && nh < 64) { m.updateMatrix(); R.haloI.setMatrixAt(nh++, m.matrix); }
   R.haloI.count = nh; R.haloI.visible = nh > 0; R.haloI.instanceMatrix.needsUpdate = true;
@@ -897,6 +991,44 @@ function updateGates(S, o) {
   R._used = used;
 }
 
+/* ---------- frustum culling for instanced meshes (integration2, "frustumCulled = false" clean-up) ----------
+   ~60 InstancedMesh objects were created with frustumCulled = false because three.js only knows the BASE geometry's bounds,
+   so a whole draw would be culled while its instances are on screen. Fix: for every InstancedMesh in the bg/fg scenes we compute
+   a real bounding sphere over the live instances (InstancedMesh.computeBoundingSphere) and re-enable culling – recomputed ONLY
+   when instanceMatrix.version or count changed (cheap: most meshes update every frame anyway, ~1-3k matrices in total).
+   Left OFF on purpose (documented in INTEGRATION2.md): plain Mesh / Points / SkinnedMesh-like objects (ridges, sky, ribbons,
+   CPU-skinned birds – vertices move outside the rest-pose bounds), InstancedMesh whose MATERIAL has an onBeforeCompile vertex
+   hook (shader sway/bend/drift moves vertices away from the instance origin), meshes that are not visible or have count 0,
+   and anything tagged userData.noCull. Discovery of newly built meshes runs every 20 frames; until found they stay uncullable
+   (= old behaviour), so nothing can disappear because it was missed. ?cull=0 switches the whole pass off (A/B tests). */
+const _plainHook = (() => { try { return new T.MeshBasicMaterial().onBeforeCompile; } catch (e) { return null; } })();
+const CULL = { on: !/[?&]cull=0\b/.test(location.search), list: [], tick: 0, skipHook: 0, skipTag: 0, culled: 0, n: 0 };
+function cullDiscover(root) {
+  root.traverse(o => {
+    if (!o.isInstancedMesh || o.userData._cullSeen) return;
+    o.userData._cullSeen = true;
+    const mats = [].concat(o.material || []);
+    if (o.userData.noCull || o.userData.cullPad === false) { CULL.skipTag++; return; }
+    if (mats.some(mt => mt && mt.onBeforeCompile !== _plainHook) || (o.geometry && o.geometry.morphAttributes && Object.keys(o.geometry.morphAttributes).length)) { CULL.skipHook++; return; }
+    CULL.list.push({ m: o, ver: -1, cnt: -1 });
+  });
+}
+function cullPass() {
+  if (!CULL.on) { if (CULL.list.length) { for (const c of CULL.list) c.m.frustumCulled = false; CULL.list.length = 0; CULL.tick = 0; } return; }
+  if (CULL.tick++ % 20 === 0) { cullDiscover(R.bg); cullDiscover(R.fg); }
+  let culled = 0;
+  for (let i = CULL.list.length - 1; i >= 0; i--) {
+    const c = CULL.list[i], m = c.m;
+    if (!m.parent) { CULL.list.splice(i, 1); continue; }
+    if (!m.visible || m.count < 1) { if (m.frustumCulled) m.frustumCulled = false; continue; } // nothing drawn / state in flux → stay on the old always-draw path
+    if (m.count !== c.cnt || m.instanceMatrix.version !== c.ver) {
+      m.computeBoundingSphere(); c.cnt = m.count; c.ver = m.instanceMatrix.version;
+      const b = m.boundingSphere; if (b) b.radius = b.radius * 1.04 + 2; // small safety margin
+    }
+    if (m.boundingSphere && m.boundingSphere.radius > 0) { m.frustumCulled = true; culled++; } else m.frustumCulled = false;
+  }
+  CULL.culled = culled; CULL.n = CULL.list.length;
+}
 /* ---------- bird ---------- */
 function updateBird(S, o) {
   const B = o.bird;
@@ -1735,6 +1867,7 @@ function frame(S, o) {
   if (R._ext && !R._ext2 && window.R3D_SHOWCASE && window.R3D_SHOWCASE.install) { R._ext2 = true; try { window.R3D_SHOWCASE.install(window.Render3D); } catch (e) { R.extError2 = String(e && e.message || e); } } // t234u–t239u showcase add-on (wraps the studio steps)
   if (R._ext && !R._ext3 && window.R3D_ENV && window.R3D_ENV.install) { R._ext3 = true; try { window.R3D_ENV.install(window.Render3D); } catch (e) { R.extError3 = String(e && e.message || e); } } // t246u visual-richness add-on (wraps studio world steps)
   if (R._ext && !R._ext4 && window.R3D_EVENTS && window.R3D_EVENTS.install) { R._ext4 = true; try { window.R3D_EVENTS.install(window.Render3D); } catch (e) { R.extError4 = String(e && e.message || e); } } // säsongsevent add-on (meny + eventbanor) // t234u–t239u showcase add-on (wraps the studio steps)
+  if (R._ext && !R._ext6 && window.R3D_COLLECT && window.R3D_COLLECT.install) { R._ext6 = true; try { window.R3D_COLLECT.install(window.Render3D); } catch (e) { R.extError6 = String(e && e.message || e); } } // event collectibles (t367u)
   if (R._ext && !R._ext5 && window.R3D_KRYP && window.R3D_KRYP.install) { R._ext5 = true; try { window.R3D_KRYP.install(window.Render3D); } catch (e) { R.extError5 = String(e && e.message || e); } } // Kryp-arter + husdjur (t322u; only loaded with ?kryp3d / ?krypset / ?pet)
   if (!R.world) H.buildWorld();
   H.setWorldPalette(o.worldKey);
@@ -1751,6 +1884,7 @@ function frame(S, o) {
   if (H.after) H.after(S, o);
   updateBossScene(window.DipwingBossView, o.rm);
   const gl = R.gl;
+  cullPass();
   gl.clear();
   gl.render(R.bg, R.bgCam);
   gl.clearDepth();
@@ -1771,6 +1905,12 @@ function toGame(x, y, z) {
 function meshBounds(m) {
   m.updateMatrixWorld(true);
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  if (m.geometry.userData.round) { // gfx2: round pipes/collars – measure the TRUE projected silhouette from the real vertices (box corners overstate it by KX·h)
+    const pa = m.geometry.attributes.position;
+    for (let i = 0; i < pa.count; i++) { _v3.fromBufferAttribute(pa, i).applyMatrix4(m.matrixWorld); const [gx, gyy] = toGame(_v3.x, _v3.y, _v3.z);
+      x0 = Math.min(x0, gx); x1 = Math.max(x1, gx); y0 = Math.min(y0, gyy); y1 = Math.max(y1, gyy); }
+    return { x0, x1, y0, y1 };
+  }
   for (const cx of [-0.5, 0.5]) for (const cy of [-0.5, 0.5]) for (const cz of [-0.5, 0.5]) {
     _v3.set(cx, cy, cz).applyMatrix4(m.matrixWorld); const [gx, gyy] = toGame(_v3.x, _v3.y, _v3.z);
     x0 = Math.min(x0, gx); x1 = Math.max(x1, gx); y0 = Math.min(y0, gyy); y1 = Math.max(y1, gyy);
@@ -1791,6 +1931,7 @@ function debugBounds() {
   return out;
 }
 function info() {
+  R.debug.cull = { on: CULL.on, tracked: CULL.n, culling: CULL.culled, skippedShaderHook: CULL.skipHook, skippedTag: CULL.skipTag };
   const g = R.gl, a = R.stats.cpuMs.slice().sort((p, q) => p - q);
   return { version: VERSION, ok: R.ok, lost: R.lost, quality: R.quality, dpr: R.dpr,
     calls: g ? g.info.render.calls : 0, triangles: g ? g.info.render.triangles : 0,

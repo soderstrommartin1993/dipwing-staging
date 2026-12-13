@@ -351,7 +351,7 @@ const R = {
 };
 
 function supported() {
-  try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch (e) { return false; }
+  try { const c = document.createElement("canvas"); const g = c.getContext("webgl2") || c.getContext("webgl"); try { const x = g && g.getExtension("WEBGL_lose_context"); x && x.loseContext(); } catch (e) {} /* free the probe context at once: phones cap the number of live contexts */ return !!g; } catch (e) { return false; }
 }
 
 function init(stage, opts) {
@@ -371,7 +371,18 @@ function init(stage, opts) {
   gl.toneMapping = T.NoToneMapping;
   gl.outputColorSpace = T.SRGBColorSpace;
   R.gl = gl; R.canvas = cv;
-  cv.addEventListener("webglcontextlost", e => { e.preventDefault(); R.lost = true; R.ok = false; if (opts.onLost) try { opts.onLost(); } catch (er) {} }, false);
+  // home-gran fix: a lost WebGL context is no longer fatal at once. Phones (Android Chrome) drop the context when the app is
+  // backgrounded or the GPU is short of memory and then restore it; three.js re-creates its GL state on "webglcontextrestored" and
+  // re-uploads geometry/textures lazily. So: pause drawing, wait for the restore (the grace only runs while the page is visible),
+  // and fall back to 2D (opts.onLost) only if no restore comes or the context keeps getting lost.
+  R.lostCount = 0; R.restoredCount = 0; R.graceMs = opts.graceMs || 6000;
+  const clearLostTimer = () => { if (R._lostTimer) { clearTimeout(R._lostTimer); R._lostTimer = 0; } };
+  const armLostTimer = () => { clearLostTimer(); R._lostTimer = setTimeout(() => { R._lostTimer = 0; if (!R.lost) return;
+    if (typeof document !== "undefined" && document.hidden) return armLostTimer(); // backgrounded: the browser restores on return
+    R.ok = false; if (opts.onLost) try { opts.onLost(); } catch (er) {} }, R.graceMs); };
+  cv.addEventListener("webglcontextlost", e => { e.preventDefault(); R.lost = true; R.lostCount++; if (opts.onLoss) try { opts.onLoss(R.lostCount); } catch (er) {}
+    if (R.lostCount > 3) { clearLostTimer(); R.ok = false; if (opts.onLost) try { opts.onLost(); } catch (er) {} return; } armLostTimer(); }, false);
+  cv.addEventListener("webglcontextrestored", () => { clearLostTimer(); R.lost = false; R.restoredCount++; if (opts.onRestored) try { opts.onRestored(R.restoredCount); } catch (er) {} }, false);
   // scenes
   R.fg = new T.Scene(); R.bg = new T.Scene();
   R.fgCam = new T.OrthographicCamera(0, 480, 0, -800, 1, 4000); R.fgCam.position.set(0, 0, 1000);
@@ -688,7 +699,7 @@ function newGate() {
   R.fg.add(g); R.gates.push(e);
   return e;
 }
-const PAIR = { classic: 1, drift: 1, pulse: 1, weave: 1, narrow: 1, swinglog: 1, icicle: 1, coconut: 1, crystal: 1, bumble: 1, lantern: 1, jaws: 1, slider: 1, tunnel: 1, choice: 1, orbit: 1, rotor: 1 }; // swinglog/icicle/coconut/crystal: corridorHit = the whole column is solid in the sim, so the 3D body is solid too
+const PAIR = { classic: 1, drift: 1, pulse: 1, weave: 1, narrow: 1, swinglog: 1, icicle: 1, coconut: 1, crystal: 1, bumble: 1, lantern: 1, jaws: 1, slider: 1, tunnel: 1, choice: 1, orbit: 1, rotor: 1, wasp: 1, fish: 1, crow: 1, cone: 1, storm: 1 }; // swinglog/icicle/coconut/crystal: corridorHit = the whole column is solid in the sim, so the 3D body is solid too
 /* premium pass (Martin t221u): pipe material = the world's gate colour × a baked cylinder-shading map (soft dark edges, lit
    left third, faint fluting) so the box pillars read as rounded, finished pipes. Same boxes, same exact silhouettes. */
 let PIPE_TEX = null;
@@ -1749,15 +1760,66 @@ function updateNew6(S, ob, O, tm) {
   }
   return false;
 }
+
+/* stor hazards: 3D models for the five world hazards (wasp, fish, crow, cone, storm). Decoration only; every pose comes from
+   OBSTACLES.<fam> on the render copy, so Sim = live = 3D. Matte Lambert bodies, pooled (at most ~2 of each on screen), basic
+   additive telegraph meshes (ring / dashed guide / bolt). Shared geometry, no per-frame allocation. */
+const HZ3 = { wasp: [], fish: [], crow: [], cone: [], storm: [], m: null };
+function hz3Mats() {
+  if (HZ3.m) return HZ3.m;
+  const L = (c, e, i) => new T.MeshLambertMaterial({ color: new T.Color(c), emissive: new T.Color(e), emissiveIntensity: i });
+  const A = c => new T.MeshBasicMaterial({ color: new T.Color(c), transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending });
+  HZ3.m = { wasp: L("#F2B51C", "#5A3A06", 0.5), ink: L("#1E1406", "#140C04", 0.3), fish: L("#FF8C69", "#7A2A18", 0.5), fin: L("#FFD0A8", "#7A4A30", 0.4),
+    crow: L("#2A2433", "#120E18", 0.35), beak: L("#FFB830", "#6A4008", 0.5), cone: L("#7A4A22", "#2A160A", 0.4), branch: L("#3E5A3A", "#14240F", 0.4),
+    cloud: L("#5A4A7A", "#2A1E4A", 0.6), wing: new T.MeshBasicMaterial({ color: new T.Color("#F4FAFF"), transparent: true, opacity: 0.7, depthWrite: false, side: T.DoubleSide }),
+    A };
+  return HZ3.m;
+}
+function newHz3(fam) {
+  const M = hz3Mats(), g = new T.Group(), body = new T.Group(), parts = {};
+  const mesh = (geo, mat, sx, sy, sz, x, y, z) => { const m = new T.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x || 0, y || 0, z || 0); body.add(m); return m; };
+  if (fam === "wasp") { mesh(GEO.sph, M.wasp, 12, 8, 8); mesh(GEO.sphLo, M.ink, 5, 5, 5, -11, 1, 0); mesh(HGEO.cone6, M.ink, 2, 5, 2, 13, 0, 0).rotation.z = -Math.PI / 2;
+    for (const u of [-3, 3]) mesh(GEO.box, M.ink, 2, 15, 15.5, u, 0, 0);
+    parts.w1 = mesh(HGEO.plane, M.wing, 11, 6, 1, -1, 8, 3); parts.w2 = mesh(HGEO.plane, M.wing, 11, 6, 1, 3, 8, -3); }
+  if (fam === "fish") { mesh(GEO.sph, M.fish, 13, 8, 6); mesh(HGEO.cone6, M.fin, 7, 9, 2, 14, 0, 0).rotation.z = Math.PI / 2; mesh(HGEO.cone6, M.fin, 3, 7, 1.5, 0, 8, 0); mesh(GEO.sphLo, M.ink, 2, 2, 2, -8, 2, 5); }
+  if (fam === "crow") { mesh(GEO.sph, M.crow, 13, 8, 8); mesh(GEO.sphLo, M.crow, 6, 6, 6, -12, 3, 0); mesh(HGEO.cone6, M.beak, 2.5, 7, 2.5, -20, 3, 0).rotation.z = Math.PI / 2;
+    parts.eye = mesh(GEO.sphLo, M.A("#FF5A3A"), 2.4, 2.4, 2.4, -14, 5, 5); parts.w1 = mesh(GEO.box, M.crow, 14, 1.5, 9, 2, 6, 6); parts.w2 = mesh(GEO.box, M.crow, 14, 1.5, 9, 2, 6, -6); }
+  if (fam === "cone") { mesh(GEO.sph, M.cone, 8, 12, 8); for (let i = 0; i < 4; i++) mesh(HGEO.cone6, M.cone, 9 - i, 3, 9 - i, 0, 6 - i * 4, 0); parts.branch = new T.Mesh(GEO.box, M.branch); parts.branch.scale.set(70, 6, 8); g.add(parts.branch); }
+  if (fam === "storm") { for (const [dx, dy, r] of [[-13, 2, 12], [0, -5, 16], [14, 2, 11], [0, 6, 12]]) mesh(GEO.sphLo, M.cloud, r, r * 0.85, r * 0.8, dx, dy, 0);
+    parts.bolt = new T.Mesh(GEO.box, M.A("#FFF6A0")); g.add(parts.bolt); }
+  parts.tele = new T.Mesh(GEO.box, M.A(fam === "wasp" ? "#FFE27A" : fam === "fish" ? "#7CFFE0" : fam === "crow" ? "#FF5A3A" : fam === "cone" ? "#7CFFB2" : "#FF7CF0"));
+  parts.ring = new T.Mesh(GEO.sphLo, M.A(fam === "storm" ? "#FF7CF0" : "#FFD23A"));
+  g.add(body, parts.tele, parts.ring); R.fg.add(g);
+  return Object.assign({ g, body, used: false }, parts);
+}
+function updateHz3(S, ob, O, tm) {
+  const f = ob.fam; if (!HZ3[f] || !O[f]) return false;
+  const e = take(HZ3[f], () => newHz3(f)), p = O[f].pos(ob), k = Math.abs(Math.sin(tm * 14)), warn = !!ob.warnOn;
+  e.body.visible = true; e.body.position.set(p.x, -p.y, 12); e.body.rotation.set(0, 0, 0);
+  e.tele.material.opacity = 0; e.ring.material.opacity = warn ? 0.25 + 0.35 * k : 0; e.ring.position.set(p.x, -p.y, 8); e.ring.scale.setScalar(22);
+  if (f === "wasp") { const fl = Math.sin(tm * 46); e.w1.rotation.x = 0.9 * fl; e.w2.rotation.x = -0.9 * fl; e.body.rotation.z = ob.state === "dive" ? -ob.side * 0.5 : 0.15 * Math.sin(tm * 30); }
+  if (f === "fish") { e.body.visible = ob.state === "leap"; const u = ob.u || 0; e.body.rotation.z = (u - 0.5) * 2.2;
+    if (warn) { const edge = ob.gapY + ob.gap / 2; e.ring.position.set(ob.x, -(edge - 4), 8); e.ring.scale.set(10 + 22 * (tm * 2 % 1), 4, 10); e.ring.material.opacity = 0.6 * (1 - tm * 2 % 1); } }
+  if (f === "crow") { const fl = ob.state === "fly" ? Math.sin(tm * 30) : 0.1; e.w1.rotation.x = fl; e.w2.rotation.x = -fl; e.eye.material.opacity = warn ? 0.6 + 0.4 * k : 0.35;
+    if (warn) { const L = ob.lead * 1.6; e.tele.position.set(ob.x - 20 - L / 2, -ob.cy, 14); e.tele.scale.set(L, 3, 3); e.tele.material.opacity = 0.35 + 0.4 * k; } }
+  if (f === "cone") { const x = p.x, top = -26; e.branch.position.set(x + 18, -(top - 4), 8); e.body.rotation.z = ob.state === "fall" ? tm * 6 : (warn ? 0.25 * Math.sin(tm * 40) : 0);
+    e.body.position.y = -Math.max(p.y, top + 8); e.ring.material.opacity = 0;
+    if (warn || ob.state === "fall") { const gy = S.H - (S.groundH || 92); e.tele.position.set(x, -(gy / 2), 4); e.tele.scale.set(2, gy, 2); e.tele.material.opacity = warn ? 0.2 + 0.3 * k : 0.12; } }
+  if (f === "storm") { const b = O.storm.bolt(ob, S), on = !!ob.active;
+    e.ring.scale.setScalar(26 + 10 * (ob.cv || 0)); e.ring.material.opacity = warn ? 0.15 + 0.45 * (ob.cv || 0) : on ? 0.5 : 0;
+    e.bolt.position.set(p.x, -(b.y0 + b.y1) / 2, 14); e.bolt.scale.set(on ? 10 : 3, Math.max(1, b.y1 - b.y0), 3); e.bolt.material.opacity = on ? 0.95 : warn ? 0.15 + 0.35 * (ob.cv || 0) * k : 0; }
+  return true;
+}
 function updateNewHazards(S) {
   if (!S || !S.pipes) return;
   ensureHaz();
-  for (const p of [HAZ.logs, HAZ.coco, HAZ.ice, HAZ.xtal, HAZ.gusts, HAZ.bees, HAZ.lamps, N6.jaws, N6.slider, N6.tunnel, N6.choice, N6.orbit, N6.rotor]) for (const e of p) e.used = false;
+  for (const p of [HAZ.logs, HAZ.coco, HAZ.ice, HAZ.xtal, HAZ.gusts, HAZ.bees, HAZ.lamps, N6.jaws, N6.slider, N6.tunnel, N6.choice, N6.orbit, N6.rotor, HZ3.wasp, HZ3.fish, HZ3.crow, HZ3.cone, HZ3.storm]) for (const e of p) e.used = false;
   const O = window.OBSTACLES || {}, v = R.view || {}, gy = S.H - (S.groundH || 92), tm = S.time || 0;
   for (const ob of S.pipes) {
     if (ob.x > (S.W || 480) + (v.offX || 0) + 140 || ob.x + (ob.w || 78) < -(v.offX || 0) - 140) continue;
     if (updateBanorHazards(S, ob, O, tm)) continue;
     if (updateNew6(S, ob, O, tm)) continue;
+    if (updateHz3(S, ob, O, tm)) continue;
     if (ob.fam === "swinglog" && O.swinglog) {
       const e = take(HAZ.logs, newLog), ends = O.swinglog.logEnds(ob), RV = (ob.logR || 11) + 2;
       const mx = (ends.x0 + ends.x1) / 2, my = (ends.y0 + ends.y1) / 2;
@@ -1842,11 +1904,11 @@ function updateNewHazards(S) {
       }
     }
   }
-  for (const p of [HAZ.logs, HAZ.coco, HAZ.ice, HAZ.xtal, HAZ.gusts, HAZ.bees, HAZ.lamps, N6.jaws, N6.slider, N6.tunnel, N6.choice, N6.orbit, N6.rotor]) for (const e of p) if (!e.used) e.g.visible = false;
+  for (const p of [HAZ.logs, HAZ.coco, HAZ.ice, HAZ.xtal, HAZ.gusts, HAZ.bees, HAZ.lamps, N6.jaws, N6.slider, N6.tunnel, N6.choice, N6.orbit, N6.rotor, HZ3.wasp, HZ3.fish, HZ3.crow, HZ3.cone, HZ3.storm]) for (const e of p) if (!e.used) e.g.visible = false;
 }
 function muteNewFam2D() {
   if (muteNewFam2D._on) return; muteNewFam2D._on = true;
-  for (const id of ["gust", "swinglog", "icicle", "coconut", "crystal", "bumble", "lantern", "jaws", "slider", "tunnel", "choice", "orbit", "rotor"]) {
+  for (const id of ["gust", "swinglog", "icicle", "coconut", "crystal", "bumble", "lantern", "jaws", "slider", "tunnel", "choice", "orbit", "rotor", "wasp", "fish", "crow", "cone", "storm"]) {
     const O = window.OBSTACLES && window.OBSTACLES[id]; if (!O || O._draw2d) continue;
     O._draw2d = O.draw;
     O.draw = function (c, ob, S) {
@@ -1940,6 +2002,7 @@ function info() {
     webgl2: g ? g.capabilities.isWebGL2 : null, three: T.REVISION };
 }
 function dispose() {
+  try { if (R._lostTimer) { clearTimeout(R._lostTimer); R._lostTimer = 0; } } catch (e) {}
   try { R.gl && R.gl.dispose(); } catch (e) {}
   try { R.canvas && R.canvas.remove(); } catch (e) {}
   R.ok = false;

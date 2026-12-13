@@ -23,7 +23,8 @@ const INTRO = {
   classic: 1, drift: 4, pulse: 6, wind: 8, gust: 9, narrow: 10,
   pendulum: 11, swinglog: 12, rock: 13, laser: 15, blade: 18,
   coconut: 14, icicle: 14, crystal: 16, bumble: 14, lantern: 16,
-  jaws: 99, slider: 99, tunnel: 99, choice: 99, orbit: 99, rotor: 99 // stor polish: per-world, campaign only (introAt)
+  jaws: 99, slider: 99, tunnel: 99, choice: 99, orbit: 99, rotor: 99,
+  wasp: 99, fish: 99, crow: 99, cone: 99, storm: 99, // stor polish: per-world, campaign only (introAt)
 };
 const NAMES = {
   classic: "Klassiska rör", drift: "Drivande rör", pulse: "Pulsgate",
@@ -32,7 +33,8 @@ const NAMES = {
   laser: "Laserbarriär", blade: "Rotorsåg", weave: "Vävaren",
   coconut: "Kokosnöt", icicle: "Istappar", crystal: "Kristallpuls",
   bumble: "Humlesvärm", lantern: "Lyktrad",
-  jaws: "Käftar", slider: "Glidport", tunnel: "Trång tunnel", choice: "Vägval", orbit: "Kretsare", rotor: "Snurrarm"
+  jaws: "Käftar", slider: "Glidport", tunnel: "Trång tunnel", choice: "Vägval", orbit: "Kretsare", rotor: "Snurrarm",
+  wasp: "Getingdyk", fish: "Språngfisk", crow: "Kråkstöt", cone: "Kottfall", storm: "Åskmoln"
 };
 /* World-themed families unlock earlier in their home world (local 6), later elsewhere. */
 const HOME_WORLD = { coconut: "tropic", icicle: "winter", crystal: "magic", bumble: "meadow", lantern: "sunset" };
@@ -51,8 +53,13 @@ const NEW6_INTRO = {
   winter: { slider: 7, tunnel: 11, jaws: 17, orbit: 23 },
   magic: { choice: 7, orbit: 11, rotor: 15, jaws: 20, slider: 25, tunnel: 30 }
 };
+/* stor hazards: five world hazards, home world only, introduced from the local mid level (plan-only like NEW6, never Daily). */
+/* storm (Åskmoln) is disabled: after one tuning round the reactive 0.3 s bot still did not clear it 3/3 (see HAZARDS.md); Magi gets the crow instead. */
+const HZ = { wasp: ["meadow"], fish: ["tropic"], crow: ["sunset", "magic"], cone: ["winter"] };
+const HZ_INTRO = { wasp: 16, fish: 12, crow: 12, cone: 12 };
 function planOn(S) { return !!(S && S.cfg && S.cfg.familyPlan && S.runMode !== "endless"); }
 function introAt(id, S) {
+  if (HZ[id]) return planOn(S) && S.runMode !== "daily" && !(S.cfg && S.cfg.daily) && HZ[id].indexOf(worldKeyOf(S)) >= 0 ? HZ_INTRO[id] : 99;
   if (NEW6[id]) {
     if (!planOn(S)) return 99;
     const t = NEW6_INTRO[worldKeyOf(S)];
@@ -138,6 +145,7 @@ function weightsFor(level, S) {
   add("lantern", 1.6);
   // stor polish: appended last (plan-only, see NEW6) so Endless/legacy lists are byte-identical
   for (const id of ["jaws", "slider", "tunnel", "choice", "orbit", "rotor"]) add(id, 1.7);
+  for (const id of ["wasp", "fish", "crow", "cone"]) add(id, 1.2); // stor hazards: plan-only, appended last
   return w;
 }
 
@@ -1624,8 +1632,165 @@ const OBSTACLES = {
       c.fillStyle = "#3E434D"; c.beginPath(); c.arc(e.cx, e.cy, 9, 0, TAU); c.fill();
       c.restore();
     }
-  }
+  },
 
+  /* ==== stor hazards (Martin: "fler hinder i Mario-stil, saker som flyger mot en", original designs) ====
+     Five world hazards. Each is a solid gate (corridorHit) PLUS one moving threat. Every pose is a pure function of the
+     gate's distance to the bird (dist = ob.x - ob.hbx), so the threat is exactly synced to the moment the bird gets there,
+     whatever the in-level ramp does, and Sim = live = 3D. Each spawn draws its side/height from R, so no fixed height
+     inside the opening is always safe (gap-relative top / middle / bottom trackers die, see tests/suites/56-hazards.mjs).
+     Telegraph (ob.warnOn) starts once the threat is on screen and lasts >= 0.6 s at the level's speed before the
+     threat moves. Plan-only (campaign plans, Hardcore, events); Endless / legacy / Daily never get them. See HAZARDS.md. */
+  wasp: { // Getingdyk (Sommaräng): perches on one lip of the opening, buzzes, then swoops out toward the bird and back
+    name: NAMES.wasp, intro: INTRO.wasp, timing: true, w: 78,
+    spawn(R, S, x, gapY) {
+      const gap = Math.max(S.cfg.gap + 34, 205), v = hzV(S);
+      const side = R.chance(0.5) ? -1 : 1, depth = R.range(0.42, 0.6);
+      const ob = { fam: "wasp", x, w: 78, gapY, gap, passed: false, t: 0, side, depth, R: 12, v0: v, hbx: hzBx(S), vw: hzVw(S),
+        Ld: Math.max(70, 0.42 * v), hx: x, hy: gapY, warnOn: false, state: "perch" };
+      this.update(ob, 0); return ob;
+    },
+    u(ob) { const d = ob.x - ob.hbx - 70; return clamp((ob.Ld - d) / (2 * ob.Ld), 0, 1); }, // 0 → 1 across the swoop, 0.5 at the bird
+    path(ob, s) { const edge = ob.gapY + ob.side * ob.gap / 2; return { x: ob.x - 70 * s - 6 * (1 - s), y: edge - ob.side * (ob.R + 4 + (ob.depth * ob.gap - ob.R) * s) }; },
+    update(ob, dt) {
+      ob.t += dt;
+      const u = this.u(ob), p = this.path(ob, Math.sin(Math.PI * u));
+      ob.hx = p.x; ob.hy = p.y;
+      const d = ob.x - ob.hbx - 70;
+      ob.warnOn = u < 0.5 && ob.x < ob.vw - 4; // from the moment the perched wasp is on screen until it reaches the bird
+      ob.state = u === 0 ? (ob.warnOn ? "warn" : "perch") : u < 1 ? "dive" : "home";
+    },
+    pos(ob) { return { x: ob.hx, y: ob.hy }; },
+    collide(ob, bx, by, br) { if (corridorHit(ob, bx, by, br)) return true; return hzCircle(ob.hx, ob.hy, ob.R - 3, bx, by, br); },
+    draw(c, ob, S) { window.FX.drawPipePair(c, ob, S); this.drawTele(c, ob, S); hzBody2d(c, ob.hx, ob.hy, ob.R, "#F2B51C", "#1E1406", S, true); },
+    drawTele(c, ob, S) { if (!ob.warnOn) return; // dashed swoop path
+      c.save(); c.globalAlpha = 0.5 + 0.4 * Math.abs(Math.sin((S.time || 0) * 14));
+      c.strokeStyle = "#FFE27A"; c.lineWidth = 3; c.setLineDash([6, 6]); c.beginPath();
+      for (let i = 0; i <= 12; i++) { const p = this.path(ob, Math.sin(Math.PI * i / 12)); i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }
+      c.stroke(); c.restore(); }
+  },
+  fish: { // Språngfisk (Tropik): ripples on the lower lip, then a fish leaps up out of the opening toward the bird
+    name: NAMES.fish, intro: INTRO.fish, timing: true, w: 78,
+    spawn(R, S, x, gapY) {
+      const gap = Math.max(S.cfg.gap + 34, 205), v = hzV(S);
+      const hf = R.range(0.4, 0.74);
+      const ob = { fam: "fish", x, w: 78, gapY, gap, passed: false, t: 0, hf, R: 12, v0: v, hbx: hzBx(S), vw: hzVw(S), L: 96, hx: x, hy: gapY, warnOn: false, state: "wait", u: 0 };
+      this.update(ob, 0); return ob;
+    },
+    path(ob, u) { const edge = ob.gapY + ob.gap / 2; return { x: ob.x - ob.L * u, y: edge - (ob.R + 2) - (ob.hf * ob.gap - ob.R) * 4 * u * (1 - u) }; },
+    update(ob, dt) {
+      ob.t += dt;
+      const d = ob.x - ob.hbx, u = clamp((ob.L * 1.5 - d) / ob.L, 0, 1); // u = 0.5 (apex) when the fish is over the bird
+      const p = this.path(ob, u); ob.u = u; ob.hx = p.x; ob.hy = p.y;
+      ob.warnOn = u < 0.5 && ob.x < ob.vw - 4; // ripples + arc from screen entry until the apex over the bird
+      ob.state = u === 0 ? (ob.warnOn ? "warn" : "wait") : u < 1 ? "leap" : "gone";
+    },
+    pos(ob) { return { x: ob.hx, y: ob.hy }; },
+    collide(ob, bx, by, br) { if (corridorHit(ob, bx, by, br)) return true; return ob.state === "leap" && hzCircle(ob.hx, ob.hy, ob.R - 3, bx, by, br); },
+    draw(c, ob, S) { window.FX.drawPipePair(c, ob, S); this.drawTele(c, ob, S); if (ob.state === "leap") hzBody2d(c, ob.hx, ob.hy, ob.R, "#FF8C69", "#4A1A10", S, false); },
+    drawTele(c, ob, S) { if (!ob.warnOn) return; const edge = ob.gapY + ob.gap / 2, k = ((S.time || 0) * 2) % 1;
+      c.save(); c.strokeStyle = "#7CFFE0"; c.lineWidth = 2.5;
+      for (let i = 0; i < 2; i++) { const q = (k + i * 0.5) % 1; c.globalAlpha = 1 - q; c.beginPath(); c.ellipse(ob.x, edge - 4, 8 + q * 22, 3 + q * 6, 0, 0, TAU); c.stroke(); }
+      c.globalAlpha = 0.55; c.setLineDash([5, 6]); c.beginPath(); // the leap arc
+      for (let i = 0; i <= 12; i++) { const p = this.path(ob, i / 12); i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }
+      c.stroke(); c.restore(); }
+  },
+  crow: { // Kråkstöt (Solnedgång): sits in the opening, eyes flash, then shoots straight out at that height toward the bird
+    name: NAMES.crow, intro: INTRO.crow, timing: true, w: 78,
+    spawn(R, S, x, gapY) {
+      const gap = Math.max(S.cfg.gap + 34, 205), v = hzV(S);
+      const off = R.range(-0.3, 0.3);
+      const ob = { fam: "crow", x, w: 78, gapY, gap, passed: false, t: 0, cy: gapY + off * gap, cv: 0, R: 12, v0: v, hbx: hzBx(S), vw: hzVw(S),
+        vc: Math.max(240, 1.1 * v), lead: Math.min(0.5 * v, Math.max(60, hzVw(S) - hzBx(S) - 0.62 * v)), // crossing >= 0.6 s after the gate is on screen
+        hx: x, warnOn: false, state: "sit" };
+      ob.dL = ob.lead * (1 + v / ob.vc); // gate distance at launch: the crow covers lead px relative to the bird while the gate closes in
+      this.update(ob, 0); return ob;
+    },
+    update(ob, dt) {
+      ob.t += dt;
+      const d = ob.x - ob.hbx, flown = d < ob.dL ? (ob.dL - d) * ob.vc / ob.v0 : 0;
+      ob.hx = ob.x - 4 - flown; ob.cv = flown;
+      ob.warnOn = ob.hx > ob.hbx && ob.x < ob.vw - 4; // red eyes + dashed line from screen entry until it passes the bird
+      ob.state = flown === 0 ? (ob.warnOn ? "warn" : "sit") : "fly";
+    },
+    pos(ob) { return { x: ob.hx, y: ob.cy }; },
+    collide(ob, bx, by, br) { if (corridorHit(ob, bx, by, br)) return true; return hzCircle(ob.hx, ob.cy, ob.R - 3, bx, by, br); },
+    draw(c, ob, S) { window.FX.drawPipePair(c, ob, S); this.drawTele(c, ob, S); hzBody2d(c, ob.hx, ob.cy, ob.R, "#2A2433", "#0E0A14", S, true); },
+    drawTele(c, ob, S) { if (!ob.warnOn) return; c.save(); c.globalAlpha = 0.45 + 0.45 * Math.abs(Math.sin((S.time || 0) * 12));
+      c.strokeStyle = "#FF5A3A"; c.lineWidth = 3; c.setLineDash([10, 8]); c.beginPath(); c.moveTo(ob.x - 20, ob.cy); c.lineTo(ob.x - 20 - ob.lead * 1.6, ob.cy); c.stroke();
+      c.setLineDash([]); c.fillStyle = "#FF5A3A"; c.beginPath(); c.moveTo(ob.x - 34, ob.cy - 8); c.lineTo(ob.x - 48, ob.cy); c.lineTo(ob.x - 34, ob.cy + 8); c.closePath(); c.fill(); c.restore(); }
+  },
+  cone: { // Kottfall (Vinter): a cone shakes on a spruce branch at the top, a shadow marks its line, then it tumbles down
+    name: NAMES.cone, intro: INTRO.cone, timing: true, w: 78,
+    spawn(R, S, x, gapY) {
+      const gap = Math.max(S.cfg.gap + 20, 200), v = hzV(S), last = S.pipes.length ? S.pipes[S.pipes.length - 1] : null;
+      const air = last ? Math.max(60, x - (last.x + last.w)) : 160, prevY = S.prevGapY == null ? gapY : S.prevGapY;
+      const lo = 70, hi = S.H - S.groundH - 70, mid = (prevY + gapY) / 2;
+      const yc = clamp(mid + R.range(-0.32, 0.32) * gap, lo, hi);
+      const ob = { fam: "cone", x, w: 78, gapY, gap, passed: false, t: 0, rel: -Math.round(air * 0.5), yc, vf: 230, R: 11, v0: v, hbx: hzBx(S), vw: hzVw(S), iy: -26, y0: -26, warnOn: false, state: "hang" };
+      const dur = Math.max(0.3, (ob.vw - 8 - ob.hbx) / v - 0.6); // fall time: lets go >= 0.6 s after it is on screen
+      ob.y0 = Math.max(-26, Math.round(yc - ob.vf * dur)); ob.iy = ob.y0;
+      this.update(ob, 0); return ob;
+    },
+    update(ob, dt) {
+      ob.t += dt;
+      const y0 = ob.y0, tToCross = (ob.x + ob.rel - ob.hbx) / ob.v0; // the cone reaches yc exactly when its x meets the bird
+      ob.iy = Math.max(y0, ob.yc - tToCross * ob.vf);
+      ob.warnOn = tToCross > 0 && ob.x + ob.rel < ob.vw - 4; // shaking cone + shadow + guide from screen entry until it passes the bird
+      ob.state = ob.iy === y0 ? (ob.warnOn ? "warn" : "hang") : "fall";
+    },
+    pos(ob) { return { x: ob.x + ob.rel, y: ob.iy }; },
+    bough(ob) { return { x: ob.x + ob.rel, y0: -40, y1: ob.y0 - 8 }; }, // the spruce bough the cone hangs from
+    collide(ob, bx, by, br) { if (corridorHit(ob, bx, by, br)) return true; return ob.state === "fall" && hzCircle(ob.x + ob.rel, ob.iy, ob.R - 3, bx, by, br); },
+    draw(c, ob, S) { window.FX.drawPipePair(c, ob, S); this.drawTele(c, ob, S); const bg = this.bough(ob); c.save(); c.strokeStyle = "#3E5A3A"; c.lineWidth = 5; c.beginPath(); c.moveTo(bg.x + 14, bg.y0); c.lineTo(bg.x + 2, bg.y1); c.stroke(); c.restore();
+      hzBody2d(c, ob.x + ob.rel, Math.max(ob.iy, 8), ob.R, "#7A4A22", "#2A160A", S, false); },
+    drawTele(c, ob, S) { const x = ob.x + ob.rel, gy = S.H - S.groundH; if (ob.state !== "fall" && !ob.warnOn) return;
+      const k = ob.state === "fall" ? clamp((ob.iy + 26) / (gy + 26), 0, 1) : 0.15; c.save(); c.globalAlpha = 0.25 + 0.35 * k; c.fillStyle = "#0A1420";
+      c.beginPath(); c.ellipse(x, gy - 2, 8 + 10 * k, 3 + 2 * k, 0, 0, TAU); c.fill();
+      if (ob.warnOn) { c.globalAlpha = 0.4 + 0.4 * Math.abs(Math.sin((S.time || 0) * 14)); c.strokeStyle = "#7CFFB2"; c.lineWidth = 2; c.setLineDash([4, 8]); c.beginPath(); c.moveTo(x, 20); c.lineTo(x, gy - 6); c.stroke(); }
+      c.restore(); }
+  },
+  storm: { // Åskmoln (Magi): a small cloud in the open air charges up, then a bolt strikes down to the ground (or up to the sky)
+    name: NAMES.storm, intro: INTRO.storm, timing: true, w: 78,
+    spawn(R, S, x, gapY) {
+      const gap = Math.max(S.cfg.gap + 20, 200), v = hzV(S), last = S.pipes.length ? S.pipes[S.pipes.length - 1] : null;
+      const air = last ? Math.max(60, x - (last.x + last.w)) : 160, prevY = S.prevGapY == null ? gapY : S.prevGapY;
+      const coin = R.chance(0.5) ? 1 : -1, mid = (prevY + gapY) / 2, gy = S.H - S.groundH;
+      // The bolt points toward the NEXT opening and the cloud sits just beside the straight line between the two openings:
+      // a reactive bird keeps to the line until the bolt has struck, then drops/climbs into the opening. A bird that rushes
+      // to the next opening early (gap trackers) is inside the bolt. Equal heights: the coin decides.
+      const dir = Math.abs(gapY - prevY) < 8 ? coin : (prevY < gapY ? 1 : -1);
+      const cy = clamp(mid + dir * (12 + 14 + R.range(-10, 10)), 130, gy - 130);
+      const ob = { fam: "storm", x, w: 78, gapY, gap, passed: false, t: 0, rel: -Math.round(air * 0.5), cy, dir, R: 12, bw: 6,
+        v0: v, hbx: hzBx(S), vw: hzVw(S), active: false, warnOn: false, state: "idle", cv: 0 };
+      this.update(ob, 0); return ob;
+    },
+    update(ob, dt) {
+      ob.t += dt;
+      const dc = (ob.x + ob.rel - ob.hbx) / ob.v0; // seconds until the cloud is over the bird
+      ob.active = dc < 0.1 && dc > -0.1;
+      ob.warnOn = !ob.active && dc >= 0.1 && ob.x + ob.rel < ob.vw - 4; // charges from screen entry (>= 0.75 s at 355 px/s)
+      ob.cv = ob.warnOn ? clamp(1 - (dc - 0.1) / 0.8, 0, 1) : ob.active ? 1 : 0; // charge level for the glow
+      ob.state = ob.active ? "strike" : ob.warnOn ? "charge" : "idle";
+    },
+    bolt(ob, S) { const gy = S.H - S.groundH, L = 190; return ob.dir > 0 ? { y0: ob.cy + ob.R * 0.6, y1: Math.min(gy, ob.cy + ob.R * 0.6 + L) } : { y0: Math.max(0, ob.cy - ob.R * 0.6 - L), y1: ob.cy - ob.R * 0.6 }; }, // short bolt (190 px): leaves room on both sides
+    pos(ob) { return { x: ob.x + ob.rel, y: ob.cy }; },
+    collide(ob, bx, by, br, S) {
+      if (corridorHit(ob, bx, by, br)) return true;
+      const cx = ob.x + ob.rel;
+      if (hzCircle(cx, ob.cy, ob.R - 3, bx, by, br)) return true;
+      if (!ob.active) return false;
+      const b = this.bolt(ob, S && S.H ? S : { H: 800, groundH: 92 });
+      return Math.abs(bx - cx) < ob.bw + br - 3 && by + br - 3 > b.y0 && by - br + 3 < b.y1;
+    },
+    draw(c, ob, S) { window.FX.drawPipePair(c, ob, S); this.drawTele(c, ob, S); const x = ob.x + ob.rel;
+      c.save(); c.fillStyle = "#4A3A6A"; for (const [dx, dy, r] of [[-12, 2, 11], [0, -4, 14], [13, 2, 10]]) { c.beginPath(); c.arc(x + dx, ob.cy + dy, r, 0, TAU); c.fill(); } c.restore(); },
+    drawTele(c, ob, S) { const x = ob.x + ob.rel; if (!ob.warnOn && !ob.active) return; const b = this.bolt(ob, S);
+      c.save(); if (ob.active) { c.strokeStyle = "#FFF6A0"; c.lineWidth = 7; c.beginPath(); c.moveTo(x, b.y0);
+        for (let y = b.y0, i = 0; y < b.y1; y += 22, i++) c.lineTo(x + (i % 2 ? 7 : -7), Math.min(b.y1, y + 22)); c.stroke(); }
+      else { c.globalAlpha = 0.25 + 0.6 * ob.cv; c.strokeStyle = "#FF7CF0"; c.lineWidth = 2 + 3 * ob.cv; c.setLineDash([6, 8]); c.beginPath(); c.moveTo(x, b.y0); c.lineTo(x, b.y1); c.stroke(); }
+      c.restore(); }
+  }
 
 };
 
@@ -1655,6 +1820,18 @@ function drawRockShape(c, x, y, w, h, S) {
 /* ============================================================
    DIRECTOR — väljer familj, placerar, validerar (rättvisa).
    ============================================================ */
+
+/* stor hazards: shared helpers (pure) */
+function hzV(S) { return S.curSpeed || (S.cfg && S.cfg.speed * (1 + (S.cfg.ramp || 0) * 0.5)) || 200; }
+function hzBx(S) { return S.bird ? S.bird.x : S.W * 0.32; }
+function hzVw(S) { return S.W || 480; }
+function hzCircle(hx, hy, r, bx, by, br) { const rr = br + r, dx = bx - hx, dy = by - hy; return dx * dx + dy * dy < rr * rr; }
+function hzBody2d(c, x, y, r, col, ink, S, wings) {
+  c.save(); c.fillStyle = col; c.strokeStyle = ink; c.lineWidth = 2;
+  c.beginPath(); c.ellipse(x, y, r, r * 0.75, 0, 0, TAU); c.fill(); c.stroke();
+  if (wings) { const f = Math.abs(Math.sin((S.time || 0) * 30)); c.fillStyle = "rgba(255,255,255,0.7)"; c.beginPath(); c.ellipse(x + 2, y - r * 0.8, r * 0.7, 2 + 4 * f, 0.3, 0, TAU); c.fill(); }
+  c.fillStyle = "#fff"; c.beginPath(); c.arc(x - r * 0.5, y - 2, 2.6, 0, TAU); c.fill(); c.restore();
+}
 const Director = {
   MIN_REACT: 0.62,      // min sekunder mellan hinder (hastighet × tid)
   MIN_REACT_TIMING: 0.9,// extra andrum efter tajminghinder
@@ -1747,6 +1924,7 @@ const Director = {
       fam === "coconut" || fam === "crystal" ? 200 :
       fam === "bumble" || fam === "lantern" ? 215 :
       fam === "jaws" || fam === "rotor" ? 215 : fam === "orbit" ? 225 : fam === "tunnel" ? Math.max(200, cfg.gap + 44) :
+      fam === "wasp" || fam === "fish" || fam === "crow" ? 215 : fam === "cone" || fam === "storm" ? Math.max(200, cfg.gap + 20) :
       fam === "slider" ? Math.max(185, cfg.gap + 16) : fam === "choice" ? Math.max(cfg.gap, 180) :
       fam === "narrow" ? Math.max(cfg.gap, 200) :
       cfg.gap + (breath ? this.BREATH_GAP : 0);
@@ -2011,6 +2189,7 @@ window.OBSTACLE_INTRO = INTRO;
 window.OBSTACLE_NAMES = NAMES;
 window.OBSTACLE_INTRO_AT = introAt;
 window.OBSTACLE_HOME_WORLD = HOME_WORLD;
+window.OBSTACLE_HAZARDS = { world: HZ, intro: HZ_INTRO };
 window.WEAVE_ON = WEAVE_ON;
 window.THERMALS_ON = THERMALS_ON;
 window.WIND_RULES_ON = WIND_RULES_ON;

@@ -103,10 +103,13 @@
         y = alternatives.find(function (candidate) { return !coinNear(coins, x, candidate); });
         if (y == null) return;
       }
-      // feedback1 (t364u "krypen kan flyga runt lite, variation"): each kryp gets its own small flight path (seeded):
-      // 0 hover-loop, 1 figure-eight, 2 lazy zig-zag. Amplitude stays small (<= 7 px, inside the safe corridor) so they stay fair to eat.
-      var room = Math.max(0, Math.min(y - top, bottom - y));
-      planned.push({ x: x, y: y, baseY: y, baseX: x, phase: rand() * Math.PI * 2, path: Math.floor(rand() * 3), amp: Math.min(7, 3 + room * 0.5), fq: 0.8 + rand() * 0.7, ox: 0, variant: Math.floor(rand() * 3),
+      // Audit 1.0: livelier, freer flight paths (±18–34 px vertical, ±16–24 px horizontal) clamped strictly inside the safe corridor away from pipes & ground.
+      var gySafe = (S.H || 800) - (S.groundH || 92) - 26;
+      var minY = Math.max(54, top), maxY = Math.min(gySafe, bottom);
+      var room = Math.max(0, Math.min(y - minY, maxY - y));
+      var ampY = Math.max(Math.min(18, room), Math.min(34, 18 + room * 0.45));
+      var ampX = Math.min(24, Math.max(14, gapWidth * 0.14));
+      planned.push({ x: x, y: y, baseY: y, baseX: x, minY: minY, maxY: maxY, phase: rand() * Math.PI * 2, path: Math.floor(rand() * 4), amp: ampY, ampX: ampX, fq: 0.75 + rand() * 0.65, ox: 0, variant: Math.floor(rand() * 3),
         color: color[(spawned + i) % color.length], r: 2.1 + rand() * 0.6, age: 0, species: species.id });
     }
     if (dots.length + planned.length > 30) return;
@@ -122,12 +125,15 @@
     for (var i = dots.length - 1; i >= 0; i--) {
       var d = dots[i]; d.x -= scroll; d.age += dt;
       if (!reduced) {
-        var w = d.age * 2.2 * (d.fq || 1) + d.phase, a = d.amp == null ? 3.5 : d.amp, nx, ny;
-        if (d.path === 1) { nx = Math.sin(w) * a; ny = Math.sin(2 * w) * a * 0.55; }
-        else if (d.path === 2) { nx = Math.sin(w * 0.5) * a * 0.7; ny = (Math.abs(((w / Math.PI) % 2) - 1) * 2 - 1) * a * 0.8; }
-        else if (d.path === 0) { nx = Math.cos(w) * a * 0.8; ny = Math.sin(w) * a * 0.8; }
-        else { nx = 0; ny = Math.sin(d.age * 3.2 + d.phase) * 3.5; }
-        d.x += nx - (d.ox || 0); d.ox = nx; d.y = d.baseY + ny; d.vx = Math.cos(w);
+        var w = d.age * 2.1 * (d.fq || 1) + d.phase, ay = d.amp == null ? 20 : d.amp, ax = d.ampX == null ? Math.min(22, ay * 0.75) : d.ampX, nx, ny;
+        if (d.path === 1) { nx = Math.sin(w) * ax; ny = Math.sin(2 * w) * ay * 0.85; }
+        else if (d.path === 2) { nx = Math.sin(w * 0.65) * ax * 0.9; ny = Math.sin(w * 1.15) * ay * 0.7 + Math.cos(w * 0.45) * ay * 0.3; }
+        else if (d.path === 3) { nx = Math.cos(w * 1.2) * ax * 0.85; ny = Math.sin(w * 0.8) * ay * 0.95; }
+        else { nx = Math.cos(w) * ax * 0.85; ny = Math.sin(w) * ay * 0.9; }
+        d.x += nx - (d.ox || 0); d.ox = nx;
+        var rawY = d.baseY + ny;
+        d.y = (d.minY != null && d.maxY != null && d.maxY > d.minY) ? Math.max(d.minY, Math.min(d.maxY, rawY)) : rawY;
+        d.vx = Math.cos(w);
       }
       if (S.state === "playing" && S.bird && Math.hypot(S.bird.x - d.x, S.bird.y - d.y) < 20) {
         sparks.push({ x: d.x, y: d.y, t: 0 }); dots.splice(i, 1);

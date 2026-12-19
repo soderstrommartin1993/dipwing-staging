@@ -7,13 +7,16 @@
 (function () {
 "use strict";
 const PAT = {
-  flap: [12],
-  near: [8, 20, 8],
-  score: [16],
-  star: [20, 30, 20],
-  crash: [40, 30, 50],
-  clear: [20, 40, 20, 40, 30],
-  click: [8]
+  flap: [6],
+  coin: [10],
+  creep: [10],
+  near: [12],
+  bossHit: [18],
+  score: [10],
+  star: [14, 24, 14],
+  crash: [25],
+  clear: [14, 28, 14, 28, 18],
+  click: [6]
 };
 function supported() {
   try { return typeof navigator !== "undefined" && typeof navigator.vibrate === "function"; }

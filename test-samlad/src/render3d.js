@@ -100,8 +100,9 @@ function latheGeo(P, seg) {
   g.computeVertexNormals(); return g;
 }
 function collarGeo(mouth) {
-  const P = [[0.0005, -0.5], [0.4, -0.5], [0.465, -0.492], [0.494, -0.46], [0.5, -0.4], [0.5, 0.34], [0.497, 0.41], [0.485, 0.455], [0.462, 0.488], [0.43, 0.5],
-    [0.395, 0.5], [0.372, 0.49], [0.36, 0.465], [0.355, 0.42], [0.352, 0.05], [0.0005, 0.05]];
+  // Audit 1.0: 3-step beveled collar profile (lower chamfer, recessed step, sculpted lip & deep shadowed throat; same r<=0.5 envelope)
+  const P = [[0.0005, -0.5], [0.41, -0.5], [0.46, -0.485], [0.485, -0.43], [0.485, -0.18], [0.5, -0.12], [0.5, 0.32], [0.496, 0.40], [0.480, 0.465], [0.445, 0.5],
+    [0.392, 0.5], [0.368, 0.488], [0.354, 0.455], [0.348, 0.39], [0.344, 0.02], [0.0005, 0.02]];
   const g = latheGeo(P, 28);
   if (mouth < 0) g.applyMatrix4(new T.Matrix4().makeRotationX(Math.PI));
   const pos = g.attributes.position, n = pos.count, uv = g.attributes.uv, dk = new Float32Array(n);
@@ -447,12 +448,14 @@ function init(stage, opts) {
 }
 
 function setQuality(q) {
-  R.quality = q === "low" ? "low" : "high";
+  R.quality = q === "low" ? "low" : (q === "medium" ? "medium" : "high");
   if (!R.gl) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, R.quality === "high" ? 2 : 1);
+  const maxDpr = R.quality === "high" ? 1.5 : (R.quality === "medium" ? 1.25 : 1);
+  const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
   R.gl.setPixelRatio(dpr); R.dpr = dpr;
   if (R.cssW) R.gl.setSize(R.cssW, R.cssH, false);
-  if (R.bird) for (const h of R.bird.hulls) h.visible = R.quality === "high";
+  // Audit 1.0 (Del 6): keep Tornis silhouette hulls visible across ALL quality modes for crisp readability
+  if (R.bird) for (const h of R.bird.hulls) h.visible = true;
   if (R.world) applyDecorDensity();
 }
 
@@ -736,11 +739,12 @@ function skinTex(skin) {
    the pipe material only (Tornis keeps his light rig): a view-space edge falloff (normal·view → soft cylindrical AO toward the
    silhouette, so no light can bloom on the edge), plus the aDark mouth occlusion from the collar lathe. Matte Lambert: no plastic gloss. */
 function pipeShade(m) {
-  m.customProgramCacheKey = () => "gfx2-pipe";
+  // Audit 1.0 (Del 2): cylindrical specular band + deeper edge AO + crisp dark throat shadow (zero extra draw calls)
+  m.customProgramCacheKey = () => "audit1-pipe";
   m.onBeforeCompile = sh => {
     sh.vertexShader = "attribute float aDark;\nvarying float vDark;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vDark = aDark;");
     sh.fragmentShader = "varying float vDark;\n" + sh.fragmentShader.replace("#include <opaque_fragment>",
-      "float gfxE = 1.0 - clamp(abs(normal.z), 0.0, 1.0);\n  outgoingLight *= (1.0 - 0.5 * gfxE * gfxE) * (1.0 - 0.82 * vDark);\n  #include <opaque_fragment>");
+      "vec3 nrm = normalize(normal);\n  float gfxE = 1.0 - clamp(abs(nrm.z), 0.0, 1.0);\n  float spec = pow(max(dot(nrm, normalize(vec3(-0.34, 0.28, 0.90))), 0.0), 16.0) * 0.20 * (1.0 - vDark);\n  outgoingLight = (outgoingLight * (1.0 - 0.56 * gfxE * gfxE) + vec3(spec)) * (1.0 - 0.86 * vDark);\n  #include <opaque_fragment>");
   };
 }
 /* gfx2: soft edge glow for night worlds. Back faces of a 6 px wider pipe drawn additively; the falloff is driven by the OBJECT-SPACE x of the
@@ -967,27 +971,26 @@ function updateGates(S, o) {
           a.shaft.position.set(a.side * 7 - point * 3.1, 0, 1.0);
         }
       }
+    } else if (ob.fam === "wind") {
+      // Audit 1.0: pure updraft/downdraft wind zone — NO solid pillars or gate rails!
+      e.air.visible = true;
+      e.air.material.color.set(ob.dir < 0 ? "#3FD9A8" : "#F2A33A");
+      e.air.material.opacity = 0.22;
+      e.air.position.set(x + w / 2, -(S.camY + gy) / 2, -24); e.air.scale.set(w - 14, gy - S.camY, 24);
+    } else if (ob.fam === "gust") {
+      // Audit 1.0: gust has no solid hit — HAZ.gusts renders the streaked wind column, no fake gate pillars
     } else {
       // identity.js drawGateRails: two 8 px rails at x+1 and x+w−9 with 12×8 bands at the gap (same corridor as corridorHit)
       let k = 4; for (const i of [4, 5, 6, 7]) setGeo(e, i, GEO.pillar); setGeo(e, 1, GEO.collarDown); setGeo(e, 2, GEO.collarUp);
-      const RW = ob.fam === "gust" ? 15 : 8, RD = ob.fam === "gust" ? 12 : 5; // gust has no solid hit in the sim: chunky skinned posts frame the wind zone (visual only)
+      const RW = 8, RD = 5;
       for (const rx of [x + 1, x + w - 1 - RW]) {
         for (const i of [k, k + 1]) { e.inner[i].material = railMat; }
         if (top > 0) { placeRimmed(e, k, rx, rx + RW, S.camY - 40, top - 6, RD, hi); }
         if (bot < gy) { placeRimmed(e, k + 1, rx, rx + RW, bot + 6, gy + 10, RD, hi); }
         k += 2;
       }
-      // rail bands reuse slots 1/2 (left rail) — drawn as wide pads at the gap edges on both rails
       if (top > 0) { e.inner[1].material = bandMat; placeRimmed(e, 1, x - 1, x + w + 1, top - 8, top, 6, hi); }
       if (bot < gy) { e.inner[2].material = bandMat; placeRimmed(e, 2, x - 1, x + w + 1, bot, bot + 8, 6, hi); }
-      if (ob.fam === "wind") {
-        // wind: the metal posts, pennants and stream arrows stay in the 2D overlay (obstacles.js is not edited on feat/3d);
-        // 3D adds only a faint air column behind the gameplay plane
-        e.air.visible = true;
-        const windRules = window.WIND_RULES_ON === true;
-        e.air.material.color.set(windRules ? (ob.dir < 0 ? "#3FD9A8" : "#F2A33A") : (ob.dir < 0 ? "#3FA9E0" : "#EF7D23"));
-        e.air.position.set(x + w / 2, -(S.camY + gy) / 2, -30); e.air.scale.set(w - 22, gy - S.camY, 20);
-      }
     }
   }
   for (const e of R.gates) if (!e.used) { e.g.visible = false; e.owner = null; }
@@ -1940,11 +1943,13 @@ function frame(S, o) {
   try { muteNewFam2D(); updateNewHazards(S); } catch (e) { R.hazError = String(e && e.message || e); }
   H.updateBird(S, o);
   updateCreepInstances(o.creeps, o.rm);
+  updateCoinInstances(o.coins, S.time || 0, o.rm);
   updateTrailRibbon(S, o);
   R.rmFx = !!o.rm; R.fxBird = o.bird; updateFeatherFx(S);
   try { updateImpact(S, o); } catch (e) { R.impError = String(e && e.message || e); }
   if (H.after) H.after(S, o);
   updateBossScene(window.DipwingBossView, o.rm);
+  if (window.DipwingBossVisuals && o.bird) window.DipwingBossVisuals.updateBirdSetFx(R, o.bird, S.time, o.rm);
   const gl = R.gl;
   cullPass();
   gl.clear();
@@ -2008,8 +2013,75 @@ function dispose() {
   R.ok = false;
 }
 
+/* ---------- Audit 1.0: 3D Instanced Coins (beveled rim + metallic face, 2 draw calls) ---------- */
+const COIN_MAX = 48, _co = new T.Object3D(), _cc = new T.Color();
+const COIN_PAL = {
+  normal: ["#D89418", "#FFE26A"],
+  silver: ["#8D9EB8", "#EEF5FF"],
+  gold:   ["#E59A10", "#FFF3A8"],
+  risk:   ["#C46212", "#FFB85C"],
+};
+function coinBevelGeo() {
+  // Lathe coin around Y, then rotateX(PI/2) so the face points along +Z and spins around Y
+  const P = [[0.001, -0.18], [0.76, -0.18], [0.80, -0.24], [0.94, -0.24], [1.0, -0.14], [1.0, 0.14], [0.94, 0.24], [0.80, 0.24], [0.76, 0.18], [0.001, 0.18]];
+  const g = latheGeo(P, 20); g.rotateX(Math.PI / 2); return g;
+}
+function initCoins3D() {
+  if (R.coins3d) return;
+  const rimMat = new T.MeshLambertMaterial({ color: 0xffffff, emissive: new T.Color("#3A2404"), emissiveIntensity: 0.35 });
+  const faceMat = new T.MeshLambertMaterial({ color: 0xffffff, emissive: new T.Color("#5A3E08"), emissiveIntensity: 0.42 });
+  const rimGeo = coinBevelGeo();
+  const faceGeo = new T.CylinderGeometry(0.72, 0.72, 0.42, 16); faceGeo.rotateX(Math.PI / 2);
+  const rim = new T.InstancedMesh(rimGeo, rimMat, COIN_MAX); rim.frustumCulled = false; rim.count = 0; R.fg.add(rim);
+  const face = new T.InstancedMesh(faceGeo, faceMat, COIN_MAX); face.frustumCulled = false; face.count = 0; R.fg.add(face);
+  R.coins3d = { rim, face };
+  if (window.Render3D) window.Render3D._coins3d = true;
+}
+function updateCoinInstances(list, t, rm) {
+  if (!R.fg) return;
+  if (!R.coins3d) initCoins3D();
+  const C = R.coins3d;
+  if (!list || !list.length) { C.rim.count = C.face.count = 0; C.rim.visible = C.face.visible = false; return; }
+  let n = 0;
+  for (let i = 0; i < list.length && n < COIN_MAX; i++) {
+    const c = list[i]; if (!c || c.collected || c.missed) continue;
+    const tier = c.risk ? "risk" : (c.tier || "normal");
+    const pal = COIN_PAL[tier] || COIN_PAL.normal;
+    const rad = (c.radius || 11) * (tier === "gold" ? 1.12 : 1.04);
+    const spin = rm ? 0.35 : (t * (tier === "gold" ? 3.2 : 2.5) + (c.ph || 0));
+    _co.position.set(c.x, -c.y, 18);
+    _co.rotation.set(0.24, spin, 0.08 * Math.sin(spin * 0.5));
+    _co.scale.set(rad, rad, rad);
+    _co.updateMatrix();
+    C.rim.setMatrixAt(n, _co.matrix);
+    C.face.setMatrixAt(n, _co.matrix);
+    _cc.set(pal[0]); C.rim.setColorAt(n, _cc);
+    _cc.set(pal[1]); C.face.setColorAt(n, _cc);
+    n++;
+  }
+  C.rim.count = C.face.count = n;
+  C.rim.visible = C.face.visible = n > 0;
+  if (n > 0) {
+    C.rim.instanceMatrix.needsUpdate = C.face.instanceMatrix.needsUpdate = true;
+    if (C.rim.instanceColor) C.rim.instanceColor.needsUpdate = true;
+    if (C.face.instanceColor) C.face.instanceColor.needsUpdate = true;
+  }
+}
+function perf() {
+  const g = R.gl, a = R.stats.cpuMs.slice().sort((p, q) => p - q);
+  const avg = a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0;
+  const p95 = a.length ? a[Math.floor(a.length * 0.95)] : 0;
+  const mem = performance && performance.memory ? +(performance.memory.usedJSHeapSize / 1048576).toFixed(1) : null;
+  return {
+    quality: R.quality, dpr: R.dpr, frames: R.stats.frames,
+    cpuAvgMs: +avg.toFixed(2), cpuP95Ms: +p95.toFixed(2),
+    calls: g ? g.info.render.calls : 0, triangles: g ? g.info.render.triangles : 0,
+    geometries: g ? g.info.memory.geometries : 0, textures: g ? g.info.memory.textures : 0,
+    usedHeapMB: mem,
+  };
+}
 function impactInfo() { const I = R.imp; return I ? { visible: I.G.visible, feathers: I.feathers.count, ring: I.ring.visible, puffs: I.puffs.count, x: I.ink.position.x, y: -I.ink.position.y } : null; }
-window.Render3D = { VERSION, K, KX, supported, init, resize, frame, setQuality, debugBounds, info, dispose, impactInfo,
+window.Render3D = { VERSION, K, KX, supported, init, resize, frame, setQuality, debugBounds, info, perf, dispose, impactInfo, _coins3d: true,
   EQUIP, BIRD_SPECS, makeBird, buildScarf, wingCycle, birdMetrics, _R: R,
   /* studio/r2 add-on surface (read-only helpers + the step table) */
   _H: H, _lib: { T, lam, basic, GEO, slab, bez, lcg, wrapX, placeExact, placeFront, palFor, equip, disposeTree, gradTex, glowTex, toGame, meshBounds, INK, DC } };

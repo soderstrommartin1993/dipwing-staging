@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
 <meta name="googlebot" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' wss://0.peerjs.com; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#141b33">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dipwing 3D-core">
@@ -1631,6 +1631,7 @@ body.dwp #levelsOv .level-world-tab.locked{background:linear-gradient(170deg,#1e
   <canvas id="gameCanvas"></canvas>
 
   <div id="hud" hidden>
+    <div id="ghostHudPill" hidden style="position:absolute;left:50%;top:calc(52px + env(safe-area-inset-top));transform:translateX(-50%);z-index:25;background:rgba(14,116,144,0.88);color:#ecfeff;font:800 11px/1.2 Nunito,system-ui,sans-serif;padding:4px 10px;border-radius:999px;border:1px solid rgba(103,232,249,0.55);pointer-events:none;white-space:nowrap;"></div>
     <div id="scoreBig">0</div>
     <div id="levelPill">NIVÅ 1</div>
     <div id="progressWrap"><div id="progressFill"></div></div>
@@ -1751,6 +1752,7 @@ body.dwp #levelsOv .level-world-tab.locked{background:linear-gradient(170deg,#1e
       <div class="tiny" id="saveMsg" role="status" style="margin-top:4px;"></div>
       <div class="neon" data-i18n="settings_feel" style="margin-top:12px;">Känsla</div>
       <button class="btn secondary" id="hapticsBtn" data-i18n="settings_haptics_on" style="min-height:44px;">Haptik på</button>
+        <button class="btn secondary" id="ghostBtn" data-i18n="settings_ghost_on" style="min-height:44px;">Spökfågel på</button>
       <button class="btn secondary" id="contrastBtn" data-i18n="settings_contrast_off" style="min-height:44px;">Tydligare typ</button>
       <button class="btn secondary" id="guidesBtn" data-i18n="settings_guides_off" style="min-height:44px;">Hjälplinjer av</button>
       <div class="neon" data-i18n="settings_privacy" style="margin-top:12px;">Integritet</div>
@@ -1842,6 +1844,7 @@ body.dwp #levelsOv .level-world-tab.locked{background:linear-gradient(170deg,#1e
         <button class="btn secondary" id="pauseRestartBtn" data-i18n="restart_btn">↻ Starta om</button>
         <button class="btn secondary" id="pauseMenuBtn" data-i18n="menu_btn">Meny</button>
       </div>
+      <button class="btn secondary" id="pauseGhostBtn" data-i18n="settings_ghost_on" style="min-height:40px;margin-top:6px;">Spökfågel på</button>
     </div>
   </div>
 
@@ -1923,6 +1926,8 @@ body.dwp #levelsOv .level-world-tab.locked{background:linear-gradient(170deg,#1e
         <button class="btn secondary" id="clearRetryBtn">↻ Spela igen</button>
         <button class="btn secondary" id="clearWorldsBtn" data-i18n="worlds_btn">▦ Nivåer</button>
       </div>
+      <button class="btn secondary" id="clearChallengeBtn" data-i18n="challenge_share_btn" style="min-height:44px;">Utmana en vän</button>
+      <div class="tiny" id="clearChallengeStatus" hidden role="status"></div>
       <button class="btn secondary" id="clearMenuBtn" data-i18n="clear_menu">Meny</button>
     </div>
   </div>

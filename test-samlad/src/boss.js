@@ -9,9 +9,13 @@ const Bridge = window.DipwingBossBridge;
 const Data = window.DipwingBossData;
 if (!Bridge || !Data || !window.DipwingSim) return;
 const Sim = window.DipwingSim;
-const BOSS_ID = "almor";
-const BOSS_DEF = Data.getBoss ? Data.getBoss(BOSS_ID) : null;
-const BossData = BOSS_DEF ? BOSS_DEF.data : Data.ALMOR;
+let BOSS_ID = "almor";
+let BOSS_DEF = Data.getBoss ? Data.getBoss(BOSS_ID) : null;
+let BossData = BOSS_DEF ? BOSS_DEF.data : Data.ALMOR;
+const BOSS_PROGRESS_KEY = "pfb_boss_progress_v1";
+function readAllBossProgress() { const d = safeJson(BOSS_PROGRESS_KEY, {}); return d && typeof d === "object" ? d : {}; }
+function writeAllBossProgress(d) { safeSet(BOSS_PROGRESS_KEY, JSON.stringify(d)); }
+function selectBoss(id) { const d = Data.getBoss ? Data.getBoss(id || "almor") : null; BOSS_ID = d ? d.id : "almor"; BOSS_DEF = d; BossData = d ? d.data : Data.ALMOR; }
 const Stars = window.DipwingStars || null;
 const STORE_KEY = "pfb_level_id_save_v1";
 const MIGRATION_KEY = "pfb_level_id_migration_v1";
@@ -316,8 +320,11 @@ const Boss = {
     }
     return errors;
   },
-  start(seed, forcePreview) {
-    if ((!forcePreview && !w1NormalComplete()) || this.active) return false;
+  start(seed, forcePreview, bossId) {
+    selectBoss(bossId || "almor");
+    this.bossId = BOSS_ID;
+    if (Bridge.setWorld && BossData.worldKey) { try { Bridge.setWorld(BossData.worldKey); } catch (e) {} }
+    if ((!forcePreview && BOSS_ID === "almor" && !w1NormalComplete()) || this.active) return false;
     const vSeed = Number.isFinite(seed) ? (seed >>> 0) : null;
     this.seed = vSeed != null ? vSeed : (((Date.now() >>> 0) ^ ((readBossSave().attempts || 0) * 2654435761)) >>> 0);
     const errors = this.validateAll(this.seed);
@@ -396,7 +403,7 @@ const Boss = {
       this.collectWeakPoints(this.phaseT);
       this.syncBird();
       if (result.hit) { this.onDeath(); break; }
-      if (this.phaseT >= this.phaseEnd) { this.breakT = BossData.rules.phaseBreak; try { AudioFX.play("bossHit"); } catch (e) {} break; }
+      if (this.phaseT >= this.phaseEnd) { this.breakT = BossData.rules.phaseBreak; try { AudioFX.play("bossHit"); if (window.GapsHaptics) GapsHaptics.play("bossHit"); } catch (e) {} break; }
     }
     window.DipwingBossView = this.makeView();
   },
@@ -421,7 +428,7 @@ const Boss = {
       const b = this.sim.bird, dx = b.x - x, dy = b.y - ring.y;
       if (dx * dx + dy * dy <= 26 * 26) {
         ring.collected = true; this.collected.push({ phase: this.phase, order: ring.order, at: t });
-        try { AudioFX.play("bossHit"); } catch (e) {}
+        try { AudioFX.play("bossHit"); if (window.GapsHaptics) GapsHaptics.play("bossHit"); } catch (e) {}
         if (this.phase === 3) {
           const expected = BossData.weakPoints.phase3Sequence;
           if (ring.order === expected[this.secretSequenceIndex]) this.secretSequenceIndex++;
@@ -433,7 +440,7 @@ const Boss = {
   },
   onDeath() {
     const idx = this.phase - 1; this.deaths[idx]++;
-    try { AudioFX.play("bossHit"); } catch (e) {}
+    try { AudioFX.play("bossHit"); if (window.GapsHaptics) GapsHaptics.play("bossHit"); } catch (e) {}
     Data.checkpointAfterDeath(this.phase, this.deaths[idx]);
     // Boss deaths restart the same phase immediately. There is no continue and no
     // alternate difficulty path; every victory must be earned on the normal script.
@@ -444,6 +451,12 @@ const Boss = {
   win() {
     this.finished = true; this.won = true; this.phase = 3;
     const flawless = this.deaths.every(n => n === 0);
+    const allProg = readAllBossProgress();
+    const prevProg = allProg[BOSS_ID] || {};
+    allProg[BOSS_ID] = { beaten: true, beatenAt: prevProg.beatenAt || new Date().toISOString(), flawless: !!(prevProg.flawless || flawless), clears: (prevProg.clears || 0) + 1 };
+    writeAllBossProgress(allProg);
+    const unlockedRewards = (Data.rewardsForBoss ? Data.rewardsForBoss(BOSS_ID) : []);
+    for (const rw of unlockedRewards) { if (Bridge.grantBossReward) Bridge.grantBossReward(rw.slot, rw.id); }
     const prev = readBossSave();
     const save = Object.assign({}, prev, {
       version: 1, beaten: true, trophy: true, museumItem: "almor-pearl-shell", pearlTrail: true,
@@ -465,7 +478,8 @@ const Boss = {
       el = document.createElement("div"); el.id = "dwBossResult"; document.body.appendChild(el);
     }
     el.innerHTML = `<div class="dw-result-card" role="dialog" aria-modal="true"><div style="font-size:38px">🏆</div><h2>${txt("Tidvattenvän", "Friend of the Tide")}</h2>
-      <p>${txt("Ålmor har lugnat sjön. En trofé och ett museiföremål har lagts till.", "Ålmor has calmed the lake. A trophy and museum item have been added.")}</p>
+      <p>${txt(BossData.name + " (" + BossData.epithet + ") besegrad!", BossData.name + " (" + BossData.epithet + ") defeated!")}</p>
+      ${unlockedRewards.length ? "<p><b>" + txt("Upplåst kosmetiskt boss-set:", "Unlocked cosmetic boss set:") + "</b> " + unlockedRewards.map(r => txt(r.nameSv, r.nameEn)).join(" + ") + "</p>" : ""}
       <p>${save.masterCrown ? txt("👑 Master Crown + pärlspår upplåst.", "👑 Master Crown + pearl trail unlocked.") : txt("Pärlspår upplåst. Master Crown kräver en seger utan dödsfall.", "Pearl trail unlocked. Master Crown requires a flawless win without deaths.")}</p>
       <p>${save.h2SecretHook ? txt("Ett särskilt ljusmönster har registrerats.", "A special light sequence has been recorded.") : txt("Museet har en anteckning om ett ännu olöst ljusmönster.", "The museum notes an unresolved light sequence.")}</p>
       <button type="button" id="dwResultMap">${txt("Till världskartan", "Back to world map")}</button><button type="button" id="dwResultRetry">${txt("Flyg Ålmor igen", "Fight Ålmor again")}</button></div>`;
@@ -530,14 +544,16 @@ const Boss = {
     if (!window.__R3D || !window.__R3D.active) this.drawFallbackEel(ctx, t);
     // Stable HUD, no colour-only cues: phase count, text labels and patterned warning contours.
     ctx.fillStyle = "rgba(13,31,48,.82)"; ctx.strokeStyle = "#d7f1df"; ctx.lineWidth = 2;
-    roundRect(ctx, 14, 16, 250, 61, 13); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#f5fff2"; ctx.font = "900 15px Nunito,system-ui,sans-serif";
-    ctx.fillText("ÅLMOR · " + txt("TIDVATTENVÄKTAREN", "TIDEKEEPER"), 27, 40);
+    roundRect(ctx, 14, 16, 274, 61, 13); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#f5fff2"; ctx.font = "900 14.5px Nunito,system-ui,sans-serif";
+    const hudName = (BOSS_DEF && BOSS_DEF.name ? BOSS_DEF.name : "Ålmor").toUpperCase();
+    const hudEp = (BOSS_DEF && BOSS_DEF.epithet ? BOSS_DEF.epithet : txt("Tidvattenväktaren", "Tidekeeper")).toUpperCase();
+    ctx.fillText(hudName + " · " + hudEp, 26, 40);
     ctx.font = "800 11px Nunito,system-ui,sans-serif"; ctx.fillStyle = "#b9e5d3";
-    ctx.fillText(txt("FAS", "PHASE") + " " + this.phase + "/3  ·  " + txt(BossData.phases[this.phase - 1].title, BossData.phases[this.phase - 1].titleEn), 27, 62);
+    ctx.fillText(txt("FAS", "PHASE") + " " + this.phase + "/" + BossData.phases.length + "  ·  " + txt(BossData.phases[this.phase - 1].title, BossData.phases[this.phase - 1].titleEn), 26, 62);
     const phaseCollected = this.collected.filter(x => x.phase === this.phase).length;
     for (let i = 0; i < 3; i++) {
-      ctx.beginPath(); ctx.arc(222 + i * 15, 55, 5, 0, Math.PI * 2);
+      ctx.beginPath(); ctx.arc(244 + i * 15, 55, 5, 0, Math.PI * 2);
       ctx.fillStyle = i < phaseCollected ? "#ffd76a" : "rgba(255,255,255,.22)"; ctx.fill();
       ctx.strokeStyle = "#fff2bd"; ctx.stroke();
     }
@@ -607,7 +623,10 @@ try { new MutationObserver(() => { Boss.refreshTexts(); if (Boss.mapModal && !Bo
 window.DipwingBoss = Boss;
 window.DipwingBossView = { active: false, phase: 1, t: 0, hazards: [], tide: false };
 // Local unpublished preview switch for visual review; no URL or server dependency.
-try { if (new URLSearchParams(location.search).get("boss-preview") === "1" && window.GAME_BUILD && GAME_BUILD.testHooks === true) { // 7a (B18): test builds only
-  setTimeout(() => { Boss.start(20261123, true); }, 500);
+Boss.isBeaten = function(id) { const p = readAllBossProgress(); return !!(p[id || "almor"] && p[id || "almor"].beaten) || (id === "almor" && !!readBossSave().beaten); };
+Boss.beatenIds = function() { const p = readAllBossProgress(); const out = Object.keys(p).filter(k => p[k] && p[k].beaten); if (readBossSave().beaten && !out.includes("almor")) out.push("almor"); return out; };
+try { const bp = new URLSearchParams(location.search).get("boss-preview"); if (bp && window.GAME_BUILD && GAME_BUILD.testHooks === true) {
+  const id = (bp === "1" || bp === "true") ? "almor" : bp;
+  setTimeout(() => { Boss.start(20261123, true, id); }, 450);
 } } catch (e) {}
 })();

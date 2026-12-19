@@ -307,17 +307,17 @@ const OBSTACLES = {
         c.setLineDash([10, 8]);
         c.stroke();
         c.setLineDash([]);
-      }
-      if (dir !== 0) {
-        const cx = ob.x + ob.w / 2;
-        const ay = dir > 0 ? ob.gapY + ob.gap / 2 + 24 : ob.gapY - ob.gap / 2 - 24;
-        c.globalAlpha = 0.9;
-        c.fillStyle = "#ffe27a";
-        c.strokeStyle = "#2b2118"; c.lineWidth = 2;
-        c.beginPath();
-        if (dir > 0) { c.moveTo(cx - 9, ay - 8); c.lineTo(cx + 9, ay - 8); c.lineTo(cx, ay + 2); }
-        else { c.moveTo(cx - 9, ay + 8); c.lineTo(cx + 9, ay + 8); c.lineTo(cx, ay - 2); }
-        c.closePath(); c.fill(); c.stroke();
+        if (dir !== 0) {
+          const cx = ob.x + ob.w / 2;
+          const ay = dir > 0 ? ob.gapY + ob.gap / 2 + 24 : ob.gapY - ob.gap / 2 - 24;
+          c.globalAlpha = 0.9;
+          c.fillStyle = "#ffe27a";
+          c.strokeStyle = "#2b2118"; c.lineWidth = 2;
+          c.beginPath();
+          if (dir > 0) { c.moveTo(cx - 9, ay - 8); c.lineTo(cx + 9, ay - 8); c.lineTo(cx, ay + 2); }
+          else { c.moveTo(cx - 9, ay + 8); c.lineTo(cx + 9, ay + 8); c.lineTo(cx, ay - 2); }
+          c.closePath(); c.fill(); c.stroke();
+        }
       }
       c.restore();
     }
@@ -368,73 +368,52 @@ const OBSTACLES = {
     }
   },
 
-  /* ---- 4. Vindtunnel (vertikal zon som påverkar fysik) ---- */
+  /* ---- 4. Vindzon (Audit 1.0: inga solida pelare – ren, tydlig upp- eller nedvind) ---- */
   wind: {
-    name: NAMES.wind, intro: INTRO.wind, timing: false, w: 120,
+    name: NAMES.wind, intro: INTRO.wind, timing: false, w: 170,
     spawn(R, S, x, gapY) {
       const lv = difflv(S);
       const dir = R.chance(0.5) ? -1 : 1; // -1 = uppvind, +1 = nedvind
-      const frac = Math.min(0.45, 0.26 + lv * 0.012);
-      return { fam: "wind", x, w: 120, gapY, gap: S.cfg.gap + 20,
+      const frac = Math.min(0.56, 0.34 + lv * 0.014);
+      return { fam: "wind", x, w: 170, gapY, gap: S.cfg.gap + 20,
         passed: false, ph: R.range(0, TAU), t: 0,
         accel: dir * frac * 1500, dir };
     },
     update(ob, dt) { ob.t += dt; },
-    collide(ob, bx, by, br) { return corridorHit(ob, bx, by, br); }, // grind + vindknuff (dödar aldrig direkt UTANFÖR grind — men grinden kräver passage)
+    collide(ob, bx, by, br) { return false; }, // Audit 1.0: ren vindzon utan solida pelare (knuffar via sim-core.windAccel)
     draw(c, ob, S) {
-      window.FX.drawGate(c, ob, S);
       const gy = S.H - S.groundH;
-      const F = window.FX;
-      // metallstolpar med bultar
-      for (const px of [ob.x - 6, ob.x + ob.w - 4]) {
-        const g = c.createLinearGradient(px, 0, px + 10, 0);
-        g.addColorStop(0, "#5d7186"); g.addColorStop(0.5, "#aebfd0"); g.addColorStop(1, "#3d4c5c");
-        c.fillStyle = g;
-        c.fillRect(px, 40, 10, gy - 40);
-        c.fillStyle = "#2b2118";
-        c.fillRect(px, 40, 10, 3); c.fillRect(px, gy - 3, 10, 3);
-        c.fillStyle = "rgba(255,255,255,0.5)";
-        c.fillRect(px + 2, 44, 2, gy - 48);
-      }
-      // vimplar som vajar i vindriktningen
-      for (const [fx, fy] of [[ob.x - 1, 52], [ob.x + ob.w - 9, 52]]) {
-        const wave = Math.sin(S.time * 9 + ob.ph + fx) * 4;
-        c.save();
-        c.fillStyle = S.world.pipe[1];
-        c.strokeStyle = "#2b2118"; c.lineWidth = 1.5;
-        c.beginPath();
-        if (ob.dir < 0) { // uppvind: vimpeln pekar upp
-          c.moveTo(fx, fy + 12); c.quadraticCurveTo(fx + 10, fy + 8 + wave, fx + 19, fy + 2 + wave);
-          c.lineTo(fx + 10, fy + 1); c.quadraticCurveTo(fx + 5, fy + 6, fx, fy + 8);
-        } else { // nedvind: vimpeln pekar ner
-          c.moveTo(fx, fy); c.quadraticCurveTo(fx + 10, fy + 4 + wave, fx + 19, fy + 10 + wave);
-          c.lineTo(fx + 10, fy + 11); c.quadraticCurveTo(fx + 5, fy + 6, fx, fy + 4);
-        }
-        c.closePath(); c.fill(); c.stroke();
-        c.restore();
-      }
-      // strömmar (mörk underlag + mättad färg = läsbart mot alla himlar)
-      const streamCol = WIND_RULES_ON ? (ob.dir < 0 ? "#3fd9a8" : "#f2a33a") : (ob.dir < 0 ? "#3fa9e0" : "#ef7d23"); // windRules: thermal colours (mint lift / amber push)
+      const up = ob.dir < 0;
+      const col = up ? "#3fd9a8" : "#f2a33a";
+      const glow = up ? "rgba(63,217,168,0.16)" : "rgba(242,163,58,0.16)";
       c.save();
+      const bg = c.createLinearGradient(ob.x, 0, ob.x + ob.w, 0);
+      bg.addColorStop(0, "rgba(0,0,0,0)"); bg.addColorStop(0.18, glow); bg.addColorStop(0.82, glow); bg.addColorStop(1, "rgba(0,0,0,0)");
+      c.fillStyle = bg; c.fillRect(ob.x, 30, ob.w, gy - 30);
+      c.fillStyle = col; c.globalAlpha = 0.55;
+      if (up) {
+        c.beginPath(); c.ellipse(ob.x + ob.w / 2, gy - 4, ob.w * 0.42, 8, 0, 0, TAU); c.fill();
+      } else {
+        c.beginPath(); c.ellipse(ob.x + ob.w / 2, 46, ob.w * 0.42, 10, 0, 0, TAU); c.fill();
+      }
       c.lineCap = "round";
-      const n = 5;
+      const n = 6;
       for (let i = 0; i < n; i++) {
-        const lx = ob.x + 12 + (i / (n - 1)) * (ob.w - 24);
-        const flow = (S.time * (140 + i * 22) + ob.ph * 60) % (gy - 80);
-        const y = ob.dir < 0 ? gy - 40 - flow : 60 + flow;
-        const a = 0.45 + 0.4 * (1 - Math.abs(y - gy / 2) / (gy / 2));
-        const drawArrow = () => {
-          c.beginPath();
-          if (ob.dir < 0) { c.moveTo(lx, y + 22); c.lineTo(lx, y - 6); c.moveTo(lx - 5, y + 2); c.lineTo(lx, y - 6); c.lineTo(lx + 5, y + 2); }
-          else { c.moveTo(lx, y - 22); c.lineTo(lx, y + 6); c.moveTo(lx - 5, y - 2); c.lineTo(lx, y + 6); c.lineTo(lx + 5, y - 2); }
-          c.stroke();
-        };
-        c.globalAlpha = a * 0.55; c.strokeStyle = "#2b2118"; c.lineWidth = 6;
-        drawArrow();
-        c.globalAlpha = a; c.strokeStyle = streamCol; c.lineWidth = 3;
-        drawArrow();
-        c.globalAlpha = a; c.strokeStyle = "rgba(255,255,255,0.85)"; c.lineWidth = 1.2;
-        drawArrow();
+        const lx = ob.x + 18 + (i / (n - 1)) * (ob.w - 36);
+        const flow = (S.time * (165 + (i % 3) * 28) + ob.ph * 60 + i * 90) % (gy - 80);
+        const y = up ? gy - 40 - flow : 55 + flow;
+        const sway = Math.sin(S.time * 4 + i * 1.4 + y * 0.015) * 6;
+        const a = 0.35 + 0.5 * (1 - Math.abs(y - gy / 2) / (gy / 2));
+        c.globalAlpha = a; c.strokeStyle = col; c.lineWidth = 3.2;
+        c.beginPath();
+        c.moveTo(lx + sway, up ? y + 26 : y - 26);
+        c.quadraticCurveTo(lx - sway, y, lx + sway * 0.5, up ? y - 10 : y + 10);
+        c.stroke();
+        c.globalAlpha = a * 0.9; c.strokeStyle = "rgba(255,255,255,0.85)"; c.lineWidth = 1.4;
+        c.beginPath();
+        if (up) { c.moveTo(lx + sway * 0.5 - 5, y - 3); c.lineTo(lx + sway * 0.5, y - 11); c.lineTo(lx + sway * 0.5 + 5, y - 3); }
+        else { c.moveTo(lx + sway * 0.5 - 5, y + 3); c.lineTo(lx + sway * 0.5, y + 11); c.lineTo(lx + sway * 0.5 + 5, y + 3); }
+        c.stroke();
       }
       c.restore();
     }
@@ -845,7 +824,7 @@ const OBSTACLES = {
     },
     collide(ob, bx, by, br) { return false; }, // zone only pushes; never a solid hit
     draw(c, ob, S) {
-      window.FX.drawGate(c, ob, S); // framing posts only (no solid hit in the sim)
+      // Audit 1.0: no fake gate pillars on non-solid gust zones
       const gy = S.H - S.groundH;
       const col = ob.dir < 0 ? "#3fd9a8" : "#f2a33a";
       const a = ob.active ? 0.28 : ob.warnOn ? 0.16 + 0.14 * Math.abs(Math.sin((S.time || 0) * 10)) : 0.07;

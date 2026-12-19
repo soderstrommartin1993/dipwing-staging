@@ -187,11 +187,170 @@ function bladeGeo() {
   return merge(out);
 }
 function bridgeGeo() {
-  const wood = "#7A5A3A", rail = "#6A4A30";
+  // Arched stone bridge with stone parapets and piers
+  const st = "#9B968C", st2 = "#7E7A72", cap = "#B4AFA4";
   return merge([
-    boxp(28, 1.2, 10, 0, 0.6, 0, wood),
-    boxp(0.5, 4, 10, -13, 2.6, 0, rail), boxp(0.5, 4, 10, 13, 2.6, 0, rail),
-    boxp(28, 0.3, 0.4, 0, 4.4, 4.6, rail), boxp(28, 0.3, 0.4, 0, 4.4, -4.6, rail)
+    boxp(34, 2.4, 11, 0, 3.6, 0, st),
+    boxp(12, 2.2, 11.2, -13, 2.0, 0, st, 0, 0, 0.24),
+    boxp(12, 2.2, 11.2, 13, 2.0, 0, st, 0, 0, -0.24),
+    boxp(4.4, 5.2, 11.6, -15, 2.2, 0, st2), boxp(4.4, 5.2, 11.6, 15, 2.2, 0, st2),
+    boxp(34, 3.2, 1.3, 0, 5.8, 5.0, st), boxp(34, 3.2, 1.3, 0, 5.8, -5.0, st),
+    boxp(35, 0.8, 1.7, 0, 7.6, 5.0, cap), boxp(35, 0.8, 1.7, 0, 7.6, -5.0, cap)
+  ]);
+}
+function pastureChunk() {
+  // Wooden fenced pasture with grazing sheep and spotted cows (1 merged draw call)
+  const w = "#7E5A38", w2 = "#68482B", o = [];
+  for (let i = 0; i < 6; i++) {
+    const x = -25 + i * 10;
+    o.push(boxp(0.6, 4.4, 0.6, x, 2.2, 12, w), boxp(0.6, 4.4, 0.6, x, 2.2, -12, w));
+    if (i < 5) {
+      o.push(boxp(10.2, 0.45, 0.4, x + 5, 3.2, 12, w2), boxp(10.2, 0.45, 0.4, x + 5, 1.8, 12, w2));
+      o.push(boxp(10.2, 0.45, 0.4, x + 5, 3.2, -12, w2), boxp(10.2, 0.45, 0.4, x + 5, 1.8, -12, w2));
+    }
+  }
+  for (const sx of [-25, 25]) {
+    o.push(boxp(0.4, 0.45, 24, sx, 3.2, 0, w2), boxp(0.4, 0.45, 24, sx, 1.8, 0, w2));
+  }
+  const sheep = (x, z, yaw) => {
+    const g = [
+      part(new T.IcosahedronGeometry(1, 1), trs(0, 2.7, 0, 0, 0, 0, 2.5, 1.8, 1.7), "#F5F2EA"),
+      part(new T.IcosahedronGeometry(1, 0), trs(2.4, 2.3, 0, 0, 0, 0, 1.1, 0.9, 0.9), "#2C2826"),
+      boxp(0.45, 2.0, 0.45, -1.2, 1.0, 0.8, "#2C2826"), boxp(0.45, 2.0, 0.45, -1.2, 1.0, -0.8, "#2C2826"),
+      boxp(0.45, 2.0, 0.45, 1.2, 1.0, 0.8, "#2C2826"), boxp(0.45, 2.0, 0.45, 1.2, 1.0, -0.8, "#2C2826")
+    ];
+    const m = trs(x, 0, z, 0, yaw, 0); for (const p of g) p.applyMatrix4(m); return g;
+  };
+  const cow = (x, z, yaw, spot) => {
+    const g = [
+      boxp(6.4, 3.4, 3.0, 0, 4.1, 0, "#F4F0E8"),
+      boxp(2.4, 2.4, 3.15, -1.2, 4.4, 0, spot), boxp(2.0, 2.0, 3.15, 1.6, 3.7, 0, spot),
+      boxp(2.2, 2.0, 2.0, 4.0, 3.4, 0, "#E8DFD2", 0, 0, -0.35),
+      boxp(0.35, 0.9, 0.35, 3.8, 4.7, 0.8, "#D4C6A8"), boxp(0.35, 0.9, 0.35, 3.8, 4.7, -0.8, "#D4C6A8"),
+      boxp(0.65, 2.6, 0.65, -2.3, 1.3, 1.0, "#3A302A"), boxp(0.65, 2.6, 0.65, -2.3, 1.3, -1.0, "#3A302A"),
+      boxp(0.65, 2.6, 0.65, 2.2, 1.3, 1.0, "#3A302A"), boxp(0.65, 2.6, 0.65, 2.2, 1.3, -1.0, "#3A302A")
+    ];
+    const m = trs(x, 0, z, 0, yaw, 0); for (const p of g) p.applyMatrix4(m); return g;
+  };
+  o.push(...sheep(-15, 4, 0.4), ...sheep(-6, -3, -0.8), ...sheep(3, 5, 2.1));
+  o.push(...cow(13, -2, -0.5, "#6A4228"), ...cow(-10, -5, 1.1, "#3A2C26"));
+  return merge(o);
+}
+function jungleHutChunk() {
+  // Stilted tropical jungle hut with warm conical thatched roof & ladder
+  const post = "#6B4828", wall = "#B88C54", thatch = "#D4A858", thatch2 = "#BA8C40", door = "#3A2414";
+  const hut = (x, z, s, yaw) => {
+    const g = [
+      boxp(0.9 * s, 6 * s, 0.9 * s, -5 * s, 3 * s, 4 * s, post), boxp(0.9 * s, 6 * s, 0.9 * s, 5 * s, 3 * s, 4 * s, post),
+      boxp(0.9 * s, 6 * s, 0.9 * s, -5 * s, 3 * s, -4 * s, post), boxp(0.9 * s, 6 * s, 0.9 * s, 5 * s, 3 * s, -4 * s, post),
+      boxp(13 * s, 0.9 * s, 11 * s, 0, 5.8 * s, 0, post),
+      boxp(10.5 * s, 7.5 * s, 9 * s, 0, 9.8 * s, 0, wall),
+      boxp(2.4 * s, 5.2 * s, 0.4 * s, 0, 8.6 * s, 4.6 * s, door),
+      part(new T.ConeGeometry(9.6 * s, 8.2 * s, 8), trs(0, 17.2 * s, 0), thatch),
+      part(new T.ConeGeometry(10.6 * s, 2.6 * s, 8), trs(0, 13.8 * s, 0), thatch2),
+      boxp(0.45 * s, 7 * s, 0.45 * s, -1.2 * s, 3.0 * s, 6.2 * s, post, -0.35, 0, 0),
+      boxp(0.45 * s, 7 * s, 0.45 * s, 1.2 * s, 3.0 * s, 6.2 * s, post, -0.35, 0, 0)
+    ];
+    const m = trs(x, 0, z, 0, yaw, 0); for (const p of g) p.applyMatrix4(m); return g;
+  };
+  return merge([...hut(-12, 2, 1.15, 0.2), ...hut(16, -5, 0.92, -0.25)]);
+}
+function bambooBridgeGeo() {
+  // Arched bamboo footbridge with lashed corner posts and handrails
+  const b1 = "#C8A654", b2 = "#A68438", rope = "#6A5030", o = [];
+  for (let i = -5; i <= 5; i++) {
+    const u = i / 5, y = 4.6 - u * u * 3.2;
+    o.push(boxp(2.5, 0.7, 9.2, i * 2.9, y, 0, i % 2 ? b1 : b2, 0, 0, -u * 0.24));
+  }
+  for (const sx of [-15, -5, 5, 15]) {
+    const u = sx / 15, y = 4.6 - u * u * 3.2;
+    o.push(boxp(0.65, 6.4, 0.65, sx, y + 2.2, 4.4, b2), boxp(0.65, 6.4, 0.65, sx, y + 2.2, -4.4, b2));
+  }
+  o.push(boxp(31, 0.45, 0.45, 0, 7.6, 4.4, rope), boxp(31, 0.45, 0.45, 0, 7.6, -4.4, rope));
+  return merge(o);
+}
+function cliffVillageChunk() {
+  // Terraced coastal cliffside village with warm dusk stucco walls & terracotta roofs
+  const rock = "#3A283E", rock2 = "#4B334D", roof = "#7E3A3C", roof2 = "#964844", wood = "#342028";
+  const o = [
+    boxp(66, 10, 26, 0, 5, -4, rock), boxp(46, 16, 20, -6, 8, -8, rock2), boxp(28, 22, 16, 10, 11, -10, rock)
+  ];
+  const house = (x, y, z, w, h, d, wall, rf, yaw) => {
+    const g = [
+      boxp(w, h, d, 0, h * 0.5, 0, wall),
+      ...roofPair(w, d, h, rf, 1.0),
+      boxp(2.2, 4.4, 0.35, 0, 2.2, d * 0.5 + 0.15, wood)
+    ];
+    const m = trs(x, y, z, 0, yaw, 0); for (const p of g) p.applyMatrix4(m); return g;
+  };
+  o.push(...house(-22, 10, 2, 14, 10, 10, "#C98B6E", roof, 0.12));
+  o.push(...house(-4, 16, -4, 16, 12, 11, "#D8A27E", roof2, -0.08));
+  o.push(...house(14, 22, -8, 15, 13, 10, "#BA7E6A", roof, 0.15));
+  o.push(...house(26, 10, 4, 13, 9, 10, "#CF9676", roof2, -0.18));
+  return merge(o);
+}
+function sunsetLighthouseGeo() {
+  const rock = "#3A283E", white = "#F0DFC8", band = "#B84C44", dark = "#2A1C2C", glow = "#FFE498";
+  return merge([
+    part(new T.CylinderGeometry(10, 14, 8, 8), trs(0, 4, 0), rock),
+    part(new T.CylinderGeometry(4.2, 6.2, 34, 10), trs(0, 25, 0), white),
+    part(new T.CylinderGeometry(5.5, 5.8, 6.5, 10), trs(0, 16, 0), band),
+    part(new T.CylinderGeometry(4.7, 5.0, 6.5, 10), trs(0, 30, 0), band),
+    part(new T.CylinderGeometry(5.4, 4.8, 2.2, 10), trs(0, 42.5, 0), dark),
+    part(new T.CylinderGeometry(3.6, 3.6, 6.2, 8), trs(0, 46.5, 0), glow),
+    part(new T.ConeGeometry(4.8, 5.5, 8), trs(0, 52.2, 0), band)
+  ]);
+}
+function iceBlockChunk() {
+  // Faceted glacial frost/ice crystal formations
+  const c1 = "#B8E8FF", c2 = "#E4F6FF", c3 = "#8CCCE8";
+  return merge([
+    part(new T.ConeGeometry(5.5, 16, 5), trs(0, 8, 0, 0.08, 0.2, -0.06), c1),
+    part(new T.ConeGeometry(4.2, 12, 5), trs(-6.2, 5.5, 2.2, -0.1, 0.7, 0.28), c2),
+    part(new T.ConeGeometry(3.8, 10.5, 5), trs(5.8, 5.0, -1.8, 0.14, 1.3, -0.24), c3),
+    part(new T.IcosahedronGeometry(1, 0), trs(0, 2.2, 2.5, 0, 0.5, 0, 7.5, 2.8, 5.2), c2)
+  ]);
+}
+function reindeerHerdGeo() {
+  const deer = (x, z, yaw, s) => {
+    const body = "#7A5840", chest = "#D8CFC4", leg = "#4E3828", ant = "#C8B498";
+    const g = [
+      part(new T.IcosahedronGeometry(1, 1), trs(0, 6.8, 0, 0, 0, 0, 5.2, 2.5, 2.2), body),
+      part(new T.IcosahedronGeometry(1, 0), trs(3.8, 7.8, 0, 0, 0, 0, 2.2, 2.0, 1.8), chest),
+      part(new T.CylinderGeometry(0.9, 1.1, 4.4, 5), trs(5.2, 9.8, 0, 0, 0, -0.42), body),
+      part(new T.IcosahedronGeometry(1, 0), trs(7.0, 11.4, 0, 0, 0, 0, 1.8, 1.2, 1.1), body),
+      part(new T.ConeGeometry(0.38, 4.2, 4), trs(6.2, 13.8, 1.0, 0.35, 0, -0.25), ant),
+      part(new T.ConeGeometry(0.38, 4.2, 4), trs(6.2, 13.8, -1.0, -0.35, 0, -0.25), ant),
+      boxp(0.55, 5.4, 0.55, -3.2, 2.7, 1.0, leg), boxp(0.55, 5.4, 0.55, -3.2, 2.7, -1.0, leg),
+      boxp(0.55, 5.4, 0.55, 3.0, 2.7, 1.0, leg), boxp(0.55, 5.4, 0.55, 3.0, 2.7, -1.0, leg)
+    ];
+    const m = trs(x, 0, z, 0, yaw, 0, s, s, s); for (const p of g) p.applyMatrix4(m); return g;
+  };
+  return merge([...deer(-10, 3, 0.35, 1.05), ...deer(6, -3, -0.45, 0.92), ...deer(16, 4, 2.6, 0.78)]);
+}
+function wizardTowerGeo() {
+  const st = "#7A68B8", st2 = "#6452A4", roof = "#3E2678", trim = "#9AF6FF", win = "#FFF0A0";
+  return merge([
+    part(new T.CylinderGeometry(6.2, 8.2, 26, 8), trs(0, 13, 0), st),
+    part(new T.CylinderGeometry(7.6, 6.6, 6.0, 8), trs(0, 28, 0), st2),
+    part(new T.ConeGeometry(9.2, 18, 8), trs(0.9, 39.5, 0, 0, 0, -0.1), roof),
+    part(new T.IcosahedronGeometry(1, 0), trs(2.2, 49.5, 0, 0, 0, 0, 2.4), trim),
+    ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i / 8 * 6.28; return boxp(2.6, 1.1, 1.1, Math.cos(a) * 10.5, 34 + Math.sin(a) * 1.6, Math.sin(a) * 10.5, trim, 0, -a, 0.15); }),
+    boxp(3.0, 5.2, 0.8, 0, 16, 7.3, win), boxp(2.4, 4.0, 0.8, -4.0, 27.5, 6.2, trim), boxp(2.4, 4.0, 0.8, 4.0, 27.5, 6.2, win)
+  ]);
+}
+function floatingCrystalGeo() {
+  return merge([
+    part(new T.ConeGeometry(3.8, 12, 5), trs(0, 6, 0), "#8CF0FF"),
+    part(new T.ConeGeometry(3.8, 8, 5), trs(0, -4, 0, Math.PI, 0, 0), "#B48CFF"),
+    part(new T.ConeGeometry(2.0, 7, 4), trs(4.2, 2.5, 1.2, 0.2, 0, -0.35), "#FF8EE4"),
+    part(new T.ConeGeometry(1.8, 6, 4), trs(-3.8, 1.8, -1.0, -0.2, 0, 0.35), "#D8FAFF")
+  ]);
+}
+function wispGeo() {
+  return merge([
+    part(new T.IcosahedronGeometry(1, 1), trs(0, 0, 0, 0, 0, 0, 3.2, 3.2, 3.2), "#A8F6FF"),
+    part(new T.ConeGeometry(2.2, 6.5, 5), trs(0, -4.2, 0, Math.PI, 0, 0), "#D69CFF")
   ]);
 }
 function winQuad() { return boxp(2.3, 2.3, 0.28, 0, 0, 0, "#FFE7A0"); }
@@ -211,7 +370,9 @@ function cabinChunk() {
       boxp(18 * s, 0.8 * s, 8 * s, 0, 11.2 * s, 3.2 * s, roof, 0.7, 0, 0),
       boxp(18 * s, 0.8 * s, 8 * s, 0, 11.2 * s, -3.2 * s, roof, -0.7, 0, 0),
       boxp(1.6 * s, 3.6 * s, 1.6 * s, 4 * s, 14 * s, 2 * s, chim),
-      boxp(2.4 * s, 5 * s, 0.3, 0, 2.6 * s, 6.1 * s, wood)
+      boxp(2.4 * s, 5 * s, 0.3, 0, 2.6 * s, 6.1 * s, wood),
+      boxp(2.8 * s, 2.8 * s, 0.35, -4.4 * s, 6.0 * s, 6.15 * s, "#FFD268"),
+      boxp(2.8 * s, 2.8 * s, 0.35, 4.4 * s, 6.0 * s, 6.15 * s, "#FFD268")
     ];
     const m = trs(x, 0, z, 0, yaw, 0); for (const p of g) p.applyMatrix4(m); return g;
   };
@@ -576,6 +737,7 @@ function buildMeadow(R) {
   W.farmA = { m: inst(farmChunkA(), M.vc, 6, G), items: [] };
   W.farmB = { m: inst(farmChunkB(), M.vc, 5, G), items: [] };
   W.village = { m: inst(villageChunk(), M.vc, 4, G), items: [] };
+  W.pasture = { m: inst(pastureChunk(), M.vc, 4, G), items: [] };
   W.church = new T.Mesh(churchGeo(), M.vc); G.add(W.church);
   W.mill = new T.Group(); G.add(W.mill);
   W.mill.add(new T.Mesh(millBodyGeo(), M.vc));
@@ -590,7 +752,7 @@ function buildMeadow(R) {
   W.smoke = inst(new T.PlaneGeometry(1, 1), M.smoke, 16, G); W.smokeItems = [];
   W.fish = inst(fishGeo(), M.vc, 4, G); W.fishItems = [];
   W.winItems = [];
-  for (const m of [W.farmA.m, W.farmB.m, W.village.m, W.fish, W.smoke]) guardAdd(m);
+  for (const m of [W.farmA.m, W.farmB.m, W.village.m, W.pasture.m, W.fish, W.smoke]) guardAdd(m);
   ENV.built.meadow = true;
 }
 
@@ -599,35 +761,37 @@ function restampMeadow(level, seed) {
   const h = hash("env:meadow:" + level + ":" + ((seed || 0) >>> 0));
   if (ENV.stamp.meadow === h) return; ENV.stamp.meadow = h;
   const rnd = lcg(h);
-  const open = 200 + rnd() * 80;
-  // Mid-far farmsteads only — nothing tall in the flight band (d < 1100).
+  const open = 60 + rnd() * 60;
+  // Midground cottages, red barns, pastures with livestock, stone bridge, and spinning windmill — cleanly spaced behind the play corridor
   W.farmA.items = [
-    { bx: open + 40, d: 1320 + rnd() * 80, s: 2.15 + rnd() * 0.25, r: (rnd() - 0.5) * 0.4, ph: rnd() * 6, c: rnd() },
-    { bx: open + 520, d: 1480 + rnd() * 120, s: 2.0 + rnd() * 0.3, r: rnd() * 6.28, ph: rnd() * 6, c: rnd() },
-    { bx: open - 400, d: 1600 + rnd() * 100, s: 2.2 + rnd() * 0.2, r: rnd() * 6.28, ph: rnd() * 6, c: rnd() }
+    { bx: open + 150, d: 1200 + rnd() * 60, s: 2.65 + rnd() * 0.2, r: (rnd() - 0.5) * 0.25, ph: rnd() * 6, c: rnd() },
+    { bx: open + 820, d: 1440 + rnd() * 90, s: 2.55 + rnd() * 0.25, r: (rnd() - 0.5) * 0.35, ph: rnd() * 6, c: rnd() },
+    { bx: open - 540, d: 1520 + rnd() * 80, s: 2.6 + rnd() * 0.2, r: (rnd() - 0.5) * 0.35, ph: rnd() * 6, c: rnd() }
   ];
   W.farmB.items = [
-    { bx: open + 220, d: 1400 + rnd() * 90, s: 1.95 + rnd() * 0.25, r: (rnd() - 0.5) * 0.3, ph: rnd() * 6, c: rnd() },
-    { bx: open + 800, d: 1680 + rnd() * 80, s: 2.05 + rnd() * 0.2, r: rnd() * 6.28, ph: rnd() * 6, c: rnd() }
+    { bx: open - 290, d: 1320 + rnd() * 70, s: 2.5 + rnd() * 0.2, r: (rnd() - 0.5) * 0.25, ph: rnd() * 6, c: rnd() },
+    { bx: open + 1240, d: 1580 + rnd() * 80, s: 2.5 + rnd() * 0.2, r: (rnd() - 0.5) * 0.35, ph: rnd() * 6, c: rnd() }
   ];
-  const millBx = open + 660 + (rnd() - 0.5) * 30;
-  const vx = millBx - 180, vd = 1580 + rnd() * 80;
+  W.pasture.items = [
+    { bx: open - 105, d: 860 + rnd() * 35, s: 2.65, r: 0.08, ph: rnd() * 6, c: 0.2 },
+    { bx: open + 520, d: 1020 + rnd() * 50, s: 2.55, r: -0.1, ph: rnd() * 6, c: 0.4 },
+    { bx: open - 720, d: 1040 + rnd() * 50, s: 2.45, r: 0.12, ph: rnd() * 6, c: 0.6 }
+  ];
+  const millBx = open + 170 + (rnd() - 0.5) * 20;
+  const vx = open + 520, vd = 1540 + rnd() * 60;
   W.village.items = [
-    { bx: vx, d: vd, s: 2.55 + rnd() * 0.15, r: (rnd() - 0.5) * 0.2, ph: rnd() * 6, c: rnd(), village: 1 },
-    { bx: vx + 200, d: vd + 50, s: 2.4 + rnd() * 0.15, r: rnd() * 6.28, ph: rnd() * 6, c: rnd(), village: 1 }
+    { bx: vx, d: vd, s: 2.95 + rnd() * 0.15, r: (rnd() - 0.5) * 0.2, ph: rnd() * 6, c: rnd(), village: 1 },
+    { bx: vx + 340, d: vd + 60, s: 2.8 + rnd() * 0.15, r: (rnd() - 0.5) * 0.25, ph: rnd() * 6, c: rnd(), village: 1 }
   ];
-  W.church.userData = { P: 4000, bx: vx - 90, d: 1780 + rnd() * 80 };
-  W.church.scale.setScalar(3.25);
-  // PRES (t277u): the mill stands in front of the mid grove (it used to sit at d≈2000, behind/among the trees and
-  // the waterfall) on the same 3600 period as the farmsteads, midway between farmA[1] and farmB[1] so it keeps its spacing.
-  // The mid-grove trees right around it are cleared (R3D_ENV.clearings → r3d-studio updateGV).
-  W.mill.userData = { P: 3600, bx: millBx, d: 1250 + rnd() * 40 };
-  W.mill.scale.setScalar(2.4);
-  W.streamG.userData = { P: 4000, bx: open + 40 };
-  W.streamG.rotation.y = (rnd() - 0.5) * 0.06;
-  W.bridge.position.set(40, 1.2, -720);
-  W.bridge.scale.setScalar(1.7);
-  W.bridge.rotation.y = 0.15;
+  W.church.userData = { P: 4000, bx: vx - 120, d: 1740 + rnd() * 60 };
+  W.church.scale.setScalar(3.4);
+  W.mill.userData = { P: 3600, bx: millBx, d: 1100 + rnd() * 35 };
+  W.mill.scale.setScalar(3.45);
+  W.streamG.userData = { P: 4000, bx: open + 80 };
+  W.streamG.rotation.y = (rnd() - 0.5) * 0.05;
+  W.bridge.position.set(16, 1.4, -640);
+  W.bridge.scale.setScalar(2.0);
+  W.bridge.rotation.y = 0.14;
   // windows + chimneys from chunk local offsets (approx)
   W.winItems = [];
   const addWins = (items, locals, span) => {
@@ -688,6 +852,7 @@ function updateMeadow(R, S, o) {
   placeInst(W.farmA, gy, camx, 3600, lo, fogCol);
   placeInst(W.farmB, gy, camx, 3600, lo, fogCol);
   placeInst(W.village, gy, camx, 4200, lo, fogCol);
+  placeInst(W.pasture, gy, camx, 3600, lo, fogCol);
   const placeG = (g) => {
     const x = wrapX(g.userData.bx, camx, g.userData.P || 4000);
     g.position.set(x, -gy, -g.userData.d); g.visible = true;
@@ -696,7 +861,7 @@ function updateMeadow(R, S, o) {
   W.streamG.position.set(wrapX(W.streamG.userData.bx, camx, W.streamG.userData.P), -gy + 3.6, -70);
   if (ENV.wtex) ENV.wtex.offset.y = o.rm ? 0 : (t * 0.14) % 1;
   if (W.streamGlint) { const gt = W.streamGlint.material.map; gt.offset.set(o.rm ? 0 : (t * 0.03) % 1, o.rm ? 0 : (t * 0.09) % 1); W.streamGlint.material.opacity = o.rm ? 0.4 : 0.42 + 0.16 * Math.sin(t * 2.3); W.streamGlint.visible = !lo; }
-  W.blades.rotation.z = o.rm ? 0.4 : t * 0.75;
+  W.blades.rotation.z = o.rm ? 0.4 : t * (0.75 + 1.05 * (ENV.streak || 0));
   placeWindows(W.winItems, W.windows, gy, camx, lo);
 
   const sm = W.smoke;
@@ -737,24 +902,36 @@ function buildWinter(R) {
   const M = mats(), G = new T.Group(); G.name = "envRich:winter"; R.bg.add(G); ENV.groups.winter = G;
   const W = ENV.winter = {};
   W.cabins = { m: inst(cabinChunk(), M.vc, 6, G), items: [] };
+  W.iceblocks = { m: inst(iceBlockChunk(), M.vc, 6, G), items: [] };
+  W.herd = { m: inst(reindeerHerdGeo(), M.vc, 4, G), items: [] };
   W.lake = new T.Mesh(frozenLakeGeo(), M.vc); G.add(W.lake);
   W.peaks = { m: inst(farPeakGeo(), M.vc, 6, G), items: [] };
   W.windows = inst(winQuad(), M.win.clone(), 28, G); ENV.winMats = ENV.winMats || []; ENV.winMats.push(W.windows.material);
   W.smoke = inst(new T.PlaneGeometry(1, 1), M.smoke, 14, G); W.smokeItems = []; W.winItems = [];
-  for (const m of [W.cabins.m, W.smoke]) guardAdd(m);
+  for (const m of [W.cabins.m, W.iceblocks.m, W.herd.m, W.smoke]) guardAdd(m);
   ENV.built.winter = true;
 }
 function restampWinter(level, seed) {
   const W = ENV.winter; if (!W) return;
   const h = hash("env:winter:" + level + ":" + ((seed || 0) >>> 0));
   if (ENV.stamp.winter === h) return; ENV.stamp.winter = h;
-  const rnd = lcg(h), open = 200 + rnd() * 80;
+  const rnd = lcg(h), open = 40 + rnd() * 60;
   W.cabins.items = [
-    { bx: open + 10, d: 1280 + rnd() * 60, s: 2.35 + rnd() * 0.2, r: (rnd() - 0.5) * 0.25, ph: rnd() * 6, c: rnd() },
-    { bx: open + 420, d: 1580 + rnd() * 120, s: 2.0 + rnd() * 0.2, r: rnd() * 6.28, ph: rnd() * 6, c: rnd() },
-    { bx: open - 280, d: 2100 + rnd() * 200, s: 2.2 + rnd() * 0.2, r: rnd() * 6.28, ph: rnd() * 6, c: rnd(), village: 1 }
+    { bx: open - 120, d: 1060 + rnd() * 50, s: 3.0 + rnd() * 0.2, r: (rnd() - 0.5) * 0.2, ph: rnd() * 6, c: 0.2 },
+    { bx: open + 360, d: 1380 + rnd() * 80, s: 2.85 + rnd() * 0.2, r: (rnd() - 0.5) * 0.25, ph: rnd() * 6, c: 0.35 },
+    { bx: open - 520, d: 1620 + rnd() * 90, s: 2.9 + rnd() * 0.2, r: (rnd() - 0.5) * 0.3, ph: rnd() * 6, c: 0.5, village: 1 }
   ];
-  W.lake.userData = { P: 4200, bx: open + 20, d: 1180 + rnd() * 80 };
+  W.iceblocks.items = [
+    { bx: open - 175, d: 740 + rnd() * 35, s: 2.65, r: 0.3, ph: rnd() * 6, c: 0.2 },
+    { bx: open - 320, d: 900 + rnd() * 50, s: 2.2, r: 1.4, ph: rnd() * 6, c: 0.4 },
+    { bx: open + 680, d: 940 + rnd() * 50, s: 2.4, r: 2.5, ph: rnd() * 6, c: 0.6 },
+    { bx: open - 760, d: 880 + rnd() * 50, s: 2.1, r: 0.9, ph: rnd() * 6, c: 0.7 }
+  ];
+  W.herd.items = [
+    { bx: open + 55, d: 860 + rnd() * 35, s: 1.95, r: 0.1, ph: rnd() * 6, c: 0.2 },
+    { bx: open + 560, d: 980 + rnd() * 45, s: 2.0, r: -0.2, ph: rnd() * 6, c: 0.5 }
+  ];
+  W.lake.userData = { P: 4200, bx: open + 20, d: 1120 + rnd() * 60 };
   W.lake.scale.set(1.55, 1, 1.25);
   W.peaks.items = [0, 1, 2, 3, 4].map((i) => ({ bx: open + (i - 2) * 420 + rnd() * 80, d: 3600 + i * 480 + rnd() * 200, s: 160 + rnd() * 80, r: (rnd() - 0.5) * 0.3, c: rnd(), y: 80 + rnd() * 40 }));
   W.winItems = [];
@@ -769,6 +946,8 @@ function updateWinter(R, S, o) {
   const camx = R.bgCam.position.x, gy = S.H - S.groundH, t = o.rm ? 0 : (S.time || 0), lo = R.quality === "low";
   const fogCol = R.bg.fog && R.bg.fog.color;
   placeInst(W.cabins, gy, camx, 3800, lo, fogCol);
+  placeInst(W.iceblocks, gy, camx, 3800, lo, fogCol);
+  placeInst(W.herd, gy, camx, 3800, lo, fogCol);
   W.lake.position.set(wrapX(W.lake.userData.bx, camx, W.lake.userData.P), -gy + 0.6, -W.lake.userData.d);
   // stor omgång fb (t286u): the six-sided cone "peaks" read as cheap low-poly cones in front of the new noise-ridged
   // winter range (r3d-studio ridge) — the range itself now carries the alpine silhouette, so the cones are retired.
@@ -796,6 +975,8 @@ function buildTropic(R) {
   const W = ENV.tropic = {};
   W.light = new T.Mesh(lighthouseGeo(), M.vc); G.add(W.light);
   W.harbor = { m: inst(harborChunk(), M.vc, 4, G), items: [] };
+  W.huts = { m: inst(jungleHutChunk(), M.vc, 5, G), items: [] };
+  W.bbridge = { m: inst(bambooBridgeGeo(), M.vc, 4, G), items: [] };
   W.isles = { m: inst(isleGeo(), M.vc, 5, G), items: [] };
   const seaGeo = new T.PlaneGeometry(4200, 2800, 1, 1);
   W.seaTex = seaTex(["#D8F6FA", "#7FCFE0", "#1E8FBE", "#0E6A96", "#2FB0C8", "#9AEEE4"], 11); W.seaTex.wrapS = 1000;
@@ -806,19 +987,28 @@ function buildTropic(R) {
   W.foam = new T.Mesh(new T.PlaneGeometry(4200, 60), new T.MeshBasicMaterial({ map: W.foamTex, transparent: true, opacity: 0.85, depthWrite: false })); W.foam.rotation.x = -Math.PI / 2; G.add(W.foam);
   W.windows = inst(winQuad(), M.win.clone(), 8, G); ENV.winMats = ENV.winMats || []; ENV.winMats.push(W.windows.material);
   W.fish = inst(fishGeo(), M.vc, 5, G); W.fishItems = []; W.winItems = [];
-  for (const m of [W.harbor.m, W.fish]) guardAdd(m);
+  for (const m of [W.harbor.m, W.huts.m, W.bbridge.m, W.fish]) guardAdd(m);
   ENV.built.tropic = true;
 }
 function restampTropic(level, seed) {
   const W = ENV.tropic; if (!W) return;
   const h = hash("env:tropic:" + level + ":" + ((seed || 0) >>> 0));
   if (ENV.stamp.tropic === h) return; ENV.stamp.tropic = h;
-  const rnd = lcg(h), open = 200 + rnd() * 80;
-  W.light.userData = { P: 4400, bx: open + 260, d: 2100 + rnd() * 180 };
-  W.light.scale.setScalar(2.4);
+  const rnd = lcg(h), open = 40 + rnd() * 60;
+  W.light.userData = { P: 4400, bx: open + 360, d: 1850 + rnd() * 120 };
+  W.light.scale.setScalar(2.85);
+  W.huts.items = [
+    { bx: open - 140, d: 980 + rnd() * 40, s: 3.15 + rnd() * 0.15, r: 0.12, ph: rnd() * 6, c: 0.2 },
+    { bx: open + 420, d: 1220 + rnd() * 60, s: 2.95 + rnd() * 0.2, r: -0.15, ph: rnd() * 6, c: 0.4 },
+    { bx: open - 620, d: 1300 + rnd() * 60, s: 2.95 + rnd() * 0.2, r: 0.18, ph: rnd() * 6, c: 0.55 }
+  ];
+  W.bbridge.items = [
+    { bx: open + 75, d: 780 + rnd() * 30, s: 2.65, r: 0.08, ph: rnd() * 6, c: 0.2 },
+    { bx: open + 740, d: 940 + rnd() * 45, s: 2.55, r: -0.1, ph: rnd() * 6, c: 0.5 }
+  ];
   W.harbor.items = [
-    { bx: open - 40, d: 1280 + rnd() * 80, s: 2.0 + rnd() * 0.2, r: (rnd() - 0.5) * 0.2, ph: rnd() * 6, c: rnd() },
-    { bx: open + 640, d: 1600 + rnd() * 100, s: 1.9 + rnd() * 0.2, r: rnd() * 6.28, ph: rnd() * 6, c: rnd() }
+    { bx: open + 240, d: 1380 + rnd() * 70, s: 2.2 + rnd() * 0.2, r: (rnd() - 0.5) * 0.18, ph: rnd() * 6, c: 0.3 },
+    { bx: open + 940, d: 1620 + rnd() * 90, s: 2.1 + rnd() * 0.2, r: (rnd() - 0.5) * 0.25, ph: rnd() * 6, c: 0.6 }
   ];
   W.isles.items = [0, 1, 2, 3].map(i => ({ bx: open + i * 380 + rnd() * 80, d: 2400 + i * 280 + rnd() * 120, s: 1.6 + rnd() * 0.5, r: rnd() * 6.28, c: rnd(), y: 4 }));
   W.sea.userData = { P: 5000, bx: open, hue: (rnd() - 0.5) * 0.04, gd: rnd() < 0.5 ? 1 : -1 };
@@ -832,6 +1022,8 @@ function updateTropic(R, S, o) {
   const fogCol = R.bg.fog && R.bg.fog.color;
   W.light.position.set(wrapX(W.light.userData.bx, camx, W.light.userData.P), -gy, -W.light.userData.d);
   placeInst(W.harbor, gy, camx, 4000, lo, fogCol);
+  placeInst(W.huts, gy, camx, 4000, lo, fogCol);
+  placeInst(W.bbridge, gy, camx, 4000, lo, fogCol);
   placeInst(W.isles, gy, camx, 5200, lo, fogCol);
   W.sea.position.set(wrapX(W.sea.userData.bx, camx, 5000), -gy + 0.2, -2000);
   if (ENV.wtex) ENV.wtex.offset.y = o.rm ? 0 : (t * 0.08) % 1;
@@ -862,7 +1054,11 @@ function buildSunset(R) {
   ensureShared(R);
   const M = mats(), G = new T.Group(); G.name = "envRich:sunset"; R.bg.add(G); ENV.groups.sunset = G;
   const W = ENV.sunset = {};
-  W.town = { m: inst(industryChunk(), M.vc, 5, G), items: [] };
+  W.town = { m: inst(cliffVillageChunk(), M.vc, 5, G), items: [] };
+  W.light = new T.Mesh(sunsetLighthouseGeo(), M.vc); G.add(W.light);
+  W.mill = new T.Group(); G.add(W.mill);
+  W.mill.add(new T.Mesh(millBodyGeo(), M.vc));
+  W.blades = new T.Mesh(bladeGeo(), M.vc); W.blades.position.set(0, 20, 7.6); W.mill.add(W.blades);
   W.birds = inst(silBirdGeo(), M.vc, 10, G); W.birdItems = [];
   W.windows = inst(winQuad(), M.win.clone(), 40, G); ENV.winMats = ENV.winMats || []; ENV.winMats.push(W.windows.material);
   W.neonMat = new T.MeshBasicMaterial({ color: "#FFFFFF", transparent: true, opacity: 0.9, depthWrite: false, fog: true });
@@ -880,19 +1076,23 @@ function restampSunset(level, seed) {
   const W = ENV.sunset; if (!W) return;
   const h = hash("env:sunset:" + level + ":" + ((seed || 0) >>> 0));
   if (ENV.stamp.sunset === h) return; ENV.stamp.sunset = h;
-  const rnd = lcg(h), open = 200 + rnd() * 80;
-  // behind the harbour quay (d ≈ 1480) and in front of the far hills; nothing in the flight band
+  const rnd = lcg(h), open = 40 + rnd() * 60;
+  // Terraced cliffside villages, coastal lighthouse, and coastal windmill silhouetted against the golden sunset
   W.town.items = [
-    { bx: open + 60, d: 1760 + rnd() * 100, s: 2.0 + rnd() * 0.2, r: (rnd() - 0.5) * 0.16, ph: rnd() * 6, c: rnd() },
-    { bx: open + 520, d: 2050 + rnd() * 140, s: 2.2 + rnd() * 0.2, r: (rnd() - 0.5) * 0.2, ph: rnd() * 6, c: rnd(), village: 1 },
-    { bx: open - 420, d: 2250 + rnd() * 120, s: 2.3 + rnd() * 0.2, r: (rnd() - 0.5) * 0.2, ph: rnd() * 6, c: rnd(), village: 1 }
+    { bx: open + 140, d: 1260 + rnd() * 60, s: 2.75 + rnd() * 0.2, r: (rnd() - 0.5) * 0.12, ph: rnd() * 6, c: 0.2 },
+    { bx: open + 740, d: 1520 + rnd() * 90, s: 2.85 + rnd() * 0.2, r: (rnd() - 0.5) * 0.16, ph: rnd() * 6, c: 0.4, village: 1 },
+    { bx: open - 560, d: 1620 + rnd() * 90, s: 2.8 + rnd() * 0.2, r: (rnd() - 0.5) * 0.16, ph: rnd() * 6, c: 0.5, village: 1 }
   ];
+  W.light.userData = { P: 4000, bx: open - 140, d: 1160 + rnd() * 50 };
+  W.light.scale.setScalar(2.75);
+  W.mill.userData = { P: 4000, bx: open + 195, d: 1160 + rnd() * 40 };
+  W.mill.scale.setScalar(3.25);
   W.winItems = []; W.neonItems = []; W.smokeItems = [];
+  const CLIFF_WINS = [[-22, 16, 7.2], [-4, 23, 1.8], [14, 29, -2.8], [26, 15, 9.2]];
   for (const it of W.town.items) {
-    IND_WINS.forEach((p, k) => { if (((k * 7 + Math.floor(it.ph * 10)) % 5) !== 0) W.winItems.push({ host: it, lx: p[0], ly: p[1], lz: p[2], span: 4000 }); });
-    IND_NEON.forEach(p => W.neonItems.push({ host: it, lx: p[0], ly: p[1], lz: p[2], span: 4000, col: p[3], ph: rnd() * 6 }));
-    IND_STACKS.forEach(([x, hh], k) => W.smokeItems.push({ host: it, k, lx: x, hy: hh, ph: rnd() * 6, span: 4000 }));
+    CLIFF_WINS.forEach(p => W.winItems.push({ host: it, lx: p[0], ly: p[1], lz: p[2], span: 4000 }));
   }
+  W.winItems.push({ host: { bx: W.light.userData.bx, d: W.light.userData.d, s: 2.75, r: 0 }, lx: 0, ly: 46, lz: 3.8, span: 4000 });
   W.sea.userData = { P: 5600, bx: open };
   W.birdItems = [0, 1, 2, 3, 4, 5, 6, 7].map(() => ({ bx: open + rnd() * 600, d: 1800 + rnd() * 900, y: 220 + rnd() * 180, ph: rnd() * 6, v: 18 + rnd() * 14, s: 1.4 + rnd() * 0.6 }));
 }
@@ -902,6 +1102,9 @@ function updateSunset(R, S, o) {
   const camx = R.bgCam.position.x, gy = S.H - S.groundH, t = o.rm ? 0 : (S.time || 0), lo = R.quality === "low";
   const fogCol = R.bg.fog && R.bg.fog.color;
   placeInst(W.town, gy, camx, 4000, lo, fogCol);
+  W.light.position.set(wrapX(W.light.userData.bx, camx, W.light.userData.P), -gy, -W.light.userData.d);
+  W.mill.position.set(wrapX(W.mill.userData.bx, camx, W.mill.userData.P), -gy, -W.mill.userData.d);
+  W.blades.rotation.z = o.rm ? 0.5 : t * (0.65 + 0.95 * (ENV.streak || 0));
   placeWindows(W.winItems, W.windows, gy, camx, lo);
   // harbour basin in front of the quay (ground level, d ≈ 1160–1460)
   W.sea.position.set(wrapX(W.sea.userData.bx, camx, 5600), -gy + 0.6, -1480);
@@ -952,6 +1155,10 @@ function buildMagic(R) {
   const M = mats(), G = new T.Group(); G.name = "envRich:magic"; R.bg.add(G); ENV.groups.magic = G;
   const W = ENV.magic = {};
   W.isles = { m: inst(floatIsleGeo(), M.vc, 6, G), items: [] };
+  W.towers = { m: inst(wizardTowerGeo(), M.vc, 5, G), items: [] };
+  const mgGlow = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.92, fog: true });
+  W.crystals = { m: inst(floatingCrystalGeo(), mgGlow, 8, G), items: [] };
+  W.wisps = { m: inst(wispGeo(), mgGlow, 8, G), items: [] };
   W.castle = new T.Mesh(castleGeo(), M.vc); G.add(W.castle);
   W.spires = { m: inst(crystalSpireGeo(), M.glow, 8, G), items: [] };
   W.flora = { m: inst(glowFloraGeo(), M.glow, 14, G), items: [] };
@@ -961,14 +1168,27 @@ function buildMagic(R) {
   W.fallItems = [];
   W.windows = inst(winQuad(), M.win.clone(), 8, G); ENV.winMats = ENV.winMats || []; ENV.winMats.push(W.windows.material);
   W.winItems = [];
-  for (const m of [W.flora.m]) guardAdd(m);
+  for (const m of [W.towers.m, W.crystals.m, W.wisps.m, W.flora.m]) guardAdd(m);
   ENV.built.magic = true;
 }
 function restampMagic(level, seed) {
   const W = ENV.magic; if (!W) return;
   const h = hash("env:magic:" + level + ":" + ((seed || 0) >>> 0));
   if (ENV.stamp.magic === h) return; ENV.stamp.magic = h;
-  const rnd = lcg(h), open = 200 + rnd() * 80;
+  const rnd = lcg(h), open = 40 + rnd() * 60;
+  W.towers.items = [
+    { bx: open - 125, d: 980 + rnd() * 40, s: 3.3 + rnd() * 0.15, r: 0.12, c: 0.2, y: 0, ph: rnd() * 6 },
+    { bx: open + 360, d: 1360 + rnd() * 70, s: 2.75 + rnd() * 0.2, r: -0.18, c: 0.4, y: 0, ph: rnd() * 6 },
+    { bx: open - 620, d: 1480 + rnd() * 80, s: 2.8 + rnd() * 0.2, r: 0.22, c: 0.55, y: 0, ph: rnd() * 6 }
+  ];
+  W.crystals.items = [0, 1, 2, 3, 4, 5].map(i => ({
+    bx: open + (i - 2) * 260 + (rnd() - 0.5) * 60, d: 920 + (i % 3) * 180 + rnd() * 60,
+    s: 2.2 + rnd() * 0.7, r: rnd() * 6.28, c: i / 6, y: 110 + (i % 3) * 48 + rnd() * 26, ph: rnd() * 6
+  }));
+  W.wisps.items = [0, 1, 2, 3, 4, 5].map(i => ({
+    bx: open + (i - 2.5) * 220 + (rnd() - 0.5) * 50, d: 780 + (i % 3) * 130 + rnd() * 50,
+    s: 1.5 + rnd() * 0.5, r: 0, c: i / 6, y: 55 + (i % 3) * 35 + rnd() * 20, ph: rnd() * 6
+  }));
   W.isles.items = [0, 1, 2, 3, 4].map(i => ({
     bx: open + (i - 2) * 260 + rnd() * 60, d: 2000 + (i % 3) * 400 + rnd() * 120,
     s: 1.1 + rnd() * 0.5, r: rnd() * 6.28, c: rnd(), y: 280 + rnd() * 220, ph: rnd() * 6
@@ -1013,6 +1233,18 @@ function updateMagic(R, S, o) {
     m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true;
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
   };
+  placeInst(W.towers, gy, camx, 4200, lo, fogCol);
+  placeBob(W.crystals, 3800);
+  if (lo) { W.wisps.m.count = 0; W.wisps.m.visible = false; }
+  else {
+    let wn = 0;
+    for (const it of W.wisps.items) {
+      const x = wrapX(it.bx + (o.rm ? 0 : Math.sin(t * 0.6 + it.ph) * 26), camx, 3600);
+      const y = -gy + it.y + (o.rm ? 0 : Math.sin(t * 1.3 + it.ph) * 14);
+      _p.set(x, y, -it.d); _q.identity(); _s.setScalar(it.s); _m.compose(_p, _q, _s); W.wisps.m.setMatrixAt(wn++, _m);
+    }
+    W.wisps.m.count = wn; W.wisps.m.visible = wn > 0; W.wisps.m.instanceMatrix.needsUpdate = true;
+  }
   placeBob(W.isles, 4800);
   W.castle.position.set(wrapX(W.castle.userData.bx, camx, W.castle.userData.P), -gy + W.castle.userData.y + (o.rm ? 0 : Math.sin(t * 0.4) * 6), -W.castle.userData.d);
   placeBob(W.spires, 5000);
@@ -1036,7 +1268,8 @@ function updateMagic(R, S, o) {
     _m.compose(_p, _q, _s); W.windows.setMatrixAt(n++, _m);
   }
   W.windows.count = n; W.windows.visible = n > 0; W.windows.instanceMatrix.needsUpdate = true;
-  if (W.flora.m.material) W.flora.m.material.opacity = o.rm ? 0.8 : 0.7 + 0.2 * Math.sin(t * 1.4);
+  if (W.flora.m.material) W.flora.m.material.opacity = o.rm ? 0.8 : Math.min(1, 0.7 + 0.22 * (ENV.streak || 0) + 0.18 * Math.sin(t * (1.4 + 1.2 * (ENV.streak || 0))));
+  if (W.crystals && W.crystals.m && W.crystals.m.material) W.crystals.m.material.opacity = Math.min(1, 0.86 + 0.14 * (ENV.streak || 0));
 }
 
 function applyAmbience(R, S, o) {
@@ -1106,9 +1339,34 @@ function applyAmbience(R, S, o) {
     if (W) { W.sunL.intensity *= 1 + 0.12 * e; if (tod.sunPos) ENV.wantSunPos = [tod.sunPos[0], tod.sunPos[1] + 0.05 * e]; }
     ENV.evo = +e.toFixed(3);
   }
+  // Team Top 3: World Mood Journey (lv 1..40: morning -> golden hour -> boss twilight at 20 & 40) + Streak reactivity (0 extra draw calls)
+  const lvLoc = Math.max(1, Math.min(40, (S.levelLocal || (((S.level || 1) - 1) % 40) + 1) | 0));
+  const journey = (lvLoc - 1) / 39; // 0..1 across world
+  const bossDusk = (S.bossActive || lvLoc === 20 || lvLoc === 40) ? 1 : sstep((journey - 0.65) / 0.35) * 0.75;
+  const golden = Math.sin(Math.min(1, journey * 1.15) * Math.PI) * 0.55;
+  const streak = Math.max(0, Math.min(1, Number(S.streak) || 0));
+  ENV.streak = streak;
+  ENV.journey = +journey.toFixed(3);
+  if (golden > 0.02) {
+    R.bg.fog.color.lerp(_c.set("#FFD49E"), 0.18 * golden);
+    if (W && W.sunL) W.sunL.color.lerp(_c.set("#FFE0B2"), 0.22 * golden);
+  }
+  if (bossDusk > 0.02) {
+    const duskCol = wk === "winter" ? "#46628A" : wk === "tropic" ? "#7C4D6E" : wk === "magic" ? "#2E1C5A" : "#5A3B6E";
+    R.bg.fog.color.lerp(_c.set(duskCol), 0.28 * bossDusk);
+    if (W && W.sunL) {
+      W.sunL.color.lerp(_c.set("#FF9E7A"), 0.30 * bossDusk);
+      W.sunL.intensity *= (1 - 0.14 * bossDusk);
+    }
+    if (W && W.hemi) W.hemi.color.lerp(_c.set("#9E88C8"), 0.22 * bossDusk);
+  }
+  if (streak > 0.02 && W && W.sunL) {
+    W.sunL.intensity *= (1 + 0.08 * streak);
+    if (W.glow) W.glow.material.color.lerp(_c.set("#FFF0B8"), 0.22 * streak);
+  }
   const op0 = amb.tod === "day" ? 0.12 : amb.tod === "dawn" ? 0.32 : Math.max(0.55, tod.window);
-  const op = Math.max(op0, 0.12 + 0.55 * sstep((pr - 0.6) / 0.4));
-  if (ENV.winMats) for (const m of ENV.winMats) { m.opacity = op; m.color.set(amb.tod === "night" ? "#FFD89A" : "#FFE7A0"); }
+  const op = Math.min(0.96, Math.max(op0, 0.12 + 0.55 * sstep((pr - 0.6) / 0.4)) + 0.22 * bossDusk + 0.24 * streak);
+  if (ENV.winMats) for (const m of ENV.winMats) { m.opacity = op; m.color.set(streak > 0.35 ? "#FFD06B" : (amb.tod === "night" || bossDusk > 0.4 ? "#FFD89A" : "#FFE7A0")); }
 
   const t = o.rm ? 0 : (S.time || 0);
   if (wx.flash && !o.rm) {
@@ -1262,12 +1520,35 @@ function info() {
   return { version: VERSION, installed: !!ENV.installed, built: { ...ENV.built }, amb: ENV.amb && { tod: ENV.amb.tod, weather: ENV.amb.weather, key: ENV.amb.key }, evo: ENV.evo || 0, counts, err: ENV.err };
 }
 
-/* PRES: landmark clearings for the tree layers (world x of the wrapped landmark, half width). Pure function of camx. */
+/* Landmark & settlement clearings for ALL 5 worlds: [worldX, halfWidth, depth, depthPad]. Pure function of camx. */
 function clearings(key, camx) {
-  if (key === "meadow" && ENV.meadow && ENV.meadow.mill && ENV.meadow.mill.userData && ENV.meadow.mill.userData.P && ENV.groups.meadow && ENV.groups.meadow.visible) {
-    const u = ENV.meadow.mill.userData; return [[wrapX(u.bx, camx, u.P), 170, u.d]];
+  const G = ENV.groups[key], W = ENV[key];
+  if (!G || !G.visible || !W) return null;
+  const out = [];
+  const addItems = (slot, span, hw, dp) => {
+    if (!slot || !slot.items) return;
+    for (const it of slot.items) out.push([wrapX(it.bx, camx, span), hw, it.d, dp || 280]);
+  };
+  const addMesh = (obj, hw, dp) => {
+    const u = obj && obj.userData;
+    if (u && u.P) out.push([wrapX(u.bx, camx, u.P), hw, u.d, dp || 280]);
+  };
+  if (key === "meadow") {
+    addMesh(W.mill, 175, 320); addMesh(W.church, 180, 300);
+    addItems(W.farmA, 3600, 170, 300); addItems(W.farmB, 3600, 165, 300);
+    addItems(W.village, 4200, 210, 320); addItems(W.pasture, 3600, 155, 280);
+  } else if (key === "tropic") {
+    addMesh(W.light, 150, 280);
+    addItems(W.huts, 4000, 165, 300); addItems(W.bbridge, 4000, 140, 260); addItems(W.harbor, 4000, 180, 300);
+  } else if (key === "sunset") {
+    addMesh(W.light, 155, 300); addMesh(W.mill, 165, 300);
+    addItems(W.town, 4000, 215, 320);
+  } else if (key === "winter") {
+    addItems(W.cabins, 3800, 185, 320); addItems(W.iceblocks, 3800, 115, 240); addItems(W.herd, 3800, 125, 240);
+  } else if (key === "magic") {
+    addItems(W.towers, 4200, 165, 320);
   }
-  return null;
+  return out.length ? out : null;
 }
 window.R3D_ENV = { VERSION, install, info, clearings, weatherHidesSeason: () => ENV.wxKind === "rain" || ENV.wxKind === "snow", _ENV: ENV };
 })();

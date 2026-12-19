@@ -1277,8 +1277,9 @@ function buildGV(R) {
         cl(0, 0.95, 0, 0.95, 0.7, 0.9, "#3A7A30"), cl(-0.62, 0.78, 0.22, 0.55, 0.48, 0.55, "#2E6230", 0.35),
         cl(0.64, 0.82, -0.14, 0.58, 0.5, 0.56, "#4A8A38", 0, 0.4), cl(0.08, 1.42, 0.06, 0.55, 0.42, 0.55, "#5A9A40"),
         cl(-0.2, 0.7, -0.55, 0.5, 0.42, 0.5, "#2A6A28", 0.2), cl(0.35, 0.68, 0.55, 0.48, 0.4, 0.48, "#4A7A28"),
-        cl(-0.55, 1.15, -0.25, 0.42, 0.36, 0.42, "#3E8234"), br(0.35, 0.55, 0, 0.7, 0.6, 1.15, 0.06), br(-0.3, 0.5, 0.15, 0.55, -0.8, 1.05, 0.05)
-      ])), trunkH: 0.5, crownW: 34, crownH: 26 },
+        cl(-0.55, 1.15, -0.25, 0.42, 0.36, 0.42, "#3E8234"),
+        br(0.38, 0.48, 0, 0.95, 0.55, 1.05, 0.12), br(-0.34, 0.44, 0.14, 0.85, -0.75, 0.98, 0.11), br(0.06, 0.52, -0.28, 0.75, 1.9, 1.1, 0.09)
+      ])), trunkH: 0.54, crownW: 38, crownH: 30 },
     birch: { geo: shadeFoliage(merge([
         cl(0, 1.15, 0, 0.55, 0.7, 0.55, "#8FBB4A"), cl(-0.28, 1.35, 0.1, 0.38, 0.48, 0.38, "#A8C85A"),
         cl(0.3, 1.0, -0.12, 0.36, 0.46, 0.36, "#7AA038"), cl(0.05, 1.7, 0, 0.32, 0.4, 0.32, "#B0C85E"),
@@ -1332,11 +1333,39 @@ function buildGV(R) {
   const SPEC = buildSPEC(), SPEC_LO = (!RIDGE_LO && R.quality !== "low") ? (RIDGE_LO = true, (() => { const S2 = buildSPEC(); RIDGE_LO = false; return S2; })()) : SPEC; // gfx2 r4: high tier keeps full crowns only on the near grove
   GV.trees = []; GV.spec = {};
   const pick = (r, w) => { let s = 0; for (const k in w) s += w[k]; let x = r * s; for (const k in w) { x -= w[k]; if (x <= 0) return k; } return Object.keys(w)[0]; };
-  const addTrees = (n, layer, dMin, dMax, sMin, sMax, w) => { for (let i = 0; i < n; i++) { const sp = pick(rnd(), w); GV.trees.push({ layer, sp, d: dMin + rnd() * (dMax - dMin), bx: rnd() * layer.userData.P, s: sMin + rnd() * (sMax - sMin), ph: rnd() * 6.28, c: rnd(), lean: (rnd() - 0.5) * 0.06 }); } };
-  // groves: species mix differs by distance (birch/oak meadow edge near, mixed mid, conifer-dominated far ridges)
-  addTrees(38, GV.near, 520, 740, 0.7, 1.2, { fruit: 2, oak: 3, maple: 2, birch: 3, willow: 2, pine: 1, spruce: 1, aspen: 2, fir: 1 });
-  addTrees(60, GV.mid2, 1380, 1600, 1.3, 2.05, { fruit: 1, oak: 2, maple: 1, birch: 2, willow: 2, pine: 2, spruce: 2, aspen: 1, fir: 2 });
-  addTrees(66, GV.mid1, 2480, 2700, 2.0, 2.95, { oak: 2, willow: 1, pine: 3, spruce: 3, birch: 1, maple: 1, fir: 2 });
+  // Vegetationsspecialist: periodic X/Z spatial clearance so trees never clip into each other or bushes,
+  // plus significantly larger grand hero & background trees for genuine fairytale scale and depth.
+  const clearFit = (placed, span, bx, d, rad) => {
+    for (const p of placed) {
+      let dx = Math.abs(((bx - p.bx) % span + span) % span);
+      if (dx > span * 0.5) dx = span - dx;
+      const dz = Math.abs(d - p.d), rSum = rad + p.r;
+      if (dx < rSum && dz < rSum * 0.85) return false;
+    }
+    return true;
+  };
+  const addTrees = (n, layer, dMin, dMax, sMin, sMax, w, minGap) => {
+    const span = layer.userData.P * 0.5, nCl = Math.max(4, Math.floor(n / 6)), centers = [], placed = [];
+    for (let c = 0; c < nCl; c++) centers.push((c + 0.22 + rnd() * 0.56) * (span / nCl));
+    for (let i = 0; i < n; i++) {
+      const sp = pick(rnd(), w);
+      const hero = rnd() < 0.26 ? 1.32 : (rnd() < 0.22 ? 0.82 : 1.0);
+      const s = (sMin + rnd() * (sMax - sMin)) * hero;
+      const rad = minGap * (0.78 + 0.22 * (s / Math.max(1, sMax)));
+      let bx = 0, d = 0, ok = false;
+      for (let t = 0; t < 24; t++) {
+        bx = (t < 14 && rnd() < 0.72) ? ((centers[i % nCl] + (rnd() - 0.5) * (span / nCl) * 0.72 + span) % span) : (rnd() * span);
+        d = dMin + rnd() * (dMax - dMin);
+        if (clearFit(placed, span, bx, d, rad)) { ok = true; break; }
+      }
+      if (!ok) continue;
+      placed.push({ bx, d, r: rad });
+      GV.trees.push({ layer, sp, d, bx, s, ph: rnd() * 6.28, c: rnd(), lean: (rnd() - 0.5) * 0.09 });
+    }
+  };
+  addTrees(34, GV.near, 540, 760, 1.32, 2.25, { fruit: 2, oak: 4, maple: 2, birch: 3, willow: 3, pine: 1, spruce: 1, aspen: 2, fir: 1 }, 68);
+  addTrees(50, GV.mid2, 1360, 1680, 2.95, 4.65, { fruit: 1, oak: 4, maple: 2, birch: 2, willow: 2, pine: 2, spruce: 3, aspen: 1, fir: 2 }, 118);
+  addTrees(54, GV.mid1, 2420, 2760, 4.50, 6.80, { oak: 3, willow: 1, pine: 3, spruce: 4, birch: 1, maple: 1, fir: 3 }, 162);
   const leafMat = new T.MeshLambertMaterial({ vertexColors: true });
   for (const k in SPEC) { const all = GV.trees.filter(t => t.sp === k); if (!all.length) continue; const split = SPEC_LO !== SPEC;
     for (const far of split ? [false, true] : [false]) { const list = split ? all.filter(t => (t.layer !== GV.near) === far) : all; if (!list.length) continue;
@@ -1348,18 +1377,39 @@ function buildGV(R) {
   GV.trunkCol = t => t.trunkCol; GV.trees.forEach((t, i) => GV.trunk.setColorAt(i, t.trunkCol)); GV.trunk.instanceColor.needsUpdate = true;
   // bushes: plain, berry (red dots) and flowering (pink) shrubs at the meadow edge
   // gfx2: separate leaf clusters around each bush (5 small lumpy clumps, light tips / dark inner) + a dark core for depth
-  const bushSub = () => { const q = lcg(0xB05 + (k2 += 7)), o = [part(lumpy(new T.IcosahedronGeometry(1, 1), 0.2, k2), trs(0, -0.15, 0, 0, 0, 0, 0.85, 0.6, 0.85), "#2E5A26")];
-    for (let i = 0; i < 5; i++) { const a = i / 5 * 6.28 + q(), r = 0.8 + q() * 0.35; o.push(part(lumpy(new T.IcosahedronGeometry(1, 1), 0.22, k2 + i), trs(Math.cos(a) * r, 0.05 + q() * 0.45, Math.sin(a) * r * 0.8, 0, q() * 6, 0, 0.32 + q() * 0.18), ["#78B05A", "#5E9A48", "#8CBE62", "#4E8A3C", "#6AA650"][i])); } return o; };
+  // Audit 1.0 (Del 1): sculpted leafy shrubs built from radiating leaf-fans & woody twigs (no geometric sphere blobs!)
   let k2 = 0;
-  const bushG = { plain: shadeFoliage(merge([
-    part(lumpy(new T.IcosahedronGeometry(1, RIDGE_LO ? 1 : 2), 0.24, 3.1), null, "#5A9A48"), part(lumpy(new T.IcosahedronGeometry(1, RIDGE_LO ? 1 : 2), 0.24, 6.2), trs(0.7, -0.1, 0.15, 0, 0.6, 0, 0.7), "#4E8A3E"),
-    part(lumpy(new T.IcosahedronGeometry(1, RIDGE_LO ? 1 : 2), 0.24, 9.3), trs(-0.55, 0.05, -0.2, 0.2, 0.4, 0, 0.62), "#6AAA54"), part(lumpy(new T.IcosahedronGeometry(1, RIDGE_LO ? 1 : 2), 0.24, 12.4), trs(0.15, 0.45, 0.05, 0, 0.2, 0, 0.55), "#6A9A44"), ...bushSub()])) };
-  const dots = (col, n, r) => { const o = []; const q = lcg(n * 31); for (let i = 0; i < n; i++) { const a = q() * 6.28, e = q() * 1.2 - 0.2; o.push(part(new T.IcosahedronGeometry(1, 0), trs(Math.cos(a) * r * Math.cos(e), 0.2 + Math.sin(e) * r * 0.8, Math.sin(a) * r * Math.cos(e), 0, 0, 0, 0.16), col)); } return o; };
-  bushG.berry = shadeFoliage(merge([part(lumpy(new T.IcosahedronGeometry(1, RIDGE_LO ? 1 : 2), 0.24, 15.5), null, "#4E8E3E"), part(lumpy(new T.IcosahedronGeometry(1, RIDGE_LO ? 1 : 2), 0.24, 18.6), trs(0.55, 0.1, -0.2, 0, 0.5, 0, 0.65), "#5A9A48"), ...bushSub(), ...dots("#C44A4A", 9, 0.98)]));
-  bushG.bloom = shadeFoliage(merge([part(lumpy(new T.IcosahedronGeometry(1, RIDGE_LO ? 1 : 2), 0.24, 21.7), null, "#5A9648"), part(lumpy(new T.IcosahedronGeometry(1, RIDGE_LO ? 1 : 2), 0.24, 24.8), trs(-0.6, -0.05, 0.1, 0, 0.4, 0, 0.72), "#4E8A40"), part(lumpy(new T.IcosahedronGeometry(1, RIDGE_LO ? 1 : 2), 0.24, 27.9), trs(0.2, 0.4, -0.15, 0, 0.2, 0, 0.5), "#6AAA52"), ...bushSub(), ...dots("#F6A6C8", 8, 1.0), ...dots("#FFF6E0", 3, 0.95)]));
-  GV.bushes = []; for (const k of ["plain", "berry", "bloom"]) { const n = k === "plain" ? 22 : 10, items = [];
-    for (let i = 0; i < n; i++) items.push({ d: 90 + rnd() * 360, bx: rnd() * 2000, s: 7 + rnd() * 9 });
-    const m = inst(bushG[k], flatVC, n); items.forEach((b, i) => m.setColorAt(i, new T.Color("#FFFFFF").lerp(HAZE, 0.06))); m.instanceColor.needsUpdate = true; GV.bushes.push({ m, items }); }
+  const shrubFan = (seed, cols) => {
+    const q = lcg(0xB05 + seed), o = [];
+    // woody inner twigs
+    for (let i = 0; i < 4; i++) { const a = i * 1.57 + q() * 0.5; o.push(part(new T.CylinderGeometry(0.06, 0.1, 0.85, 4), trs(Math.cos(a) * 0.25, 0.22, Math.sin(a) * 0.25, (q() - 0.5) * 0.5, a, (q() - 0.5) * 0.7), "#4D331E")); }
+    // radiating jagged foliage blades (outer + upper tiers)
+    const nBlades = RIDGE_LO ? 10 : 16;
+    for (let i = 0; i < nBlades; i++) {
+      const a = (i / nBlades) * 6.28 + (q() - 0.5) * 0.35, tier = i % 3;
+      const len = 0.95 + q() * 0.55 - tier * 0.14, wid = 0.42 + q() * 0.22;
+      const pitch = 0.22 + tier * 0.38 + (q() - 0.5) * 0.18;
+      o.push(slabPart([[0, 0], [len * 0.45, wid], [len, 0.08]], [[0, 0], [len * 0.5, -wid * 0.25], [len, 0.08]], 0.12,
+        trs(Math.cos(a) * 0.18, 0.05 + tier * 0.26, Math.sin(a) * 0.18, 0, -a, pitch), cols[i % cols.length]));
+    }
+    return o;
+  };
+  const dots = (col, n, r) => { const o = []; const q = lcg(n * 31 + 7); for (let i = 0; i < n; i++) { const a = q() * 6.28, e = 0.2 + q() * 0.9; o.push(part(new T.IcosahedronGeometry(1, 0), trs(Math.cos(a) * r * Math.cos(e), 0.35 + Math.sin(e) * r * 0.75, Math.sin(a) * r * Math.cos(e), 0, 0, 0, 0.17), col)); } return o; };
+  const bushG = {
+    plain: shadeFoliage(merge(shrubFan(11, ["#356E2C", "#4B8E3B", "#5EA648", "#74BA56", "#2B5B24"]))),
+    berry: shadeFoliage(merge([...shrubFan(29, ["#2E6428", "#428236", "#549642", "#68AA4E"]), ...dots("#D9383E", 10, 1.05)])),
+    bloom: shadeFoliage(merge([...shrubFan(47, ["#3B7630", "#519240", "#66AA4E", "#78BC5C"]), ...dots("#F89FC6", 9, 1.08), ...dots("#FFF6DC", 4, 0.98)])),
+  };
+  // Strict depth band (260..420) separated from foreground flowers (55..230) and near trees (540..760), with periodic spacing
+  const bushPlaced = [];
+  GV.bushes = []; for (const k of ["plain", "berry", "bloom"]) { const n = k === "plain" ? 18 : 9, items = [];
+    for (let i = 0; i < n; i++) {
+      const s = 7.5 + rnd() * 7.5, rad = 26 + s * 1.6;
+      let bx = 0, d = 0, ok = false;
+      for (let t = 0; t < 20; t++) { bx = rnd() * 2000; d = 260 + rnd() * 160; if (clearFit(bushPlaced, 2000, bx, d, rad)) { ok = true; break; } }
+      if (ok) { bushPlaced.push({ bx, d, r: rad }); items.push({ d, bx, s }); }
+    }
+    const m = inst(bushG[k], flatVC, Math.max(1, items.length)); items.forEach((b, i) => m.setColorAt(i, new T.Color("#FFFFFF").lerp(HAZE, 0.06))); m.instanceColor.needsUpdate = true; GV.bushes.push({ m, items }); }
   // gfx2: soft contact shadows under every bush and near-grove tree (radial-gradient decal, ONE instanced draw)
   { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 2, 32, 32, 32);
     g.addColorStop(0, "rgba(0,0,0,0.85)"); g.addColorStop(0.45, "rgba(0,0,0,0.5)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
@@ -1372,7 +1422,7 @@ function buildGV(R) {
   GV.patchItems.forEach((p2, i) => { const f = [0.94, 0.97, 1.04, 1.07, 0.96][p2.c]; GV.patches.setColorAt(i, new T.Color(f * 0.985, f, f * 0.975)); }); GV.patches.instanceColor.needsUpdate = true;
   // ferns at the forest foot (fan of 5 fronds)
   const fr = []; for (let k = 0; k < 5; k++) fr.push(slabPart([[0, 0], [0.5, 0.6], [1.6, 1.1]], [[0, 0], [0.7, 0.3], [1.6, 1.1]], 0.05, trs(0, 0, 0, 0, k * 1.256, 0), "#4F9A44"));
-  GV.fernItems = []; for (let i = 0; i < 30; i++) GV.fernItems.push({ d: 520 + rnd() * 120, bx: rnd() * 2400, s: 9 + rnd() * 7, r: rnd() * 6 });
+  GV.fernItems = []; { const fp = []; for (let i = 0; i < 24; i++) { let bx = 0, d = 0, ok = false; for (let t = 0; t < 14; t++) { bx = rnd() * 2400; d = 455 + rnd() * 60; if (clearFit(fp, 2400, bx, d, 32)) { ok = true; break; } } if (ok) { fp.push({ bx, d, r: 32 }); GV.fernItems.push({ d, bx, s: 9 + rnd() * 6, r: rnd() * 6 }); } } }
   GV.ferns = inst(merge(fr), new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), GV.fernItems.length);
   // wildflower species (stem + head, vertex coloured): daisy, buttercup, poppy, lupine spike, cornflower
   const stem = h => part(new T.CylinderGeometry(0.06, 0.08, h, 3), trs(0, h / 2, 0), "#4E8F3A");
@@ -1550,9 +1600,9 @@ function updateGV(R, S, o) {
   if (GV.hills) { const gp = R.world && R.world.groundPlane; GV.hills(camx, gy, R.quality === "low", gp && gp.material && gp.material.color); } // gfx2
   let i = 0;
   const lo = R.quality === "low"; // low tier: fewer trees/flowers/animals (instancing count), same look
-  // PRES (t277u): keep a clearing in the mid grove around the mill (landmark spacing), same predicate for crowns and trunks
+  // Keep clearings around all settlements, windmills, pastures, and bridges across all tree layers
   const CL = window.R3D_ENV && R3D_ENV.clearings ? R3D_ENV.clearings("meadow", camx) : null;
-  const cleared = (tr, x) => { if (!CL || tr.layer !== GV.mid2) return false; for (const c of CL) if (Math.abs(x - c[0]) < c[1]) return true; return false; };
+  const cleared = (tr, x) => { if (!CL) return false; for (const c of CL) if (Math.abs(x - c[0]) < c[1] && Math.abs(tr.d - c[2]) < (c[3] || 320)) return true; return false; };
   for (const k in GV.spec) { const S2 = GV.spec[k], m = S2.mesh, def = S2.def; let n = 0;
     for (const tr of S2.list) { if (lo && (tr.c > 0.6)) continue; const L = tr.layer, P = L.userData.P, x = wrapX(tr.bx, camx, P * 0.5), base = ridgeHeightAt(L, x) - 6, s = tr.s; if (cleared(tr, x)) continue;
       const sway = Math.sin(t * 1.05 + tr.ph) * (def.sway || 0.05) * windSway() + tr.lean; _e.set(0, tr.ph, sway); _q.setFromEuler(_e);
@@ -1560,7 +1610,7 @@ function updateGV(R, S, o) {
       n++; }
     m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
   let ti = 0; _q.identity();
-  for (const tr of GV.trees) { if (lo && tr.c > 0.6) continue; const def = GV.spec[tr.sp].def, L = tr.layer, x = wrapX(tr.bx, camx, L.userData.P * 0.5), base = ridgeHeightAt(L, x) - 6, s = tr.s, h = def.trunkH * def.crownH * s * 0.75 + 4 * s; if (cleared(tr, x)) continue;
+  for (const tr of GV.trees) { if (lo && tr.c > 0.6) continue; const _sr = GV.spec[tr.sp] || GV.spec[tr.sp + "~far"]; if (!_sr) continue; const def = _sr.def, L = tr.layer, x = wrapX(tr.bx, camx, L.userData.P * 0.5), base = ridgeHeightAt(L, x) - 6, s = tr.s, h = def.trunkH * def.crownH * s * 0.75 + 4 * s; if (cleared(tr, x)) continue;
     _p.set(x, base + h / 2, -tr.d); _s.set((def.birch ? 1.6 : 2.4) * s, h, (def.birch ? 1.6 : 2.4) * s); _m.compose(_p, _q, _s); GV.trunk.setMatrixAt(ti, _m); GV.trunk.setColorAt(ti, _c0.copy(GV.trunkCol(tr)).multiply(todTint(S))); ti++; }
   GV.trunk.count = ti; GV.trunk.instanceMatrix.needsUpdate = true; GV.trunk.instanceColor.needsUpdate = true;
   for (const B of GV.bushes) { let n = 0; B.items.forEach((b, k) => { if (lo && k % 2) return; const x = wrapX(b.bx, camx, 2000); _p.set(x, -gy + b.s * 0.3, -b.d); _s.set(b.s * 1.3, b.s, b.s); _m.compose(_p, _q, _s); B.m.setMatrixAt(n++, _m); }); B.m.count = n; B.m.instanceMatrix.needsUpdate = true; }
@@ -1645,30 +1695,86 @@ const leaf = (len, w, col, mtx) => LODQ ? flatLeaf(len, w, col, mtx) : slabPart(
 function curveTrunk(h, r0, r1, bend, segs, col) { const o = []; if (LODQ) segs = Math.max(2, Math.ceil(segs / 2)); for (let i = 0; i < segs; i++) { const a = i / segs, b = (i + 1) / segs, x0 = bend * a * a, x1 = bend * b * b, y0 = h * a, y1 = h * b, L = Math.hypot(x1 - x0, y1 - y0), ang = Math.atan2(x1 - x0, y1 - y0);
   o.push(vcp(new T.CylinderGeometry(r0 + (r1 - r0) * b, r0 + (r1 - r0) * a, L * 1.04, lodN(6)), trs((x0 + x1) / 2, (y0 + y1) / 2, 0, 0, 0, -ang), col)); } return o; }
 const SPECIES = {
-  /* ---- Tropik ---- */
-  palm: () => { const h = 44, bend = 9, o = curveTrunk(h, 1.6, 2.4, bend, 5, "#9A6B3E");
-    for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28; o.push(leaf(22 + (i % 3) * 2, 4.2, i % 3 === 0 ? "#1E6A38" : (i % 2 ? "#2F8A4A" : "#3E9E54"), trs(bend, h, 0, 0, -a, -0.28 - (i % 3) * 0.18))); }
-    for (let i = 0; i < 3; i++) o.push(vcp(ico(0), trs(bend + Math.cos(i * 2.1) * 1.6, h - 2, Math.sin(i * 2.1) * 1.6, 0, 0, 0, 1.5), "#6B4A2B")); return shadeFoliage(merge(o)); },
-  banana: () => { const o = [vcp(cy(6), trs(0, 9, 0, 0, 0, 0, 1.6, 18, 1.6), "#5E8A3A")];
-    for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; o.push(leaf(18, 5.5, i % 2 ? "#3E9A44" : "#52AE50", trs(0, 16 + (i % 3) * 1.5, 0, 0, -a, 0.55 + (i % 2) * 0.35))); } return shadeFoliage(merge(o)); },
-  monstera: () => { const o = []; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; o.push(vcp(ico(0), trs(Math.cos(a) * 5, 5 + (i % 3) * 3, Math.sin(a) * 5, 0.4, a, 0.3, 6, 1.2, 4.5), i % 2 ? "#1F8A4C" : "#2A9C58")); }
-    o.push(vcp(ico(0), trs(0, 9, 0, 0, 0, 0, 5, 1.2, 5), "#2A9454")); return shadeFoliage(merge(o)); },
+  /* ---- Tropik (Audit 1.0: 4 distinct tall arched palm archetypes + lobed monstera) ---- */
+  palm: () => {
+    const h = 76, bend = 16, o = curveTrunk(h, 1.7, 3.2, bend, 8, "#8F6036");
+    if (!LODQ) for (let i = 1; i < 7; i++) { const u = i / 7; o.push(vcp(cy(6), trs(bend * u * u, h * u, 0, 0, 0, -Math.atan2(2 * bend * u, h), 3.0 - u * 1.1, 1.15, 3.0 - u * 1.1), "#6B4524")); }
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * 6.28, len = 31 + (i % 3) * 4.5, col = i % 3 === 0 ? "#1B6834" : (i % 2 ? "#2B8A46" : "#40A654");
+      o.push(leaf(len * 0.62, 5.2, col, trs(bend, h, 0, 0, -a, 0.26 - (i % 3) * 0.14)));
+      const ox = bend + Math.cos(a) * len * 0.56, oz = Math.sin(a) * len * 0.56, oy = h + Math.sin(0.26 - (i % 3) * 0.14) * len * 0.56;
+      o.push(leaf(len * 0.56, 3.8, col, trs(ox, oy, oz, 0, -a, -0.52 - (i % 2) * 0.18)));
+    }
+    for (let i = 0; i < 4; i++) o.push(vcp(ico(0), trs(bend + Math.cos(i * 1.6) * 2.2, h - 2.6, Math.sin(i * 1.6) * 2.2, 0, 0, 0, 2.0), "#5C3C20"));
+    return shadeFoliage(merge(o));
+  },
+  palmLean: () => {
+    const h = 68, bend = 27, o = curveTrunk(h, 1.6, 3.0, bend, 7, "#9B6C40");
+    for (let i = 0; i < 10; i++) {
+      const a = i / 10 * 6.28, len = 28 + (i % 3) * 4, col = i % 2 ? "#267E42" : "#3A9C50";
+      o.push(leaf(len, 4.8, col, trs(bend, h, 0, 0, -a, -0.20 - (i % 3) * 0.22)));
+    }
+    for (let i = 0; i < 3; i++) o.push(vcp(ico(0), trs(bend + Math.cos(i * 2.1) * 1.9, h - 2.2, Math.sin(i * 2.1) * 1.9, 0, 0, 0, 1.8), "#684628"));
+    return shadeFoliage(merge(o));
+  },
+  palmTwin: () => {
+    const o = [...curveTrunk(72, 1.6, 2.9, 15, 7, "#8D5E34"), ...curveTrunk(54, 1.35, 2.4, -13, 6, "#9A6A3E")];
+    for (const [bx, by, sc] of [[15, 72, 1.06], [-13, 54, 0.86]]) {
+      for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28; o.push(leaf((26 + (i % 3) * 3.5) * sc, 4.5 * sc, i % 2 ? "#227A3E" : "#3B9E52", trs(bx, by, 0, 0, -a, -0.16 - (i % 3) * 0.2))); }
+    }
+    return shadeFoliage(merge(o));
+  },
+  palmYoung: () => {
+    const o = [vcp(cy(6), trs(0, 8, 0, 0, 0, 0, 2.4, 16, 2.4), "#7B5230")];
+    for (let i = 0; i < 11; i++) { const a = i / 11 * 6.28; o.push(leaf(21 + (i % 3) * 3, 5.0, i % 3 === 0 ? "#1D7038" : "#34984A", trs(0, 14 + (i % 2) * 2, 0, 0, -a, 0.35 - (i % 3) * 0.25))); }
+    return shadeFoliage(merge(o));
+  },
+  banana: () => { const o = [vcp(cy(6), trs(0, 12, 0, 0, 0, 0, 2.0, 24, 2.0), "#5E8A3A")];
+    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; o.push(leaf(23, 6.2, i % 2 ? "#3A9642" : "#52B450", trs(0, 21 + (i % 3) * 2, 0, 0, -a, 0.45 + (i % 2) * 0.32))); } return shadeFoliage(merge(o)); },
+  monstera: () => { const o = [];
+    // Audit 1.0: fanned tropical leaves instead of flat ico blobs
+    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28, tier = i % 3;
+      o.push(leaf(13 + tier * 2.5, 4.8, i % 2 ? "#1A8246" : "#2AA056", trs(Math.cos(a) * 2.2, 2 + tier * 3.2, Math.sin(a) * 2.2, 0, -a, 0.38 - tier * 0.14))); }
+    return shadeFoliage(merge(o)); },
   treefern: () => { const o = curveTrunk(26, 1.2, 1.6, 2, 3, "#5A4030"); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; o.push(leaf(15, 2.6, i % 2 ? "#2E7A38" : "#429A44", trs(2, 26, 0, 0, -a, -0.15))); } return shadeFoliage(merge(o)); },
   bamboo: () => { const o = []; for (let i = 0; i < 5; i++) { const x = (i - 2) * 2.6, h = 40 + (i * 37 % 13); o.push(vcp(cy(5), trs(x, h / 2, (i % 2) * 2, 0, 0, (i - 2) * 0.03, 0.9, h, 0.9), i % 2 ? "#8CBF4A" : "#A2CC58"));
     for (let j = 0; j < 3; j++) o.push(leaf(8, 1.4, j % 2 ? "#4E8A34" : "#5FAE3E", trs(x, h * (0.55 + j * 0.15), 0, 0, i + j * 2, 0.5))); } return shadeFoliage(merge(o)); },
-  /* ---- Vinter ---- */
-  snowspruce: () => { const o = [vcp(cy(5), trs(0, 3, 0, 0, 0, 0, 1.4, 6, 1.4), "#5A3E2A")];
-    for (let i = 0; i < 4; i++) { const r = 11 - i * 2.3, y = 6 + i * 8; o.push(vcp(cone(7), trs(0, y + 5, 0, 0, i * 0.4, 0, r, 11, r), i % 2 ? "#2B6E4E" : "#2F7752")); o.push(vcp(cone(7), trs(0, y + 7.2, 0, 0, i * 0.4, 0, r * 0.72, 6.6, r * 0.72), "#F4F9FF")); } return shadeFoliage(merge(o), 0.18, 0.22, 0.2); },
-  frostpine: () => shadeFoliage(merge([vcp(cy(5), trs(0, 4, 0, 0, 0, 0, 1.2, 8, 1.2), "#5A3E2A"), vcp(cone(6), trs(0, 22, 0, 0, 0, 0, 8.5, 30, 8.5), "#5E8A80"), vcp(cone(6), trs(0, 27, 0, 0, 0.5, 0, 5.5, 20, 5.5), "#E2F0F6")])),
+  /* ---- Vinter (Audit 1.0: taller 5-tier snow-laden Nordic spruce with thick snow pillows) ---- */
+  snowspruce: () => { const o = [vcp(cy(5), trs(0, 6, 0, 0, 0, 0, 2.2, 12, 2.2), "#543826")];
+    for (let i = 0; i < 6; i++) { const r = 18 - i * 2.4, y = 9 + i * 9.4;
+      o.push(vcp(cone(8), trs(0, y + 5.5, 0, 0, i * 0.55, 0, r, 14, r), i % 2 ? "#1C543E" : "#26684C"));
+      o.push(vcp(cone(8), trs(0, y + 8.9, 0, 0, i * 0.55 + 0.18, 0, r * 0.84, 8.2, r * 0.84), "#F8FBFF")); }
+    return shadeFoliage(merge(o), 0.18, 0.22, 0.2); },
+  frostpine: () => { const o = [vcp(cy(5), trs(0, 6, 0, 0, 0, 0, 1.5, 12, 1.5), "#5A3E2A")];
+    for (let i = 0; i < 4; i++) { const r = 12 - i * 2.2, y = 12 + i * 9.5;
+      o.push(vcp(cone(7), trs(0, y + 6, 0, 0, i * 0.6, 0, r, 14, r), i % 2 ? "#4A7A76" : "#5D8E88"));
+      o.push(vcp(cone(7), trs(0, y + 9.2, 0, 0, i * 0.6 + 0.2, 0, r * 0.78, 7.2, r * 0.78), "#EBF5FC")); }
+    return shadeFoliage(merge(o), 0.2, 0.22, 0.2); },
   barebirch: () => { const o = [vcp(cy(5), trs(0, 17, 0, 0, 0, 0.04, 1.3, 34, 1.3), "#EDEBE4")]; const q = lcg(11);
     for (let i = 0; i < 7; i++) { const y = 12 + i * 3.4, s = i % 2 ? 1 : -1; o.push(vcp(cy(3), trs(s * 4, y + 3, 0, 0, i, s * -0.9, 0.35, 10 - i * 0.6, 0.35), "#5E4E44")); }
     for (let i = 0; i < 4; i++) o.push(vcp(cy(4), trs(0, 6 + i * 7, 0, 0, 0, 0, 1.36, 0.7, 1.36), "#2E2A2A")); return merge(o); },
   deadtree: () => { const o = curveTrunk(28, 1.4, 2.6, -3, 3, "#6B5A50"); o.push(vcp(cy(3), trs(-6, 22, 0, 0, 0, 0.9, 0.6, 14, 0.6), "#6B5A50"), vcp(cy(3), trs(4, 25, 0, 0, 0, -0.7, 0.5, 11, 0.5), "#6B5A50"));
     for (let i = 0; i < 5; i++) o.push(vcp(cone(4), trs(-9 + i * 2.2, 25.5 - (i % 2), 0, Math.PI, 0, 0, 0.5, 3.2 + (i % 3), 0.5), "#BFE8FF")); return merge(o); },
-  /* ---- Solnedgång (dusk silhouettes, warm rim) ---- */
-  acacia: () => { const o = curveTrunk(22, 1.0, 1.6, 4, 3, "#2E2036"); o.push(vcp(cy(3), trs(7, 20, 0, 0, 0, -0.8, 0.5, 10, 0.5), "#2E2036"));
-    o.push(vcp(ico(1), trs(4, 26, 0, 0, 0, 0, 20, 3.6, 9), "#3A2846"), vcp(ico(0), trs(10, 25.5, 0, 0, 0.4, 0, 9, 2.6, 6), "#43304F"), vcp(ico(0), trs(-2, 25, 4, 0, 0.8, 0, 8, 2.4, 6), "#4A3658")); return shadeFoliage(merge(o), 0.35, 0.28, 0.2); },
-  cypress: () => shadeFoliage(merge([vcp(cy(4), trs(0, 2, 0, 0, 0, 0, 1, 4, 1), "#24182C"), vcp(ico(1), trs(0, 18, 0, 0, 0, 0, 5.4, 12, 5.4), "#2C1F3A"), vcp(ico(1), trs(0, 28, 0, 0, 0.3, 0, 3.6, 10, 3.6), "#3A2A48")])),
+  /* ---- Solnedgång (dramatic coastal silhouettes with warm golden rim) ---- */
+  acacia: () => { const o = curveTrunk(34, 1.4, 2.4, 6, 4, "#2A1B32");
+    o.push(vcp(cy(4), trs(9, 28, 0, 0, 0, -0.85, 0.8, 15, 0.8), "#2A1B32"), vcp(cy(4), trs(-4, 26, 2, 0, 0.4, 0.78, 0.7, 13, 0.7), "#2A1B32"));
+    o.push(vcp(ico(1), trs(6, 38, 0, 0, 0, 0, 24, 4.6, 11), "#362344"), vcp(ico(1), trs(14, 37, 0, 0, 0.4, 0, 12, 3.4, 8), "#4C3152"),
+      vcp(ico(1), trs(-6, 35, 3, 0, 0.8, 0, 11, 3.2, 8), "#422B4C"), vcp(ico(0), trs(6, 41, 0, 0, 0.2, 0, 16, 2.2, 8), "#7A4858"));
+    return shadeFoliage(merge(o), 0.35, 0.28, 0.2); },
+  cypress: () => shadeFoliage(merge([
+    vcp(cy(5), trs(0, 4, 0, 0, 0, 0, 1.3, 8, 1.3), "#22162A"),
+    vcp(ico(1), trs(0, 20, 0, 0, 0, 0, 6.8, 14, 6.8), "#2A1C38"),
+    vcp(ico(1), trs(0, 35, 0, 0, 0.4, 0, 5.2, 13, 5.2), "#352446"),
+    vcp(ico(1), trs(0, 48, 0, 0, 0.8, 0, 3.2, 10, 3.2), "#4A3154"),
+    vcp(cone(5), trs(0, 57, 0, 0, 0.2, 0, 2.4, 9, 2.4), "#683E58")
+  ]), 0.35, 0.26, 0.2),
+  windpine: () => {
+    const o = curveTrunk(46, 1.5, 2.7, 11, 5, "#281A30");
+    o.push(vcp(cy(4), trs(4, 28, 0, 0, 0, -0.95, 0.8, 14, 0.8), "#281A30"), vcp(cy(4), trs(11, 38, 1, 0, 0.3, -0.8, 0.7, 12, 0.7), "#281A30"));
+    o.push(vcp(ico(1), trs(12, 48, 0, 0, 0, 0, 18, 5.2, 11), "#332140"), vcp(ico(1), trs(22, 45, 2, 0, 0.5, 0, 11, 3.8, 8), "#4E3252"),
+      vcp(ico(1), trs(2, 34, -2, 0, 0.8, 0, 12, 3.6, 8), "#2E1E3C"), vcp(ico(0), trs(14, 51, 0, 0, 0.3, 0, 13, 2.6, 8), "#8A525E"));
+    return shadeFoliage(merge(o), 0.35, 0.26, 0.2);
+  },
   olive: () => { const o = curveTrunk(12, 1.4, 2.4, 2, 2, "#3A2A30"); o.push(vcp(ico(0), trs(0, 17, 0, 0, 0, 0, 10, 7, 8), "#4A4256"), vcp(ico(0), trs(-6, 15, 2, 0, 0.7, 0, 6, 5, 6), "#544A5E"), vcp(ico(0), trs(6, 16, -1, 0, 1.4, 0, 6, 5, 6), "#4E4558"), vcp(ico(0), trs(0, 20, 3, 0, 0.5, 0, 5, 4, 5), "#5A5068")); return shadeFoliage(merge(o), 0.3, 0.26, 0.22); },
   sheaf: () => { const o = []; for (let i = 0; i < 7; i++) o.push(vcp(cy(3), trs((i - 3) * 0.8, 9, 0, 0, 0, (i - 3) * 0.08, 0.35, 18, 0.35), "#C9964A")); o.push(vcp(cy(6), trs(0, 7, 0, 0, 0, 0, 2.4, 1.4, 2.4), "#8A6234")); return merge(o); },
   /* ---- Solnedgång: hamn-/industristad (PRES t277u) — rigid props (no wind sway) ---- */
@@ -1680,10 +1786,19 @@ const SPECIES = {
     o.push(vcp(new T.BoxGeometry(9, 9, 0.5), trs(13, 4.5, 12.2), "#2A1E2A")); return merge(o); },
   smokestack: () => merge([vcp(new T.BoxGeometry(14, 8, 14), trs(0, 4, 0), "#3E2C3A"), vcp(cy(8), trs(0, 40, 0, 0, 0, 0, 3.6, 72, 3.6), "#6A3A34"),
     vcp(cy(8), trs(0, 58, 0, 0, 0, 0, 3.75, 3.4, 3.75), "#D8CFC4"), vcp(cy(8), trs(0, 70, 0, 0, 0, 0, 3.75, 3.4, 3.75), "#D8CFC4"), vcp(cy(8), trs(0, 76.4, 0, 0, 0, 0, 4.1, 1.4, 4.1), "#2A1E2A")]),
-  /* ---- Magi (glow) ---- */
-  crystaltree: () => { const o = [vcp(cy(5), trs(0, 6, 0, 0, 0, 0, 1.2, 12, 1.2), "#3E3570")];
-    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28, r = 2.4 + (i % 3) * 1.8; o.push(vcp(cone(4), trs(Math.cos(a) * r, 16 + (i % 4) * 4, Math.sin(a) * r, Math.sin(a) * 0.45, 0, Math.cos(a) * 0.45, 1.8 + (i % 2) * 0.6, 12 + (i % 3) * 5, 1.8 + (i % 2) * 0.6), i % 3 === 0 ? "#9AF0FF" : (i % 2 ? "#7FE8FF" : "#B79BFF"))); }
-    o.push(vcp(cone(5), trs(0, 28, 0, 0, 0, 0, 2.4, 16, 2.4), "#E8F6FF")); return shadeFoliage(merge(o), 0.35, 0.2, 0.15); },
+  /* ---- Magi (grand twisted magical lantern tree + towering glowing crystal cluster) ---- */
+  magictree: () => {
+    const o = curveTrunk(62, 1.9, 3.8, 12, 6, "#2A1B52");
+    for (const [bx, by, bz, yaw, len, col] of [[8, 42, 3, 0.45, 19, "#8EF0FF"], [12, 52, -3, -0.75, 17, "#C898FF"], [4, 34, -4, 2.25, 15, "#FF8AE0"], [14, 46, 4, -1.6, 14, "#7CE6FF"]]) {
+      o.push(vcp(cy(5), trs(bx, by, bz, 0.42, yaw, -0.72, 1.0, len, 1.0), "#39276B"));
+      o.push(vcp(ico(1), trs(bx + Math.cos(yaw) * 9, by + 6, bz + Math.sin(yaw) * 9, 0, 0, 0, 6.2, 4.8, 6.2), col));
+    }
+    o.push(vcp(ico(1), trs(12, 66, 0, 0, 0, 0, 11.5, 8.2, 10.5), "#B58CFF"), vcp(ico(1), trs(16, 71, 2, 0, 0.4, 0, 6.8, 5.2, 6.2), "#E8FAFF"));
+    return shadeFoliage(merge(o), 0.35, 0.2, 0.15);
+  },
+  crystaltree: () => { const o = [vcp(cy(5), trs(0, 8, 0, 0, 0, 0, 1.8, 16, 1.8), "#3A2F6E")];
+    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28, r = 3.2 + (i % 3) * 2.4; o.push(vcp(cone(4), trs(Math.cos(a) * r, 22 + (i % 4) * 5, Math.sin(a) * r, Math.sin(a) * 0.42, 0, Math.cos(a) * 0.42, 2.3 + (i % 2) * 0.8, 18 + (i % 3) * 6, 2.3 + (i % 2) * 0.8), i % 3 === 0 ? "#9AF0FF" : (i % 2 ? "#7FE8FF" : "#C59BFF"))); }
+    o.push(vcp(cone(5), trs(0, 40, 0, 0, 0, 0, 3.2, 24, 3.2), "#E8F6FF")); return shadeFoliage(merge(o), 0.35, 0.2, 0.15); },
   mushroom: () => merge([vcp(new T.CylinderGeometry(1.6, 2.4, 1, 7), trs(0, 9, 0, 0, 0, 0, 1, 18, 1), "#EFE6FF"), vcp(new T.SphereGeometry(1, 10, 5, 0, 6.29, 0, 1.7), trs(0, 17, 0, 0, 0, 0, 12, 7, 12), "#FF6FCF"),
     ...[0, 1, 2, 3, 4].map(i => vcp(ico(0), trs(Math.cos(i * 1.3) * 7, 22, Math.sin(i * 1.3) * 7, 0, 0, 0, 1.2), "#FFF6A8"))]),
   spiralvine: () => { const o = []; for (let i = 0; i < 9; i++) { const a = i * 0.9, y = i * 4; o.push(vcp(cy(4), trs(Math.cos(a) * 3, y + 2, Math.sin(a) * 3, 0, -a, 0.5, 1.2, 6, 1.2), "#5A4AB0")); }
@@ -1757,9 +1872,9 @@ const KITS = {
   tropic: { sky: ["#2FA9E6", "#7FE0E0", "#CFF3D8", "#FFF2C4"], fog: ["#CFEFE8", 900, 9000], floor: "#F2DF9E", hemi: ["#FFF6E0", "#6FB88A"], sun: ["#FFF4D6", 2.2], key: [0.4, 0.75, 0.55],
     ridges: [[9000, 90, -448, 520, 6200, 61, "#8FC9C0", "#B8E2DA", null, 30], [7000, 80, -588, 360, 4600, 62, "#4A9A86", "#7CC4AC", null, 0], [5200, 70, -668, 260, 2600, 63, "#2F8656", "#5AB27C", null, 0],
       [3600, 60, -718, 150, 1500, 64, "#3FA672", "#62C08C", null, 0], [2400, 48, -738, 50, 620, 65, "#E6D290", "#F2E2A8", null, 0]],
-    species: { palm: 1, banana: 1, monstera: 1, treefern: 1, bamboo: 1 },
-    groves: [[18, -1, 280, 480, 0.8, 1.2, { palm: 3, banana: 2, monstera: 2, treefern: 1 }], [32, 4, 540, 720, 0.75, 1.15, { palm: 4, banana: 2, monstera: 1 }], [52, 3, 1400, 1580, 1.3, 1.95, { palm: 2, banana: 2, treefern: 2, bamboo: 2, monstera: 1 }], [58, 2, 2480, 2680, 2.0, 2.85, { palm: 2, treefern: 2, bamboo: 3 }]],
-    ground: [["hibiscus", 20, 120, 420, 0.9, 1.4], ["paradise", 22, 80, 300, 0.9, 1.3, 1], ["beachgrass", 60, 50, 500, 0.9, 1.5], ["shells", 30, 40, 260, 1, 1.6, 1]],
+    species: { palm: 1, palmLean: 1, palmTwin: 1, palmYoung: 1, banana: 1, monstera: 1, treefern: 1, bamboo: 1 },
+    groves: [[16, -1, 275, 430, 1.05, 1.55, { palmYoung: 2, banana: 2, monstera: 3, treefern: 2 }, 58], [28, 4, 540, 760, 1.35, 2.15, { palm: 4, palmLean: 3, palmTwin: 2, banana: 1 }, 84], [44, 3, 1360, 1650, 2.85, 4.35, { palm: 4, palmLean: 2, palmTwin: 3, treefern: 1, bamboo: 2 }, 132], [48, 2, 2420, 2740, 4.25, 6.20, { palm: 4, palmTwin: 3, treefern: 2, bamboo: 2 }, 172]],
+    ground: [["hibiscus", 18, 95, 245, 0.95, 1.4], ["paradise", 18, 80, 230, 0.95, 1.35, 1], ["beachgrass", 46, 55, 255, 0.9, 1.45], ["shells", 26, 40, 210, 1, 1.55, 1]],
     fauna: [["parrot", "flyer", 4, 2, { d: [900, 1300], y: [180, 300], v: 40 }], ["turtle", "walker", 2, 1, { d: [90, 160], v: 2.5 }], ["crab", "crab", 5, 3, { d: [60, 200], v: 10 }],
       ["dragonfly", "flyer", 6, 3, { d: [90, 260], y: [14, 40], v: 12, small: 1 }], ["fish", "jumper", 3, 0, { d: [1300, 1420] }]],
     set: "lagoon", clouds: ["#FFFFFF", "#8aa"], motes: ["petals", 50, 24, "#FFB8D0"] },
@@ -1768,30 +1883,30 @@ const KITS = {
     ridges: [[9000, 90, -448, 960, 6200, 71, "#8A9EC0", "#AEC0DA", -448 + 640, 60], [7000, 80, -588, 680, 4600, 72, "#4E6488", "#6C84A8", -588 + 470, 40], [5200, 70, -668, 320, 2600, 73, "#7E96B4", "#A6BCD4", -668 + 250, 0],
       [3600, 60, -718, 170, 1500, 74, "#C6D8EA", "#E4EEF8", null, 0], [2400, 48, -738, 70, 620, 75, "#D6E4F0", "#F0F6FC", null, 0]],
     species: { snowspruce: 1, frostpine: 1, barebirch: 1, deadtree: 1 },
-    groves: [[18, -1, 280, 500, 0.75, 1.15, { snowspruce: 3, barebirch: 2, frostpine: 1 }], [34, 4, 540, 740, 0.7, 1.15, { snowspruce: 3, barebirch: 3, frostpine: 1, deadtree: 1 }], [54, 3, 1400, 1600, 1.3, 2.05, { snowspruce: 4, frostpine: 2, barebirch: 1 }], [64, 2, 2480, 2700, 2.0, 2.95, { snowspruce: 5, frostpine: 3 }]],
-    ground: [["drift", 26, 60, 520, 1, 2], ["frozenreed", 30, 70, 380, 1, 1.5], ["holly", 14, 120, 420, 1, 1.4, 1], ["icecrystal", 26, 50, 300, 1, 1.6]],
+    groves: [[15, -1, 280, 435, 1.08, 1.65, { snowspruce: 3, barebirch: 2, frostpine: 2 }, 64], [28, 4, 540, 760, 1.38, 2.20, { snowspruce: 4, barebirch: 2, frostpine: 2, deadtree: 1 }, 86], [46, 3, 1360, 1650, 2.95, 4.60, { snowspruce: 5, frostpine: 3, barebirch: 1 }, 136], [52, 2, 2420, 2740, 4.40, 6.60, { snowspruce: 5, frostpine: 3 }, 176]],
+    ground: [["drift", 22, 60, 250, 1, 1.9], ["frozenreed", 26, 70, 245, 1, 1.5], ["holly", 14, 100, 240, 1, 1.4, 1], ["icecrystal", 24, 55, 250, 1.05, 1.65]],
     fauna: [["reindeer", "grazer", 2, 1, { d: [470, 540] }], ["hare", "hopper", 3, 2, { d: [120, 320] }], ["owl", "perch", 1, 1, { tree: "deadtree" }], ["robin", "hopper", 4, 0, { d: [70, 200], small: 1 }]],
     set: "frozenfall", clouds: ["#FFFFFF", "#9aa8b8"], motes: ["snow", 110, 50, "#FFFFFF"] },
   sunset: { sky: ["#3B2D5E", "#8A3F6E", "#E86A5A", "#FFB06A"], fog: ["#B8667A", 700, 7000], floor: "#4A3A48", hemi: ["#FFB4A0", "#3A2840"], sun: ["#FFCF9A", 2.0], key: [-0.3, 0.45, 0.6],
     // PRES (t277u): harbour/industrial town. Ridges 3–4 are flattened to a low quay embankment (the hills stay far back).
     ridges: [[9000, 90, -448, 520, 6200, 81, "#6A4A78", "#8A5A82", null, 30], [7000, 80, -588, 340, 4600, 82, "#4A3058", "#74507A", null, 0], [5200, 70, -668, 200, 2600, 83, "#4A3558", "#62466E", null, 0],
       [3600, 60, -718, 26, 1500, 84, "#3E2C4C", "#4E3A5A", null, 0], [2400, 48, -738, 30, 620, 85, "#4E3A4C", "#5E4858", null, 0]],
-    species: { lamppost: 1, cypress: 1, warehouse: 1, smokestack: 1 },
-    groves: [[12, -1, 280, 480, 0.8, 1.15, { lamppost: 3, cypress: 1 }], [22, 4, 540, 720, 0.75, 1.1, { lamppost: 2, cypress: 2 }], [28, 3, 1400, 1580, 1.1, 1.65, { warehouse: 5, cypress: 1 }], [32, 2, 2480, 2680, 1.6, 2.45, { warehouse: 5, smokestack: 1 }]],
-    ground: [["crate", 12, 90, 420, 1, 1.3], ["bollard", 16, 60, 360, 1, 1.2], ["barrel", 10, 90, 420, 1, 1.2], ["quayweed", 30, 60, 420, 1, 1.4], ["duskpoppy", 12, 60, 300, 1, 1.3, 1]],
+    species: { lamppost: 1, cypress: 1, acacia: 1, windpine: 1 },
+    groves: [[14, -1, 285, 435, 1.10, 1.60, { lamppost: 2, cypress: 3, windpine: 2, acacia: 1 }, 66], [26, 4, 540, 760, 1.42, 2.25, { cypress: 4, windpine: 3, acacia: 2 }, 88], [38, 3, 1360, 1650, 2.75, 4.20, { cypress: 4, windpine: 4, acacia: 2 }, 134], [42, 2, 2420, 2740, 4.00, 5.90, { cypress: 4, windpine: 4, acacia: 2 }, 172]],
+    ground: [["crate", 10, 85, 235, 1, 1.25], ["bollard", 14, 60, 225, 1, 1.15], ["barrel", 8, 85, 235, 1, 1.15], ["quayweed", 26, 55, 245, 1, 1.4], ["duskpoppy", 14, 60, 235, 1, 1.35, 1]],
     fauna: [["fox", "walker", 1, 1, { d: [380, 460], v: 14 }], ["gullsit", "perch", 1, 0, { post: 1 }], ["bat", "bat", 4, 2, { d: [1200, 1700], y: [260, 380] }], ["gull", "flock", 5, 3, { d: [2200, 2300], y: [380, 460], v: 26 }]],
     set: "harbor", clouds: ["#FFC7A8", "#a56a6a"], motes: ["fireflies", 60, 30, "#FFF2A0"], dark: 1 },
   magic: { sky: ["#12082E", "#3A1A63", "#7A2F8F", "#C44F9E"], fog: ["#3A2A6E", 700, 7500], floor: "#4A3A90", hemi: ["#8F9CFF", "#1A1438"], sun: ["#C9D6FF", 1.6], key: [0.3, 0.6, 0.6],
     ridges: [[9000, 90, -448, 560, 6200, 91, "#3A2560", "#55357A", null, 40], [7000, 80, -588, 360, 4600, 92, "#2E2052", "#46306C", null, 0], [5200, 70, -668, 250, 2600, 93, "#3A2C78", "#4E3C92", null, 0],
       [3600, 60, -718, 150, 1500, 94, "#33296E", "#463A88", null, 0], [2400, 48, -738, 60, 620, 95, "#4A3AA0", "#5A4AB0", null, 0]],
-    species: { crystaltree: 2, mushroom: 2, spiralvine: 1, lilystone: 1 },
-    groves: [[16, -1, 280, 500, 0.8, 1.2, { mushroom: 3, crystaltree: 2, spiralvine: 1 }], [30, 4, 540, 720, 0.75, 1.15, { mushroom: 3, crystaltree: 2, spiralvine: 1 }], [48, 3, 1400, 1580, 1.3, 1.95, { crystaltree: 3, spiralvine: 2, mushroom: 2, lilystone: 1 }], [48, 2, 2480, 2680, 2.0, 2.85, { crystaltree: 3, spiralvine: 2, lilystone: 1 }]],
-    ground: [["glowmoss", 26, 60, 460, 1, 1.8, 0, 1], ["bellflower", 34, 60, 320, 1, 1.4, 0, 1], ["shard", 24, 60, 400, 1, 1.6, 1, 1]],
+    species: { magictree: 2, crystaltree: 2, mushroom: 2, spiralvine: 1, lilystone: 1 },
+    groves: [[15, -1, 275, 430, 1.05, 1.60, { mushroom: 4, spiralvine: 2, crystaltree: 2 }, 62], [26, 4, 540, 760, 1.35, 2.15, { magictree: 4, crystaltree: 3, mushroom: 2, spiralvine: 1 }, 90], [42, 3, 1360, 1650, 2.85, 4.40, { magictree: 4, crystaltree: 4, spiralvine: 2, lilystone: 1 }, 138], [44, 2, 2420, 2740, 4.20, 6.20, { magictree: 4, crystaltree: 4, spiralvine: 2, lilystone: 1 }, 176]],
+    ground: [["glowmoss", 22, 60, 245, 1, 1.7, 0, 1], ["bellflower", 28, 60, 240, 1, 1.4, 0, 1], ["shard", 22, 60, 245, 1, 1.55, 1, 1]],
     fauna: [["moth", "flyer", 8, 4, { d: [90, 260], y: [12, 40], v: 8, small: 1, glow: 1 }], ["moondeer", "grazer", 1, 1, { d: [480, 520], glow: 1 }], ["jelly", "floater", 4, 2, { d: [1400, 1700], y: [140, 300], glow: 1 }]],
     set: "floating", clouds: ["#8F86C9", "#504080"], motes: ["sparkle", 70, 34, "#9DF2FF"], dark: 1 }
 };
 /* species render: lit (Lambert, flat) unless the species glows (Magi crystal/mushroom/lily: unlit, fogged) */
-const GLOW = { crystaltree: 1, mushroom: 1, lilystone: 1 };
+const GLOW = { crystaltree: 1, magictree: 1, mushroom: 1, lilystone: 1 };
 const RIGID = { lamppost: 1, warehouse: 1, smokestack: 1 }; // PRES: built things do not sway in the wind
 function buildKit(R, key) {
   RIDGE_LO = R.quality === "low"; ridgeSun(key); const K = KITS[key], bg = R.bg, rnd = lcg(0x51D0 + key.length * 977), G = new T.Group(); G.name = "kit:" + key; bg.add(G);
@@ -1805,7 +1920,34 @@ function buildKit(R, key) {
   // trees: groves per distance band → one instanced draw per species
   E.trees = {}; const all = [];
   const pick = (r, w) => { let s = 0; for (const k in w) s += w[k]; let x = r * s; for (const k in w) { x -= w[k]; if (x <= 0) return k; } return Object.keys(w)[0]; };
-  for (const [n, li, d0, d1, s0, s1, w] of K.groves) for (let i = 0; i < n; i++) all.push({ sp: pick(rnd(), w), L: li < 0 ? null : E.ridges[li], d: d0 + rnd() * (d1 - d0), bx: rnd() * (li < 0 ? 3600 : E.ridges[li].userData.P), s: s0 + rnd() * (s1 - s0), ph: rnd() * 6.28, c: rnd(), lean: (rnd() - 0.5) * 0.06 });
+  const kClear = (placed, span, bx, d, rad) => {
+    for (const p of placed) {
+      let dx = Math.abs(((bx - p.bx) % span + span) % span);
+      if (dx > span * 0.5) dx = span - dx;
+      const dz = Math.abs(d - p.d), rSum = rad + p.r;
+      if (dx < rSum && dz < rSum * 0.85) return false;
+    }
+    return true;
+  };
+  for (const [n, li, d0, d1, s0, s1, w, minGap] of K.groves) {
+    const L = li < 0 ? null : E.ridges[li], span = L ? L.userData.P * 0.5 : 1800;
+    const nCl = Math.max(3, Math.floor(n / 6)), centers = [], placed = [];
+    for (let c = 0; c < nCl; c++) centers.push((c + 0.22 + rnd() * 0.56) * (span / nCl));
+    for (let i = 0; i < n; i++) {
+      const sp = pick(rnd(), w);
+      const hero = (!RIGID[sp] && rnd() < 0.24) ? 1.28 : (rnd() < 0.22 ? 0.82 : 1.0);
+      const s = (s0 + rnd() * (s1 - s0)) * hero, rad = (minGap || 64) * (0.8 + 0.2 * (s / Math.max(1, s1)));
+      let bx = 0, d = 0, ok = false;
+      for (let t = 0; t < 24; t++) {
+        bx = (t < 14 && rnd() < 0.7) ? ((centers[i % nCl] + (rnd() - 0.5) * (span / nCl) * 0.72 + span) % span) : (rnd() * span);
+        d = d0 + rnd() * (d1 - d0);
+        if (kClear(placed, span, bx, d, rad)) { ok = true; break; }
+      }
+      if (!ok) continue;
+      placed.push({ bx, d, r: rad });
+      all.push({ sp, L, d, bx, s, ph: rnd() * 6.28, c: rnd(), lean: (rnd() - 0.5) * 0.08 });
+    }
+  }
   // LOD: floor + near groves use the full species, mid/far groves (ridges 2–3, ≥ 1400 px deep, hazed) a half-segment version
   // (only species above 150 tris are split — for cheaper ones the extra draw call costs more than the triangles saved)
   const triN = g => (g.index ? g.index.count : g.getAttribute("position").count) / 3;
@@ -2047,8 +2189,10 @@ function updateKit(R, S, o, E) {
   const guard = (g, hard, soon) => { g = g == null ? 1 : g; if (hard && g > 0.02) { GG.stats.hard++; return 0; } return fade(g, soon ? 0 : 1); }; // safety rule kept: anything still visible inside the gap margin is hidden at once
   placeRidges(E.ridges, E.haze, camx, S, R, visW);
   if (E.hills) { const fm = KIT.floorMat || (R.world && R.world.groundPlane && R.world.groundPlane.material); E.hills(camx, gy, lo, fm && fm.color); } // gfx2
+  const CL = window.R3D_ENV && R3D_ENV.clearings ? R3D_ENV.clearings(E.key, camx) : null;
+  const kCleared = (tr, x) => { if (!CL) return false; for (const c of CL) if (Math.abs(x - c[0]) < c[1] && Math.abs(tr.d - c[2]) < (c[3] || 320)) return true; return false; };
   for (const sp in E.trees) { const { m, list } = E.trees[sp]; let n = 0;
-    for (const tr of list) { if (lo && tr.c > 0.6) continue; const L = tr.L, x = wrapX(tr.bx, camx, L ? L.userData.P * 0.5 : 1800), base = L ? ridgeHeightAt(L, x) - 6 : -gy;
+    for (const tr of list) { if (lo && tr.c > 0.6) continue; const L = tr.L, x = wrapX(tr.bx, camx, L ? L.userData.P * 0.5 : 1800), base = L ? ridgeHeightAt(L, x) - 6 : -gy; if (kCleared(tr, x)) continue;
       _e.set(0, tr.ph, RIGID[tr.sp] ? 0 : Math.sin(t * 1.05 + tr.ph) * 0.05 * windSway() + tr.lean); _q.setFromEuler(_e); _p.set(x, base, -tr.d); _s.setScalar(tr.s); _m.compose(_p, _q, _s); m.setMatrixAt(n, _m); m.setColorAt(n, _c0.setScalar(0.92 + tr.c * 0.14).multiply(todTint(S))); n++; }
     m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
   for (const Gc of E.ground) { if (lo && Gc.lowDrop) { Gc.m.visible = false; continue; } Gc.m.visible = true; let n = 0;
@@ -2418,17 +2562,14 @@ function updateWinds(R,S){
   for(const ob of S.pipes){
     if(ob.fam!=="wind")continue;if(ob.x>S.W+v.offX+140||ob.x+ob.w< -v.offX-140)continue;
     let e=WIND.byObstacle.get(ob);if(!e||e.used){e=WIND.pool.find(q=>!q.used)||newWind(R);WIND.byObstacle.set(ob,e);}e.used=true;e.g.visible=true;
-    const xs=[ob.x-1,ob.x+ob.w-1],dir=ob.dir<0?-1:1;
-    for(let i=0;i<2;i++){const x=xs[i],p=e.posts[i];p.h.position.set(x,-(40+gy)/2,7);p.h.scale.set(10,gy-40,8);p.outline.position.copy(p.h.position);p.outline.scale.set(12,gy-38,9);}
-    // Match obstacles.js: the rules palette is a full visual mode, not only an arrow tint.
-    const color = window.WIND_RULES_ON === true
-      ? (dir < 0 ? "#3FD9A8" : "#F2A33A")
-      : (dir < 0 ? "#3FA9E0" : "#EF7D23");
-    for(let i=0;i<2;i++){const f=e.flags[i],fx=xs[i]+1,wave=Math.sin((S.time||0)*9+(ob.ph||0)+fx)*0.14;
-      f.pole.position.set(fx,-58,11);f.pole.scale.set(2.6,14,2.5);f.cloth.position.set(fx,-52,12);f.cloth.rotation.z=dir<0?Math.PI/2+wave:-Math.PI/2-wave;
-      f.cloth.material.color.set(color);}
-    for(let i=0;i<5;i++){const a=e.arrows[i],x=ob.x+12+(i/4)*(ob.w-24),flow=(((S.time||0)*(140+i*22)+(ob.ph||0)*60)%(gy-80)),y=dir<0?gy-40-flow:60+flow;
-      a.g.visible=true;a.g.position.set(x,-y,16);a.g.rotation.z=dir<0?0:Math.PI;
+    const dir=ob.dir<0?-1:1, cx=ob.x+ob.w/2;
+    // Audit 1.0: NO solid posts — replace with a single diegetic ground vent (updraft) or sky wind-crown (downdraft)
+    const color = dir < 0 ? "#3FD9A8" : "#F2A33A";
+    for(let i=0;i<2;i++){const p=e.posts[i];p.h.visible=(i===0);p.outline.visible=false;
+      if(i===0){p.h.material.color.set(color);p.h.position.set(cx, dir<0 ? -(gy-5) : -46, 6);p.h.scale.set(ob.w*0.82, 8, 18);}
+      const f=e.flags[i];f.pole.visible=false;f.cloth.visible=false;}
+    for(let i=0;i<5;i++){const a=e.arrows[i],x=ob.x+18+(i/4)*(ob.w-36),flow=(((S.time||0)*(165+i*24)+(ob.ph||0)*60)%(gy-80)),y=dir<0?gy-40-flow:60+flow;
+      a.g.visible=true;a.g.position.set(x+Math.sin((S.time||0)*4+i)*6,-y,16);a.g.rotation.z=dir<0?0:Math.PI;
       a.back.position.set(0,-6,-0.6);a.back.scale.set(6.4,27,1.2);
       a.shaft.position.set(0,-6,0);a.shaft.scale.set(3,24,1.5);
       a.head.position.set(0,8,0.5);a.headBack.position.set(0,8,-0.1);a.headBack.scale.setScalar(1.24);
@@ -2461,16 +2602,55 @@ function install(API) {
       const b = makeSwift(B.pal, planId); b.key = key;
       if (scarfCol) buildScarfInto(b, scarfCol, B.scarf2);
       for (const id of gear) equipItem(b, id);
-      R.fg.add(b.root); b.root.position.set(B.x, -B.y, 0); b.root.scale.setScalar(B.scale * (b.vis ? b.vis.play : 1)); bakeBird(b); R.sbird = b; for (const h of b.hulls) h.visible = R.quality === "high";
+      R.fg.add(b.root); b.root.position.set(B.x, -B.y, 0); b.root.scale.setScalar(B.scale * (b.vis ? b.vis.play : 1)); bakeBird(b); R.sbird = b; for (const h of b.hulls) h.visible = true;
       STUDIO.bird = b;
     }
     const b = R.sbird, t = S.time || 0;
-    for (const h of b.hulls) h.visible = R.quality === "high";
+    for (const h of b.hulls) h.visible = true;
     b.root.position.set(B.x, -B.y, 0); b.root.scale.setScalar(B.scale * (b.vis ? b.vis.play : 1)); b.root.rotation.set(0, 0, -B.rot);
     poseSwift(b, B, t, o.rm);
     b.rig.position.y = b.flyBob || 0; b.rig.rotation.z = b.flyPitch || 0; // B-12 body bob/pitch on the inner rig: the bird root stays exactly on the sim position (D5), visual only
     const gy = S.H - S.groundH, hF = Math.max(0, Math.min(1, 1 - (gy - B.y) / 500));
     R.shadow.visible = !B.menu && hF > 0.02; R.shadow.position.set(B.x, -gy + 0.5, 22); R.shadow.scale.set(30 - 20 * hF, 0.2, 7); R.shadow.material.opacity = 0.22 * hF;
+    // Team Top 3: Translucent glowing 3D Ghost Bird (PB or Friend challenge, zero collision)
+    try {
+      const G = S.ghost;
+      if (G && !B.menu && (S.state === "playing" || S.state === "countdown")) {
+        if (!R.gbird) {
+          // Single-draw-call merged 3D swift silhouette for the translucent ghost bird (+1 draw call total)
+          const gParts = [
+            part(new T.SphereGeometry(1, 10, 8), trs(0, 0, 0, 0, 0, 0, 15, 9.5, 9.5), "#ffffff"),
+            part(new T.SphereGeometry(1, 8, 6), trs(11, 4.5, 0, 0, 0, 0, 7.5, 6.8, 6.8), "#ffffff"),
+            part(new T.ConeGeometry(3.2, 10, 6), trs(20, 4, 0, 0, 0, -Math.PI / 2), "#ffffff"),
+            part(new T.ConeGeometry(5.5, 16, 4), trs(-16, 1, 0, 0, 0, Math.PI / 2 + 0.15), "#ffffff"),
+            part(new T.BoxGeometry(12, 2.2, 26), trs(-1, 3, 0, 0, 0, -0.18), "#ffffff")
+          ];
+          const gGeo = merge(gParts);
+          const gMat = new T.MeshBasicMaterial({
+            color: 0xbfefff, transparent: true, opacity: 0.44, depthWrite: false,
+            blending: T.AdditiveBlending, fog: false
+          });
+          const gMesh = new T.Mesh(gGeo, gMat);
+          gMesh.renderOrder = 4;
+          const root = new T.Group();
+          root.add(gMesh);
+          R.fg.add(root);
+          R.gbird = { root, mesh: gMesh, _gMat: gMat, vis: { play: 1 } };
+        }
+        const gb = R.gbird;
+        gb.root.visible = true;
+        gb._gMat.color.setHex(G.isFriend ? 0x67e8f9 : 0xdbeafe);
+        gb._gMat.opacity = (G.isFriend ? 0.48 : 0.36) + (o.rm ? 0 : 0.05 * Math.sin(t * 5));
+        gb.root.position.set(B.x - 10, -G.y, -18);
+        const gScale = B.scale * (gb.vis ? gb.vis.play : 1) * 0.96;
+        gb.root.scale.setScalar(gScale);
+        const gRot = Math.max(-0.55, Math.min(0.7, (G.vy || 0) * 0.0014));
+        gb.root.rotation.set(0, 0, -gRot);
+        if (gb.mesh) gb.mesh.scale.set(1, 1 + (o.rm ? 0 : 0.08 * Math.sin(t * 14)), 1 + (o.rm ? 0 : 0.12 * Math.cos(t * 14)));
+      } else if (R.gbird) {
+        R.gbird.root.visible = false;
+      }
+    } catch (e) {}
   };
   // Green Valley world for the meadow levels; every other world keeps the feat/3d world unchanged
   H.setWorldPalette = function (key) {

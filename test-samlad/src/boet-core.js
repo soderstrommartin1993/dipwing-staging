@@ -19,8 +19,17 @@ function flagOn() {
     const q = new URLSearchParams(location.search).get("eggs");
     if (q === "1") return true;
     if (q === "0") return false;
-    const raw = window.SafeStorage ? SafeStorage.get(FLAG_KEY) : localStorage.getItem(FLAG_KEY);
-    return raw === "1";
+    const get = k => window.SafeStorage ? SafeStorage.get(k) : localStorage.getItem(k);
+    if (get(FLAG_KEY) === "1" || get("pfb_show_all_menus") === "1") return true;
+    const unl = Number(get("pfb_unlocked_v1") || 1) | 0;
+    if (unl >= 8) return true;
+    const v2raw = get("pfb_save_v2");
+    if (v2raw) {
+      const d = JSON.parse(v2raw);
+      const cl = d && d.cleared ? Object.keys(d.cleared).length : 0;
+      if (cl >= 7 || ((d && d.unlocked) | 0) >= 8) return true;
+    }
+    return false;
   } catch (e) { return false; }
 }
 const ENABLED = flagOn();

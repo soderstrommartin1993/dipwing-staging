@@ -48,7 +48,20 @@ const Sim3D = {
         x: Number(p.x) || 0, y: Number(p.y) || 0, r: Number(p.r) || 3, t: Number(p.t) || 0,
         life: Number(p.life) || 1, rot: Number(p.rot) || 0, col: String(p.col || "245,231,205")
       }))),
-      shake: S.shake, shakeT: S.shakeT
+      shake: S.shake, shakeT: S.shakeT,
+      // Team Top 3 presentation fields (never hashed, zero physics)
+      streak: Math.max(0, Math.min(1, ((S.flowStreak || 0) + (S.nearStreak || 0) * 1.5) / 14)),
+      nearFlash: Number(S.nearFlash) || 0,
+      levelLocal: Number(S.levelLocal || ((S.level - 1) % 40) + 1) || 1,
+      levelProgress: (S.cfg && S.cfg.target > 0) ? Math.max(0, Math.min(1, (S.score || 0) / S.cfg.target)) : 0,
+      bossActive: !!(window.DipwingBoss && window.DipwingBoss.active),
+      ghost: (function () {
+        try {
+          if (S.state !== "playing" && S.state !== "countdown") return null;
+          const gs = window.GapsSocial && GapsSocial.ghostSample ? GapsSocial.ghostSample(S.__stepIdx | 0) : null;
+          return gs ? Object.freeze({ y: gs.y, vy: gs.vy, isFriend: !!gs.isFriend, score: gs.score | 0 }) : null;
+        } catch (e) { return null; }
+      })()
     });
   },
   /* en "renderbildruta": läser simmen via snapshot och bygger 3D-vymodellen */

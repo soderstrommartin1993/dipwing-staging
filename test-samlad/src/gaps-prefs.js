@@ -18,7 +18,8 @@ const defaults = () => ({
   exportHintDismissed: false,
   lastExportAt: 0,
   trailerSeen: false,
-  guides: false // stor polish: assist – show flight-path / gap guides everywhere
+  guides: false, // stor polish: assist – show flight-path / gap guides everywhere
+  ghost: true // team top 3: 3D PB/friend ghost bird on by default
 });
 function load() {
   try {
@@ -55,6 +56,13 @@ const api = {
     d.hapticsExplicit = true;
     save(d);
     return d.haptics;
+  },
+  ghostOn() { return load().ghost !== false; },
+  toggleGhost() {
+    const d = load();
+    d.ghost = !(d.ghost !== false);
+    save(d);
+    return d.ghost;
   },
   toggleContrast() {
     const d = load();

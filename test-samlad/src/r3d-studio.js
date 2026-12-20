@@ -1274,10 +1274,10 @@ function groundMat(kind) { // world-space floor detail so the valley/beach/snow/
   const m = new T.MeshLambertMaterial();
   const sc = kind === "tropic" ? "0.007" : kind === "winter" ? "0.005" : kind === "sunset" ? "0.006" : kind === "magic" ? "0.008" : "0.011";
   const body = {
-    tropic: "float ripple = 0.5 + 0.5 * sin(vDwW.x * 0.035 + n * 4.0); diffuseColor.rgb *= 0.92 + 0.16 * n + ripple * 0.06; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.86, 0.62), smoothstep(0.62, 0.9, n) * 0.22);",
-    winter: "diffuseColor.rgb *= 0.94 + 0.10 * n; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.86, 0.95), smoothstep(0.55, 0.9, 1.0 - n) * 0.18);",
-    sunset: "float dune = 0.5 + 0.5 * sin(vDwW.x * 0.018 + vDwW.z * 0.012 + n * 3.5); diffuseColor.rgb *= 0.90 + 0.18 * n + dune * 0.07; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.68, 0.38), smoothstep(0.55, 0.92, n) * 0.26); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.52, 0.30, 0.22), smoothstep(0.12, 0.42, 1.0 - n) * 0.20);",
-    magic: "diffuseColor.rgb *= 0.92 + 0.16 * n; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.52, 0.44, 0.88), smoothstep(0.60, 0.95, n2) * 0.22); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.72, 0.86), smoothstep(0.76, 1.0, n) * 0.14);",
+    tropic: "float blade = 0.5 + 0.5 * sin(vDwW.x * 0.20 + vDwW.z * 0.05 + n * 3.6); float glade = dwF(vDwW.xz * 0.0030 + vec2(2.4, 5.1)); diffuseColor.rgb *= 0.86 + 0.22 * n + blade * 0.05; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.48, 0.26), smoothstep(0.20, 0.62, 1.0 - glade) * 0.40); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.58, 0.80, 0.32), smoothstep(0.56, 0.88, glade * 0.7 + n * 0.3) * 0.32); float sand = smoothstep(0.68, 0.94, n * 0.75 + n2 * 0.25); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.82, 0.58), sand * 0.26);",
+    winter: "float drift = 0.5 + 0.5 * sin(vDwW.x * 0.014 + vDwW.z * 0.018 + n * 4.2); float hollow = dwF(vDwW.xz * 0.0032 + vec2(1.9, 4.3)); diffuseColor.rgb *= 0.88 + 0.14 * drift + 0.06 * n; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.66, 0.92), smoothstep(0.24, 0.76, (1.0 - hollow) * 0.65 + (1.0 - drift) * 0.35) * 0.46); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.96, 0.98, 1.00), smoothstep(0.62, 0.94, drift * 0.6 + n * 0.4) * 0.26);",
+    sunset: "float med = 0.5 + 0.5 * sin(vDwW.x * 0.016 + vDwW.z * 0.011 + n * 3.2); diffuseColor.rgb *= 0.90 + 0.16 * n + med * 0.06; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.68, 0.72, 0.34), smoothstep(0.54, 0.90, n) * 0.28); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.46, 0.24), smoothstep(0.14, 0.46, 1.0 - n) * 0.24);",
+    magic: "float moss = dwF(vDwW.xz * 0.0034 + vec2(4.2, 1.5)); diffuseColor.rgb *= 0.84 + 0.24 * n; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.08, 0.30, 0.34), smoothstep(0.26, 0.72, moss) * 0.48); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.24, 0.22, 0.54), smoothstep(0.54, 0.92, 1.0 - moss) * 0.34); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.28, 0.80, 0.78), smoothstep(0.74, 0.98, n * 0.7 + n2 * 0.3) * 0.22);",
     meadow: "float blade = 0.5 + 0.5 * sin(vDwW.x * 0.24 + vDwW.z * 0.06 + n * 3.4); float glade = dwF(vDwW.xz * 0.0028 + vec2(3.1, 1.7)); diffuseColor.rgb *= 0.84 + 0.24 * n + blade * 0.055; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.28, 0.46, 0.20), smoothstep(0.22, 0.62, 1.0 - glade) * 0.34); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.68, 0.76, 0.34), smoothstep(0.58, 0.88, glade * 0.7 + n * 0.3) * 0.28); float soilEdge = smoothstep(-95.0, -8.0, vDwW.z + (n2 - 0.5) * 42.0); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.40, 0.32, 0.18), soilEdge * 0.44);"
   }[kind] || "diffuseColor.rgb *= 0.92 + 0.14 * n;";
   m.onBeforeCompile = sh => {
@@ -1308,9 +1308,9 @@ function buildGV(R) {
   const HAZE = new T.Color("#9BB9C6"), hzOf = L => !L ? 0.02 : (L === GV.near ? 0.09 : (L === GV.mid2 ? 0.24 : (L === GV.mid1 ? 0.42 : 0.56)));
   const inst = (geo, mat, n) => { const m = new T.InstancedMesh(geo, mat, n); m.frustumCulled = false; G.add(m); return m; };
   const flat = new T.MeshLambertMaterial({ flatShading: true }), flatVC = new T.MeshLambertMaterial({ flatShading: false, vertexColors: true });
-  // Complete Tree Model Redesign V3: 5 visually distinct, unified sculpted 3D species (curved root-flared dark trunks + sculpted canopies, zero stacked spheres, zero separate vertical poles)
-  const buildSPEC = () => (window.R3D_VEG && R3D_VEG.buildV3MeadowSpecies)
-    ? R3D_VEG.buildV3MeadowSpecies({ merge, shadeFoliage }, RIDGE_LO)
+  // Vegetation Art Quality V4: 3 distinct broadleaf + 2 distinct conifer dual-mesh AAA models (textured bark + alpha-cutout leaf/needle cards with transferred spherical normals)
+  const buildSPEC = () => (window.R3D_VEG && R3D_VEG.buildV4MeadowSpecies)
+    ? R3D_VEG.buildV4MeadowSpecies(RIDGE_LO)
     : { matureOak: { geo: part(new T.SphereGeometry(1, 8, 6), trs(0, 1.2, 0), "#3A7431"), crownW: 40, crownH: 40 } };
   const SPEC = buildSPEC(), SPEC_LO = (!RIDGE_LO && R.quality !== "low") ? (RIDGE_LO = true, (() => { const S2 = buildSPEC(); RIDGE_LO = false; return S2; })()) : SPEC; // gfx2 r4: high tier keeps full crowns only on the near grove
   GV.trees = []; GV.spec = {};
@@ -1349,7 +1349,7 @@ function buildGV(R) {
         spreadX: (span / nGroves) * 0.24
       });
     }
-    const heroSp = ["oak", "broadLeaf", "pine", "spruce", "maple"].filter(k => w[k]);
+    const heroSp = ["matureOak", "ancientOak", "tallBeech", "nordicSpruce", "scotsPine"].filter(k => w[k]);
     const picker = (window.R3D_VEG && R3D_VEG.createAntiRepeatPicker) ? R3D_VEG.createAntiRepeatPicker(w, rnd) : { pick: () => pick(rnd(), w) };
     for (let i = 0; i < nTot; i++) {
       const isHero = i < nGroves + Math.max(2, Math.floor(nGroves * 0.35));
@@ -1388,20 +1388,36 @@ function buildGV(R) {
       GV.trees.push({ layer, sp, d, bx, s, ph: rnd() * 6.28, c: rnd(), lean: (rnd() - 0.5) * 0.09 });
     }
   };
-  // Complete Tree Model Redesign V3: 5 distinct sculpted species, natural grove/clearing composition, ZERO pale birch poles!
-  addTrees(12, null,    295, 520, 1.32, 1.92, { matureOak: 5, ancientTree: 3, tallForest: 4, youngTree: 4, coniferSpruce: 3 }, 158);
-  addTrees(22, GV.near, 550, 820, 1.78, 2.72, { matureOak: 6, ancientTree: 4, tallForest: 5, youngTree: 4, coniferSpruce: 4 }, 204);
-  addTrees(28, GV.mid2, 1340, 1760, 2.95, 4.55, { matureOak: 6, ancientTree: 4, tallForest: 5, youngTree: 3, coniferSpruce: 5 }, 315);
-  addTrees(30, GV.mid1, 2360, 2840, 4.45, 6.85, { matureOak: 6, ancientTree: 4, tallForest: 5, youngTree: 2, coniferSpruce: 5 }, 415);
-  addTrees(32, GV.far2, 4300, 4800, 7.10, 10.40, { matureOak: 6, ancientTree: 3, tallForest: 5, coniferSpruce: 5 }, 510);
-  const leafMat = (window.R3D_VEG && R3D_VEG.createFoliageMat) ? R3D_VEG.createFoliageMat({ amp: 0.075, freq: 1.35, invH: 0.44, sss: 0.16 }) : new T.MeshLambertMaterial({ vertexColors: true });
+  // Vegetation Art Quality V4: 3 broadleaf + 2 conifer AAA species, natural grove/clearing composition & clear flight corridor
+  addTrees(11, null,    305, 525, 1.28, 1.88, { matureOak: 6, ancientOak: 3, tallBeech: 5, nordicSpruce: 4, scotsPine: 4 }, 168);
+  addTrees(21, GV.near, 560, 830, 1.78, 2.70, { matureOak: 6, ancientOak: 4, tallBeech: 5, nordicSpruce: 5, scotsPine: 4 }, 212);
+  addTrees(27, GV.mid2, 1340, 1760, 2.95, 4.55, { matureOak: 6, ancientOak: 4, tallBeech: 5, nordicSpruce: 5, scotsPine: 4 }, 320);
+  addTrees(29, GV.mid1, 2360, 2840, 4.45, 6.85, { matureOak: 6, ancientOak: 4, tallBeech: 5, nordicSpruce: 5, scotsPine: 4 }, 420);
+  addTrees(30, GV.far2, 4300, 4800, 7.10, 10.40, { matureOak: 6, ancientOak: 3, tallBeech: 5, nordicSpruce: 5, scotsPine: 4 }, 520);
+  const v4BarkMat  = (window.R3D_VEG && R3D_VEG.createV4BarkMat)    ? R3D_VEG.createV4BarkMat({ amp: 0.065, freq: 1.35, invH: 0.44 }) : new T.MeshLambertMaterial({ vertexColors: true });
+  const v4BroadMat = (window.R3D_VEG && R3D_VEG.createV4FoliageMat) ? R3D_VEG.createV4FoliageMat({ tex: "broadleaf", amp: 0.065, freq: 1.35, invH: 0.44 }) : new T.MeshLambertMaterial({ vertexColors: true });
+  const v4ConMat   = (window.R3D_VEG && R3D_VEG.createV4FoliageMat) ? R3D_VEG.createV4FoliageMat({ tex: "conifer",   amp: 0.065, freq: 1.35, invH: 0.44 }) : new T.MeshLambertMaterial({ vertexColors: true });
+  const leafMat = v4BroadMat;
   const groundWindMat = (window.R3D_VEG && R3D_VEG.createFoliageMat) ? R3D_VEG.createFoliageMat({ amp: 0.20, freq: 1.85, invH: 0.35, sss: 0.14 }) : new T.MeshLambertMaterial({ vertexColors: true });
-  GV.contactAO = (!RIDGE_LO && window.R3D_VEG && R3D_VEG.createContactShadowMesh) ? R3D_VEG.createContactShadowMesh(G, GV.trees.length, { color: "#1B2E1E", opacity: 0.50 }) : null;
+  GV.contactAO = (!RIDGE_LO && window.R3D_VEG && R3D_VEG.createContactShadowMesh) ? R3D_VEG.createContactShadowMesh(G, GV.trees.length, { color: "#1B2E1E", opacity: 0.48 }) : null;
   for (const k in SPEC) { const all = GV.trees.filter(t => t.sp === k); if (!all.length) continue; const split = false;
     for (const far of split ? [false, true] : [false]) { const list = split ? all.filter(t => (t.layer !== null && t.layer !== GV.near) === far) : all; if (!list.length) continue;
-      const def = far ? SPEC_LO[k] : SPEC[k], m = inst(def.geo, leafMat, list.length); GV.spec[far ? k + "~far" : k] = { mesh: m, list, def: SPEC[k] };
-      list.forEach((t, i) => { const c = new T.Color("#ffffff"); if (window.R3D_VEG && R3D_VEG.applyInstanceTint) R3D_VEG.applyInstanceTint(c, rnd, { hSpread: 0.036, sSpread: 0.10, lSpread: 0.11 }); else c.offsetHSL((t.ph - 3) * 0.012, (t.c - 0.5) * 0.08, (t.c - 0.5) * 0.08); t.col = c.lerp(HAZE, hzOf(t.layer) * 0.58); m.setColorAt(i, t.col); });
-      m.instanceColor.needsUpdate = true; } }
+      const def = far ? SPEC_LO[k] : SPEC[k];
+      const fMat = def.foliageType === "conifer" ? v4ConMat : v4BroadMat;
+      const m = inst(def.foliageGeo || def.geo, fMat, list.length);
+      const trunkMesh = def.trunkGeo ? inst(def.trunkGeo, v4BarkMat, list.length) : null;
+      GV.spec[far ? k + "~far" : k] = { mesh: m, trunkMesh, list, def: SPEC[k] };
+      list.forEach((t, i) => {
+        const c = new T.Color("#ffffff");
+        if (window.R3D_VEG && R3D_VEG.applyInstanceTint) R3D_VEG.applyInstanceTint(c, rnd, { hSpread: 0.032, sSpread: 0.09, lSpread: 0.10 });
+        else c.offsetHSL((t.ph - 3) * 0.012, (t.c - 0.5) * 0.08, (t.c - 0.5) * 0.08);
+        t.col = c.lerp(HAZE, hzOf(t.layer) * 0.54);
+        m.setColorAt(i, t.col);
+        if (trunkMesh) { t.tcol = new T.Color("#ffffff").lerp(HAZE, hzOf(t.layer) * 0.42); trunkMesh.setColorAt(i, t.tcol); }
+      });
+      m.instanceColor.needsUpdate = true;
+      if (trunkMesh) trunkMesh.instanceColor.needsUpdate = true;
+    } }
   // V3: Every tree species now embeds its own sculpted curved dark-bark trunk + buttress roots; keep GV.trunk as 0-count placeholder for compatibility
   GV.trunk = inst(new T.BufferGeometry(), new T.MeshLambertMaterial({ vertexColors: true }), 1);
   GV.trunk.count = 0; GV.trunk.visible = false;
@@ -1668,17 +1684,19 @@ function updateGV(R, S, o) {
   const cleared = (tr, x) => { if (!CL) return false; for (const c of CL) if (Math.abs(x - c[0]) < c[1] && Math.abs(tr.d - c[2]) < (c[3] || 320)) return true; return false; };
   if (window.R3D_VEG && R3D_VEG.setTime) R3D_VEG.setTime(t, o.rm ? 0 : windSway());
   let aoN = 0;
-  for (const k in GV.spec) { const S2 = GV.spec[k], m = S2.mesh, def = S2.def; let n = 0;
+  for (const k in GV.spec) { const S2 = GV.spec[k], m = S2.mesh, tm = S2.trunkMesh, def = S2.def; let n = 0;
     for (const tr of S2.list) { if (lo && (tr.c > 0.55)) continue; const L = tr.layer, span = L ? L.userData.P : 3600, x = wrapX(tr.bx, camx, span), s = tr.s;
-      // V3: sink distant background trees deeper behind rolling hills so foliage overlaps naturally without rows of exposed stems
       const sink = L === GV.far2 ? (46 * s * 0.24) : (L === GV.mid1 ? (32 * s * 0.22) : (L === GV.mid2 ? 14 : (L === GV.near ? 7 : 0)));
       const base = L ? ridgeHeightAt(L, x) - sink : -gy;
-      if (cleared(tr, x)) { _q.identity(); _p.set(0, -1e5, 0); _s.setScalar(0.0001); _m.compose(_p, _q, _s); m.setMatrixAt(n, _m); if (GV.contactAO && aoN < GV.trees.length) GV.contactAO.setMatrixAt(aoN++, _m); n++; continue; }
+      if (cleared(tr, x)) { _q.identity(); _p.set(0, -1e5, 0); _s.setScalar(0.0001); _m.compose(_p, _q, _s); m.setMatrixAt(n, _m); if (tm) tm.setMatrixAt(n, _m); if (GV.contactAO && aoN < GV.trees.length) GV.contactAO.setMatrixAt(aoN++, _m); n++; continue; }
       _e.set(0, tr.ph, tr.lean * 0.72); _q.setFromEuler(_e);
-      _p.set(x, base, -tr.d); _s.set(def.crownW * s, def.crownH * s, def.crownW * s); _m.compose(_p, _q, _s); m.setMatrixAt(n, _m); m.setColorAt(n, _c0.copy(tr.col).multiply(todTint(S)));
+      _p.set(x, base, -tr.d); _s.set(def.crownW * s, def.crownH * s, def.crownW * s); _m.compose(_p, _q, _s);
+      m.setMatrixAt(n, _m); m.setColorAt(n, _c0.copy(tr.col).multiply(todTint(S)));
+      if (tm) { tm.setMatrixAt(n, _m); tm.setColorAt(n, _c0.copy(tr.tcol || tr.col).multiply(todTint(S))); }
       if (GV.contactAO && aoN < GV.trees.length) { _q.identity(); _p.set(x + 6 * s, base + 5, -tr.d); _s.set(def.crownW * s * 1.95, 1, def.crownW * s * 1.35); _m.compose(_p, _q, _s); GV.contactAO.setMatrixAt(aoN++, _m); }
       n++; }
-    m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+    m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;
+    if (tm) { tm.count = n; tm.instanceMatrix.needsUpdate = true; tm.instanceColor.needsUpdate = true; } }
   if (GV.contactAO) { GV.contactAO.count = aoN; GV.contactAO.instanceMatrix.needsUpdate = true; }
   if (GV.horizonForest) { let hn = 0; for (let hi = 0; hi < GV.horizonItems.length; hi++) { if (lo && hi % 2) continue; const it = GV.horizonItems[hi], x = wrapX(it.bx, camx, it.L.userData.P), base = ridgeHeightAt(it.L, x) - 18; _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, base, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); GV.horizonForest.setMatrixAt(hn++, _m); } GV.horizonForest.count = hn; GV.horizonForest.instanceMatrix.needsUpdate = true; }
   if (GV.rockForm) { let rn = 0; for (let ri = 0; ri < GV.rockFormItems.length; ri++) { if (lo && ri % 2) continue; const it = GV.rockFormItems[ri], x = wrapX(it.bx, camx, 3600); _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, -gy - 2, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); GV.rockForm.setMatrixAt(rn++, _m); } GV.rockForm.count = rn; GV.rockForm.instanceMatrix.needsUpdate = true; }
@@ -2055,11 +2073,16 @@ if (window.R3D_VEG && R3D_VEG.buildExtraSpecies) {
     if (_ex[k]) GROUND[k] = _ex[k];
   }
 }
+// Vegetation Art Quality V4: World-Specific Dual-Mesh Species (Tropic, Sunset, Winter, Magic)
+if (window.R3D_VEG && R3D_VEG.buildV4WorldSpecies) {
+  const _v4W = R3D_VEG.buildV4WorldSpecies();
+  for (const k in _v4W) SPECIES[k] = () => _v4W[k](!!LODQ);
+}
 /* ---- per-world kit data (Graphics Overhaul 2.0: 5-layer depth, synced key light, 8-10 species/world) ---- */
 const KITS = {
-  tropic: { sky: ["#2AA4E4", "#74DCDC", "#C9F0D6", "#FFF0C2"], fog: ["#CBECE6", 1200, 10800], floor: "#B8CE78", hemi: ["#FFF6E0", "#64B082"], sun: ["#FFF2D0", 2.25], key: [-0.46, 0.78, 0.58],
-    ridges: [[9000, 90, -420, 720, 6200, 61, "#7BBAB0", "#AAD8CE", null, 38], [7000, 80, -560, 510, 4600, 62, "#38886E", "#6AB49A", null, 0], [5200, 70, -635, 390, 2600, 63, "#24764A", "#4CA46C", null, 0],
-      [3600, 60, -692, 290, 1500, 64, "#2F905A", "#54B278", null, 0], [2400, 48, -716, 125, 620, 65, "#3E9856", "#64B872", null, 0]],
+  tropic: { sky: ["#1B92DC", "#5AD2DA", "#B6EED6", "#FFEBA8"], fog: ["#BEEAE4", 1500, 11800], floor: "#6CB654", hemi: ["#FFF8E4", "#3E9A6A"], sun: ["#FFF4D4", 2.30], key: [-0.46, 0.78, 0.58],
+    ridges: [[9000, 90, -420, 720, 6200, 61, "#5EA8A4", "#96D2CA", null, 38], [7000, 80, -560, 510, 4600, 62, "#2E846C", "#5CB096", null, 0], [5200, 70, -635, 390, 2600, 63, "#20764A", "#48A66A", null, 0],
+      [3600, 60, -692, 290, 1500, 64, "#2A8E54", "#54B670", null, 0], [2400, 48, -716, 125, 620, 65, "#389A50", "#64BE6C", null, 0]],
     species: { palm: 1, palmLean: 1, palmTwin: 1, palmYoung: 1, banana: 1, monstera: 1, treefern: 1, bamboo: 1, banyan: 1, giantKapok: 1, frangipani: 1 },
     groves: [
       [32, -1, 210, 480, 1.25, 2.10, { banana: 5, monstera: 4, frangipani: 5, palmYoung: 4, treefern: 4, palmLean: 4, banyan: 3, giantKapok: 2, palm: 3 }, 104],
@@ -2071,7 +2094,7 @@ const KITS = {
     ground: [["hibiscus", 155, 28, 320, 1.75, 2.90, 1], ["paradise", 135, 30, 320, 1.75, 2.85, 1], ["beachgrass", 165, 28, 340, 1.70, 2.80], ["coralRock", 92, 32, 300, 1.75, 2.85, 1], ["shells", 58, 32, 230, 1.35, 2.15, 1]],
     fauna: [["crab", "crab", 3, 1, { d: [80, 190] }], ["parrot", "flyer", 3, 1, { d: [1100, 1800], y: [260, 440], v: 26 }], ["dragonfly", "flyer", 6, 3, { d: [90, 250], y: [12, 36], v: 10, small: 1 }], ["fish", "jumper", 3, 1, {}]],
     set: "lagoon", clouds: ["#FFFFFF", "#a5c8d8"], motes: ["petal", 45, 20, "#FFD8E8"] },
-  winter: { sky: ["#64A0DA", "#A0CCF2", "#DAECFC", "#F6FBFF"], fog: ["#D4E8F8", 1200, 10800], floor: "#E6F2FC", hemi: ["#F2F8FF", "#82A2C2"], sun: ["#FFF5E2", 2.2], key: [-0.46, 0.72, 0.56],
+  winter: { sky: ["#4A86C8", "#8ABAE8", "#D6E8F8", "#F8DCCE"], fog: ["#D8E8F8", 1500, 11600], floor: "#C8DFF5", hemi: ["#EEF6FF", "#6286B4"], sun: ["#FFF4E8", 2.08], key: [-0.46, 0.72, 0.56],
     // Dipwing 4.0: Grand snow-capped alpine peaks, varied Nordic forest (old spruce, saplings, frost oaks, white birches, frozen bushes) + crystal ice & warm cabins
     ridges: [[9000, 90, -405, 830, 6200, 71, "#7292BC", "#A6C2DE", -210, 56], [7000, 80, -545, 580, 4600, 72, "#89A6C8", "#C2D8EE", -380, 0], [5200, 70, -625, 445, 2600, 73, "#AAC6E2", "#D8EBF8", null, 0],
       [3600, 60, -685, 325, 1500, 74, "#C0D8EE", "#E6F2FC", null, 0], [2400, 48, -712, 155, 620, 75, "#CEE2F4", "#EEF7FF", null, 0]],
@@ -2086,32 +2109,32 @@ const KITS = {
     ground: [["drift", 95, 36, 385, 1.55, 2.95], ["icicleCluster", 72, 42, 350, 1.45, 2.35], ["snowBoulder", 42, 55, 360, 1.30, 2.15, 1], ["frozenreed", 76, 48, 350, 1.35, 2.10, 1], ["icecrystal", 62, 42, 340, 1.35, 2.20, 1]],
     fauna: [["reindeer", "grazer", 2, 1, { d: [470, 540] }], ["hare", "hopper", 3, 2, { d: [120, 320] }], ["owl", "perch", 1, 1, { tree: "deadtree" }], ["robin", "hopper", 4, 0, { d: [70, 200], small: 1 }]],
     set: "frozenfall", clouds: ["#FFFFFF", "#9aa8b8"], motes: ["snow", 105, 45, "#FFFFFF"] },
-  sunset: { sky: ["#3B1D5A", "#B64458", "#F6823E", "#FFE084"], fog: ["#F0A268", 1200, 10200], floor: "#C8884E", hemi: ["#FFEEC2", "#78462C"], sun: ["#FFE6A6", 2.75], key: [-0.55, 0.40, 0.58],
-    // Dipwing 4.0: dramatic golden-hour savanna with deeper hills/valleys, asymmetric acacias, thick baobabs & layered kopjes
-    ridges: [[9000, 90, -410, 760, 6200, 81, "#A85E5A", "#DE9670", null, 42], [7000, 80, -555, 540, 4600, 82, "#8E4A44", "#CE7E56", null, 0], [5200, 70, -630, 440, 2600, 83, "#7E4436", "#BC7446", null, 0],
-      [3600, 60, -690, 335, 1500, 84, "#925834", "#C8884E", null, 0], [2400, 48, -714, 168, 620, 85, "#AA6E3E", "#D49B5C", null, 0]],
-    species: { acacia: 1, giantAcacia: 1, acaciaYoung: 1, baobab: 1, olive: 1, savannaShrub: 1, deadAcacia: 1, aloeTree: 1, cypress: 1, windpine: 1 },
+  sunset: { sky: ["#3E527E", "#6E6E98", "#BA828C", "#ECA67E", "#FDE2AA"], fog: ["#F2C89E", 1900, 13200], floor: "#7B9246", hemi: ["#FFF2D4", "#5C6E42"], sun: ["#FFE8B6", 2.35], key: [-0.55, 0.45, 0.58],
+    // V4: Warm Mediterranean golden-hour hillside — naturally green umbrella pines, cypresses & gnarled olives, smooth sunset sky, zero muddy orange soup!
+    ridges: [[9000, 90, -410, 760, 6200, 81, "#7A6D84", "#C89E98", null, 42], [7000, 80, -555, 540, 4600, 82, "#6E6B78", "#B49686", null, 0], [5200, 70, -630, 440, 2600, 83, "#586E52", "#889A6E", null, 0],
+      [3600, 60, -690, 335, 1500, 84, "#567440", "#829E56", null, 0], [2400, 48, -714, 168, 620, 85, "#60803E", "#8EA854", null, 0]],
+    species: { acacia: 1, giantAcacia: 1, acaciaYoung: 1, baobab: 1, olive: 1, savannaShrub: 1, cypress: 1, windpine: 1 },
     groves: [
-      [28, -1, 215, 485, 1.25, 2.15, { acacia: 4, acaciaYoung: 4, savannaShrub: 5, baobab: 3, aloeTree: 3, olive: 3, giantAcacia: 2, deadAcacia: 2 }, 114],
-      [38, 4, 535, 800, 1.85, 3.05, { acacia: 4, giantAcacia: 4, acaciaYoung: 3, baobab: 4, olive: 3, windpine: 3, cypress: 3, deadAcacia: 2 }, 158],
-      [50, 3, 1340, 1740, 3.35, 5.35, { acacia: 4, giantAcacia: 4, baobab: 4, acaciaYoung: 3, cypress: 3, windpine: 3, olive: 2 }, 244],
-      [50, 2, 2380, 2820, 5.05, 7.80, { giantAcacia: 4, acacia: 4, baobab: 4, acaciaYoung: 2, cypress: 3, windpine: 3 }, 330],
-      [42, 1, 4320, 4780, 7.60, 11.40, { giantAcacia: 4, acacia: 4, baobab: 4, cypress: 3 }, 440]
+      [24, -1, 235, 495, 1.25, 2.05, { acacia: 5, acaciaYoung: 4, olive: 5, savannaShrub: 4, cypress: 4, baobab: 3 }, 132],
+      [34, 4, 545, 815, 1.85, 2.95, { acacia: 5, giantAcacia: 4, olive: 5, cypress: 4, windpine: 3, baobab: 3 }, 178],
+      [44, 3, 1340, 1740, 3.35, 5.25, { acacia: 5, giantAcacia: 4, olive: 4, cypress: 4, baobab: 3, windpine: 3 }, 262],
+      [44, 2, 2380, 2820, 5.05, 7.60, { giantAcacia: 5, acacia: 4, cypress: 4, olive: 4, baobab: 3 }, 345],
+      [38, 1, 4320, 4780, 7.50, 11.20, { giantAcacia: 5, acacia: 4, cypress: 4, baobab: 3 }, 455]
     ],
     ground: [["savannaGrass", 150, 36, 370, 1.65, 2.70], ["graniteRock", 82, 42, 360, 1.65, 2.75, 1], ["dryBush", 130, 38, 365, 1.65, 2.65, 1], ["duskpoppy", 68, 40, 310, 1.45, 2.25, 1]],
     fauna: [["fox", "walker", 1, 1, { d: [380, 460], v: 14 }], ["gullsit", "perch", 1, 0, { post: 1 }], ["bat", "bat", 4, 2, { d: [1200, 1700], y: [260, 380] }], ["gull", "flock", 5, 3, { d: [2200, 2300], y: [380, 460], v: 26 }]],
     set: "harbor", clouds: ["#FFD8B4", "#C87860"], motes: ["fireflies", 55, 25, "#FFE898"] },
-  magic: { sky: ["#120930", "#2F1B64", "#543294", "#8D56C4"], fog: ["#3D2D7A", 1100, 9200], floor: "#382C74", hemi: ["#9CB0F8", "#241A4E"], sun: ["#D6E4FF", 1.85], key: [-0.45, 0.68, 0.60],
-    // Dipwing 4.0: Monumental scale hierarchy (giant world trees, crystal forests, 3 mushroom tiers, floating islands) + calmer flight-lane contrast zone!
-    ridges: [[9000, 90, -370, 900, 6200, 91, "#2B1B58", "#4F3688", null, 68], [7000, 80, -520, 620, 4600, 92, "#281B54", "#44307B", null, 44], [5200, 70, -630, 395, 2600, 93, "#342870", "#4D3D8E", null, 0],
-      [3600, 60, -692, 285, 1500, 94, "#31266B", "#463A86", null, 0], [2400, 48, -714, 130, 620, 95, "#3E3284", "#52469C", null, 0]],
-    species: { worldTree: 2, crystalForest: 2, magictree: 2, mushroom: 2, mushroomCluster: 2, giantMushroom: 2, floatCrownTree: 1, moonWillow: 1, runeOak: 1 },
+  magic: { sky: ["#0D1438", "#1B2C64", "#2E5488", "#5894B0", "#98C8D4"], fog: ["#2B4874", 1500, 11000], floor: "#24485A", hemi: ["#A8E4F0", "#1A2C4C"], sun: ["#DCEEFF", 1.95], key: [-0.45, 0.68, 0.60],
+    // V5 Enchanted Twilight-Emerald Fairytale Forest: luminous indigo-teal atmosphere, V4 twisted fairytale trees & cascading moon willows
+    ridges: [[9000, 90, -370, 860, 6200, 91, "#1C2A58", "#3B6488", null, 58], [7000, 80, -520, 590, 4600, 92, "#1E3262", "#356082", null, 36], [5200, 70, -630, 385, 2600, 93, "#223E6A", "#366A82", null, 0],
+      [3600, 60, -692, 280, 1500, 94, "#24486E", "#387484", null, 0], [2400, 48, -714, 130, 620, 95, "#26526E", "#3C7E84", null, 0]],
+    species: { worldTree: 2, magictree: 2, mushroom: 2, mushroomCluster: 2, floatCrownTree: 1, moonWillow: 1, runeOak: 1 },
     groves: [
-      [24, -1, 200, 450, 0.85, 1.40, { mushroomCluster: 7, mushroom: 5, floatCrownTree: 2 }, 108],
-      [26, 4, 535, 800, 1.60, 2.55, { runeOak: 5, moonWillow: 4, mushroom: 4, floatCrownTree: 3, magictree: 3, giantMushroom: 2 }, 168],
-      [34, 3, 1340, 1740, 3.05, 4.85, { worldTree: 5, crystalForest: 5, giantMushroom: 3, runeOak: 4, magictree: 3, moonWillow: 2 }, 255],
-      [42, 2, 2380, 2820, 5.10, 7.80, { worldTree: 6, crystalForest: 6, giantMushroom: 3, runeOak: 3, magictree: 2 }, 345],
-      [36, 1, 4320, 4780, 7.80, 11.80, { worldTree: 7, crystalForest: 6, giantMushroom: 3 }, 450]
+      [22, -1, 200, 450, 0.85, 1.38, { mushroomCluster: 6, mushroom: 4, floatCrownTree: 3, moonWillow: 2 }, 114],
+      [26, 4, 535, 800, 1.65, 2.60, { runeOak: 5, moonWillow: 5, magictree: 4, floatCrownTree: 3, mushroom: 2 }, 172],
+      [34, 3, 1340, 1740, 3.10, 4.90, { worldTree: 6, moonWillow: 5, runeOak: 5, magictree: 4 }, 255],
+      [38, 2, 2380, 2820, 5.00, 7.60, { worldTree: 7, runeOak: 5, magictree: 4, moonWillow: 3 }, 350],
+      [32, 1, 4320, 4780, 7.40, 11.20, { worldTree: 8, runeOak: 5, magictree: 4 }, 455]
     ],
     ground: [["glowmoss", 96, 36, 355, 1.45, 2.40, 0, 1], ["floatRock", 42, 48, 330, 1.35, 2.15, 1, 1], ["glowFern", 104, 38, 360, 1.50, 2.40, 0, 1], ["bellflower", 108, 36, 345, 1.50, 2.35, 1, 1], ["shard", 68, 42, 345, 1.40, 2.25, 1, 1]],
     fauna: [["moth", "flyer", 8, 4, { d: [90, 260], y: [12, 40], v: 8, small: 1, glow: 1 }], ["moondeer", "grazer", 1, 1, { d: [480, 520], glow: 1 }], ["jelly", "floater", 4, 2, { d: [1400, 1700], y: [140, 300], glow: 1 }]],
@@ -2188,34 +2211,51 @@ function buildKit(R, key) {
     }
   }
   // Dipwing 4.0 Distance-LOD: Low quality uses simplified LODQ=1 geometry with 0 LOD-splits & skips contactAO; High splits heavy species for far planes
-  const triN = g => (g.index ? g.index.count : g.getAttribute("position").count) / 3;
-  const vegMatHi = (window.R3D_VEG && R3D_VEG.createFoliageMat) ? R3D_VEG.createFoliageMat({ amp: 1.5, freq: 1.35, invH: 0.032, sss: key === "sunset" ? 0.34 : 0.16 }) : flatVC;
+  const triN = g => g && g.__v4
+    ? ((g.trunkGeo.getAttribute("position").count + g.foliageGeo.getAttribute("position").count) / 3)
+    : ((g.index ? g.index.count : g.getAttribute("position").count) / 3);
+  const vegMatHi = (window.R3D_VEG && R3D_VEG.createFoliageMat) ? R3D_VEG.createFoliageMat({ amp: 1.5, freq: 1.35, invH: 0.032, sss: key === "sunset" ? 0.22 : 0.16 }) : flatVC;
   const vegMatGlow = (window.R3D_VEG && R3D_VEG.createFoliageMat) ? R3D_VEG.createFoliageMat({ amp: 1.3, freq: 1.15, invH: 0.032, glow: true, sss: 0.18 }) : glowVC;
-  if (key === "magic" && vegMatGlow && vegMatGlow.color) vegMatGlow.color.setRGB(0.85, 0.87, 0.96); // calm twilight luminance so Tornis & pipes pop
-  const _magicCalmCol = new T.Color("#443686");
+  const v4KitBark = (window.R3D_VEG && R3D_VEG.createV4BarkMat) ? R3D_VEG.createV4BarkMat({ amp: 1.35, freq: 1.35, invH: 0.024 }) : flatVC;
+  if (key === "magic" && vegMatGlow && vegMatGlow.color) vegMatGlow.color.setRGB(0.85, 0.87, 0.96);
+  const _magicCalmCol = new T.Color("#224664");
   for (const sp in K.species) {
     if (RIDGE_LO) LODQ = 1;
     const hiGeo = SPECIES[sp]();
     if (RIDGE_LO) LODQ = 0;
     const spAll = all.filter(t => t.sp === sp);
     if (RIDGE_LO && spAll.length < 18) continue;
-    const split = !RIDGE_LO && triN(hiGeo) > 380 && spAll.length >= 56;
+    const split = !RIDGE_LO && triN(hiGeo) > 420 && spAll.length >= 56;
     for (const lod of split ? [0, 1] : [0]) {
       const list = all.filter(t => t.sp === sp && (!split || (t.L && t.L !== E.ridges[4] ? 1 : 0) === lod));
       if (!list.length) continue;
       let geo = hiGeo;
       if (lod) { LODQ = 1; geo = SPECIES[sp](); LODQ = 0; }
-      const m = inst(geo, (GLOW[sp] || sp === "mushroomCluster" || sp === "floatCrownTree" || sp === "moonWillow" || sp === "runeOak" || sp === "crystalPine") ? vegMatGlow : (RIGID[sp] ? flatVC : vegMatHi), list.length);
+      let m, mTrunk = null;
+      if (geo && geo.__v4 && window.R3D_VEG && R3D_VEG.createV4FoliageMat) {
+        const fMat = R3D_VEG.createV4FoliageMat({
+          tex: geo.foliageType || "broadleaf",
+          amp: 1.35, freq: 1.35, invH: 0.024,
+          sunsetWarm: geo.sunsetWarm || 0,
+          snowTop: geo.snowTop || 0,
+          glow: !!geo.glow
+        });
+        m = inst(geo.foliageGeo, fMat, list.length);
+        mTrunk = inst(geo.trunkGeo, v4KitBark, list.length);
+      } else {
+        m = inst(geo, (GLOW[sp] || sp === "mushroomCluster" || sp === "floatCrownTree" || sp === "moonWillow" || sp === "runeOak" || sp === "crystalPine") ? vegMatGlow : (RIGID[sp] ? flatVC : vegMatHi), list.length);
+      }
       list.forEach((t, i) => {
-        const tc = new T.Color().setScalar(0.88 + t.c * 0.22);
-        if (window.R3D_VEG && R3D_VEG.applyInstanceTint) R3D_VEG.applyInstanceTint(tc, rnd, { hSpread: 0.042, sSpread: 0.12, lSpread: 0.11 });
-        // Dipwing 4.0 Magic calm flight contrast zone: soften planes 1-2 behind Tornis's altitude!
-        if (key === "magic" && t.d >= 460 && t.d <= 2050) tc.lerp(_magicCalmCol, 0.24).multiplyScalar(0.76);
+        const tc = new T.Color().setScalar(0.90 + t.c * 0.18);
+        if (window.R3D_VEG && R3D_VEG.applyInstanceTint) R3D_VEG.applyInstanceTint(tc, rnd, { hSpread: 0.030, sSpread: 0.09, lSpread: 0.09 });
+        if (key === "magic" && t.d >= 460 && t.d <= 2050) tc.lerp(_magicCalmCol, 0.22).multiplyScalar(0.78);
         t.tint = tc;
         m.setColorAt(i, tc);
+        if (mTrunk) mTrunk.setColorAt(i, new T.Color().setScalar(0.92 + t.c * 0.14));
       });
       m.instanceColor.needsUpdate = true;
-      E.trees[lod ? sp + "~lo" : sp] = { m, list, lod };
+      if (mTrunk) mTrunk.instanceColor.needsUpdate = true;
+      E.trees[lod ? sp + "~lo" : sp] = { m, mTrunk, list, lod };
     }
   }
   E.contactAO = (!RIDGE_LO && window.R3D_VEG && R3D_VEG.createContactShadowMesh) ? R3D_VEG.createContactShadowMesh(G, all.length, { color: key === "sunset" ? "#4A2218" : (key === "winter" ? "#3A5478" : "#182428"), opacity: key === "sunset" ? 0.52 : (key === "winter" ? 0.44 : 0.54) }) : null;
@@ -2231,8 +2271,9 @@ function buildKit(R, key) {
       const L = isFar1 ? E.ridges[0] : E.ridges[1];
       E.horizonItems.push({ L, bx: rnd() * L.userData.P, d: isFar1 ? (5780 + rnd() * 380) : (4360 + rnd() * 320), s: isFar1 ? (16 + rnd() * 8) : (12 + rnd() * 6), r: rnd() * 6.28, c: rnd() });
     }
-    E.horizonForest = inst(hfGeo, key === "magic" ? glowVC : flatVC, E.horizonItems.length);
-    E.horizonItems.forEach((it, i) => E.horizonForest.setColorAt(i, new T.Color("#FFFFFF").lerp(fogCol, it.L === E.ridges[0] ? 0.50 : 0.36).multiplyScalar(0.92 + it.c * 0.14)));
+    const smoothVC = new T.MeshLambertMaterial({ flatShading: false, vertexColors: true });
+    E.horizonForest = inst(hfGeo, smoothVC, E.horizonItems.length);
+    E.horizonItems.forEach((it, i) => E.horizonForest.setColorAt(i, new T.Color("#FFFFFF").lerp(fogCol, it.L === E.ridges[0] ? 0.56 : 0.40).multiplyScalar(0.92 + it.c * 0.14)));
     E.horizonForest.instanceColor.needsUpdate = true;
     if (!RIDGE_LO && R3D_VEG.createForestFloorPropsGeo) {
       const stGeo = R3D_VEG.createForestFloorPropsGeo(key, _hH);
@@ -2246,19 +2287,19 @@ function buildKit(R, key) {
     E.rockFormItems = [];
     if (!RIDGE_LO) {
       const rfGeo = R3D_VEG.createRockFormationGeo(key, _hH);
-      const rfCount = (key === "tropic" || key === "sunset") ? 36 : (isWinter ? 34 : (isMagic ? 28 : 24));
+      const rfCount = key === "sunset" ? 36 : (key === "tropic" ? 20 : (isWinter ? 20 : (isMagic ? 16 : 24)));
       for (let i = 0; i < rfCount; i++) {
-        const floating = isMagic && i < 18;
+        const floating = isMagic && i < 8;
         const isTropic = key === "tropic", isSunset = key === "sunset";
         E.rockFormItems.push({
           bx: rnd() * (floating ? 5600 : 3600),
-          d: floating ? (1350 + rnd() * 1950) : (isTropic ? (48 + rnd() * 290) : (isSunset ? (75 + rnd() * 420) : (isWinter ? (65 + rnd() * 400) : (95 + rnd() * 320)))),
-          yOff: floating ? (430 + rnd() * 290) : -2,
-          s: floating ? (3.4 + rnd() * 2.8) : (isSunset ? (1.55 + rnd() * 1.55) : (isWinter ? (1.45 + rnd() * 1.55) : (isTropic ? (1.35 + rnd() * 1.40) : (1.20 + rnd() * 1.35)))),
+          d: floating ? (1650 + rnd() * 1950) : (isTropic ? (56 + rnd() * 290) : (isSunset ? (75 + rnd() * 420) : (isWinter ? (70 + rnd() * 380) : (95 + rnd() * 320)))),
+          yOff: floating ? (460 + rnd() * 260) : -3,
+          s: floating ? (2.2 + rnd() * 1.6) : (isSunset ? (1.55 + rnd() * 1.55) : (isWinter ? (1.20 + rnd() * 1.25) : (isTropic ? (1.05 + rnd() * 1.10) : (1.05 + rnd() * 1.15)))),
           r: rnd() * 6.28, ph: rnd() * 6.28, floating, c: rnd()
         });
       }
-      E.rockForm = inst(rfGeo, isMagic ? glowVC : flatVC, E.rockFormItems.length);
+      E.rockForm = inst(rfGeo, smoothVC, E.rockFormItems.length);
     }
     // Dipwing 4.0 Block 3B: Signature Floating 3D Feathers + Tropic Jungle Waterfalls + Sunset Horizon Heat Shimmer
     if (R3D_VEG.createFloatingFeathers) E.feathers = R3D_VEG.createFloatingFeathers(G, key, _hH, { low: RIDGE_LO });
@@ -2415,7 +2456,7 @@ const SETS = {
       h.add(new T.Mesh(merge([B(0.8, 46, 0.8, 0, -23, 0, "#2A2630"), B(5, 3, 3, 0, -47, 0, "#C8A040")]), new T.MeshLambertMaterial({ vertexColors: true }))); return h; });
     // mooring post for the perching gull
     const post = new T.Mesh(new T.CylinderGeometry(1.6, 1.8, 26, 6), new T.MeshLambertMaterial({ color: "#2A2630" })); G.add(post); E.post = post; E.postBx = 360; E.postD = 260;
-    E.harbor = g;
+    g.visible = false; E.harbor = g;
     return (t, camx, lo) => { const x = wrapX(g.userData.bx, camx, g.userData.P); g.position.set(x, ridgeHeightAt(E.ridges[3], x) - 6, -g.userData.d);
       const on = !t || Math.sin(t * 2.4) > -0.3; reds.forEach(m => { m.visible = on; }); // blink (reduced motion: steady) neonMat.opacity = t ? 0.86 + 0.12 * Math.sin(t * 7.3) * (Math.sin(t * 0.7) > 0.85 ? 1 : 0.2) : 0.95;
       hooks.forEach((h, k) => { h.rotation.x = Math.sin(t * 0.55 + k * 1.9) * 0.05; h.rotation.z = Math.sin(t * 0.4 + k) * 0.03; });
@@ -2540,13 +2581,16 @@ function updateKit(R, S, o, E) {
   const kCleared = (tr, x) => { if (!CL) return false; for (const c of CL) if (Math.abs(x - c[0]) < c[1] && Math.abs(tr.d - c[2]) < (c[3] || 320)) return true; return false; };
   if (window.R3D_VEG && R3D_VEG.setTime) R3D_VEG.setTime(t, o.rm ? 0 : windSway());
   let aoN = 0; const sunLong = E.key === "sunset";
-  for (const sp in E.trees) { const { m, list } = E.trees[sp]; let n = 0;
+  for (const sp in E.trees) { const { m, mTrunk, list } = E.trees[sp]; let n = 0;
     for (const tr of list) { if (lo && tr.c > 0.6) continue; const L = tr.L, x = wrapX(tr.bx, camx, L ? L.userData.P : 3600), base = L ? ridgeHeightAt(L, x) - 6 : -gy;
-      if (kCleared(tr, x)) { _q.identity(); _p.set(0, -1e5, 0); _s.setScalar(0.0001); _m.compose(_p, _q, _s); m.setMatrixAt(n, _m); if (E.contactAO && aoN < E.aoMax) E.contactAO.setMatrixAt(aoN++, _m); n++; continue; }
-      _e.set(0, tr.ph, RIGID[tr.sp] ? 0 : tr.lean); _q.setFromEuler(_e); _p.set(x, base, -tr.d); _s.setScalar(tr.s); _m.compose(_p, _q, _s); m.setMatrixAt(n, _m); if (tr.tint) _c0.copy(tr.tint); else _c0.setScalar(0.90 + tr.c * 0.18); m.setColorAt(n, _c0.multiply(todTint(S)));
-      if (E.contactAO && aoN < E.aoMax) { _q.identity(); _p.set(x + (sunLong ? 22 * tr.s : 5 * tr.s), base + 4, -tr.d); _s.set((sunLong ? 74 : 42) * tr.s, 1, (sunLong ? 28 : 30) * tr.s); _m.compose(_p, _q, _s); E.contactAO.setMatrixAt(aoN++, _m); }
+      if (kCleared(tr, x)) { _q.identity(); _p.set(0, -1e5, 0); _s.setScalar(0.0001); _m.compose(_p, _q, _s); m.setMatrixAt(n, _m); if (mTrunk) mTrunk.setMatrixAt(n, _m); if (E.contactAO && aoN < E.aoMax) E.contactAO.setMatrixAt(aoN++, _m); n++; continue; }
+      _e.set(0, tr.ph, RIGID[tr.sp] ? 0 : tr.lean); _q.setFromEuler(_e); _p.set(x, base, -tr.d); _s.setScalar(tr.s); _m.compose(_p, _q, _s);
+      m.setMatrixAt(n, _m); if (tr.tint) _c0.copy(tr.tint); else _c0.setScalar(0.90 + tr.c * 0.18); m.setColorAt(n, _c0.multiply(todTint(S)));
+      if (mTrunk) { mTrunk.setMatrixAt(n, _m); mTrunk.setColorAt(n, _c0.setScalar(0.94).multiply(todTint(S))); }
+      if (E.contactAO && aoN < E.aoMax) { _q.identity(); _p.set(x + (sunLong ? 16 * tr.s : 5 * tr.s), base + 4, -tr.d); _s.set((sunLong ? 56 : 42) * tr.s, 1, (sunLong ? 26 : 30) * tr.s); _m.compose(_p, _q, _s); E.contactAO.setMatrixAt(aoN++, _m); }
       n++; }
-    m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+    m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;
+    if (mTrunk) { mTrunk.count = n; mTrunk.instanceMatrix.needsUpdate = true; mTrunk.instanceColor.needsUpdate = true; } }
   if (E.contactAO) { E.contactAO.count = aoN; E.contactAO.instanceMatrix.needsUpdate = true; }
   if (E.horizonForest) { let hn = 0; for (let hi = 0; hi < E.horizonItems.length; hi++) { if (lo && hi % 2) continue; const it = E.horizonItems[hi], x = wrapX(it.bx, camx, it.L.userData.P), base = ridgeHeightAt(it.L, x) - 18; _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, base, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); E.horizonForest.setMatrixAt(hn++, _m); } E.horizonForest.count = hn; E.horizonForest.instanceMatrix.needsUpdate = true; }
   if (E.rockForm) { let rn = 0; for (let ri = 0; ri < E.rockFormItems.length; ri++) { if (lo && ri % 2) continue; const it = E.rockFormItems[ri], x = wrapX(it.bx, camx, it.floating ? 5600 : 3600), bob = it.floating ? Math.sin(t * 0.65 + it.ph) * 14 : 0; _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, -gy + it.yOff + bob, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); E.rockForm.setMatrixAt(rn++, _m); } E.rockForm.count = rn; E.rockForm.instanceMatrix.needsUpdate = true; }
@@ -2554,7 +2598,7 @@ function updateKit(R, S, o, E) {
   if (E.feathers) E.feathers.update(t, camx, gy, visW, o.rm);
   if (E.waterfalls) E.waterfalls.update(t, camx, ridgeHeightAt, wrapX, o.rm);
   if (E.heatShimmer) E.heatShimmer.update(camx, gy, visW);
-  if (E.cabinBody && E.cabinGlow && E.cabinItems) { const showC = !lo; E.cabinBody.visible = showC; E.cabinGlow.visible = showC; if (showC) { for (let ci = 0; ci < E.cabinItems.length; ci++) { const it = E.cabinItems[ci], x = wrapX(it.bx, camx, it.L.userData.P), base = ridgeHeightAt(it.L, x) - 8; _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, base, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); E.cabinBody.setMatrixAt(ci, _m); E.cabinGlow.setMatrixAt(ci, _m); } E.cabinBody.count = E.cabinItems.length; E.cabinGlow.count = E.cabinItems.length; E.cabinBody.instanceMatrix.needsUpdate = true; E.cabinGlow.instanceMatrix.needsUpdate = true; } }
+  if (E.cabinBody && E.cabinGlow && E.cabinItems) { const showC = !lo; E.cabinBody.visible = showC; E.cabinGlow.visible = showC; if (showC) { for (let ci = 0; ci < E.cabinItems.length; ci++) { const it = E.cabinItems[ci], x = wrapX(it.bx, camx, it.L.userData.P), base = ridgeHeightAt(it.L, x) - 18; _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, base, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); E.cabinBody.setMatrixAt(ci, _m); E.cabinGlow.setMatrixAt(ci, _m); } E.cabinBody.count = E.cabinItems.length; E.cabinGlow.count = E.cabinItems.length; E.cabinBody.instanceMatrix.needsUpdate = true; E.cabinGlow.instanceMatrix.needsUpdate = true; } }
   for (const Gc of E.ground) { if (lo && Gc.lowDrop) { Gc.m.visible = false; continue; } Gc.m.visible = true; let n = 0;
     Gc.items.forEach((g, k) => { if (lo && k % 2) return; const x = wrapX(g.bx, camx, 3600); _e.set(0, g.r, Gc.sway ? Math.sin(t * 1.5 + g.ph) * 0.1 : 0); _q.setFromEuler(_e); _p.set(x, -gy, -g.d); _s.setScalar(g.s); _m.compose(_p, _q, _s); Gc.m.setMatrixAt(n++, _m); });
     Gc.m.count = n; Gc.m.instanceMatrix.needsUpdate = true; }

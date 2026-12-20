@@ -675,8 +675,8 @@ const HAZE = new T.Color("#CFE6F5");
 const BACKDROP_TONES = { sunset: ["#3A2A52", "#4A3058", "#5A3E4A", "#4E3646", "#6A4A5A", "#4A3A48", "#4A5A78", "#FF6FA8", "#6FE8E0", "#FFD27A"], winter: ["#64FFBE", "#AA80FF"] };
 const EVO_TINT = { meadow: "#FFD9A0", tropic: "#FFC08A", sunset: "#FF8A6A", winter: "#C8C8FF", magic: "#D0A0FF" };
 const NEXT_WORLD = { meadow: "tropic", tropic: "sunset", sunset: "winter", winter: "magic", magic: "meadow" };
-const WORLD_TOD_SKY = { magic: { dawn: [["#1E1046", "#5A2F8A", "#C56AB0", "#FFC8DE"], "#8A5A9E"], dusk: [["#140A36", "#4A2378", "#A8458E", "#F08AA0"], "#6A3A80"] } };
-const FOG_DEF = { meadow: [1400, 9500], tropic: [900, 9000], winter: [800, 8500], sunset: [700, 7000], magic: [700, 7500] };
+const WORLD_TOD_SKY = { magic: { dawn: [["#121A44", "#244278", "#4886A4", "#9AD8D6"], "#3A688C"], dusk: [["#0D1438", "#1E3468", "#386894", "#7BB8C8"], "#2E527C"] } };
+const FOG_DEF = { meadow: [1400, 9500], tropic: [1500, 11800], winter: [1500, 11600], sunset: [1900, 13200], magic: [1500, 11000] };
 const _m = new T.Matrix4(), _q = new T.Quaternion(), _p = new T.Vector3(), _s = new T.Vector3(), _e = new T.Euler(), _c = new T.Color(), _v = new T.Vector3(), _fog = new T.Color();
 
 function hazeCol(d, amt, fogCol) {

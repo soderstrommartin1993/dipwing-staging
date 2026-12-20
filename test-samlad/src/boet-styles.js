@@ -116,7 +116,7 @@ body.reduced-motion .egrv-rays,body.reduced-motion .egrv-mote,body.reduced-motio
 .egg-decor.on{border-color:var(--egg-gold-hi)}
 .egg-decor.locked{opacity:.7}
 .egg-decor b{font:800 13px/1.2 var(--egg-font)}
-.egg-decor small{color:var(--egg-text-2);font-size:11px}
+.egg-decor small{color:var(--egg-text-2);font-size:12px}
 @media (max-width:340px){.egg-decor-grid{grid-template-columns:1fr}}
 @media (max-width:340px){.egg-h1{font-size:22px}.egg-tab{font-size:12.5px}.egg-slot{min-height:138px}}
 `;

@@ -92,12 +92,19 @@ function hillGeo() {
 }
 function floorHills(G, seed) {
   const rnd = lcg(seed), items = [];
-  for (let i = 0; i < 16; i++) items.push({ bx: rnd() * 3600, d: 420 + rnd() * 190, w: 200 + rnd() * 260, h: 7 + rnd() * 15, /* low swells near the horizon line, never up into the play area */ ds: 0.45 + rnd() * 0.3, c: 0.9 + rnd() * 0.18, r: rnd() * 6 });
-  const m = new T.InstancedMesh(hillGeo(), new T.MeshLambertMaterial({ vertexColors: true }), items.length); m.frustumCulled = false; m.name = "gfx2Hills"; G.add(m);
-  items.forEach((it, k) => m.setColorAt(k, new T.Color(it.c, it.c, it.c * 0.98))); m.instanceColor.needsUpdate = true;
+  // Landscape Overhaul 3.0: dramatic rolling 3D hills & knolls across near-midground (d = 160..760)
+  for (let i = 0; i < 30; i++) {
+    const band = i < 10 ? 0 : (i < 20 ? 1 : 2);
+    const d = band === 0 ? (170 + rnd() * 160) : (band === 1 ? (330 + rnd() * 210) : (520 + rnd() * 240));
+    const w = band === 0 ? (160 + rnd() * 190) : (band === 1 ? (220 + rnd() * 260) : (280 + rnd() * 320));
+    const h = band === 0 ? (16 + rnd() * 18) : (band === 1 ? (28 + rnd() * 28) : (44 + rnd() * 36));
+    items.push({ bx: rnd() * 3600, d, w, h, ds: 0.48 + rnd() * 0.32, c: 0.86 + rnd() * 0.24, r: rnd() * 6 });
+  }
+  const m = new T.InstancedMesh(hillGeo(), new T.MeshLambertMaterial({ vertexColors: true }), items.length); m.frustumCulled = false; m.name = "gfx3Hills"; G.add(m);
+  items.forEach((it, k) => m.setColorAt(k, new T.Color(it.c, it.c, it.c * 0.97))); m.instanceColor.needsUpdate = true;
   const mm = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), pp = new T.Vector3(), sc = new T.Vector3();
   return (camx, gy, lo, floorCol) => { let n = 0; if (floorCol) m.material.color.copy(floorCol);
-    items.forEach((it, k) => { if (lo && k % 2) return; e.set(0, it.r, 0); q.setFromEuler(e); pp.set(wrapX(it.bx, camx, 3600), -gy - 1.5, -it.d); sc.set(it.w, it.h, it.w * it.ds); mm.compose(pp, q, sc); m.setMatrixAt(n++, mm); });
+    items.forEach((it, k) => { if (lo && k % 2) return; e.set(0, it.r, 0); q.setFromEuler(e); pp.set(wrapX(it.bx, camx, 3600), -gy - 2.0, -it.d); sc.set(it.w, it.h, it.w * it.ds); mm.compose(pp, q, sc); m.setMatrixAt(n++, mm); });
     m.count = n; m.instanceMatrix.needsUpdate = true; };
 }
 /* gfx2 depth: one extra, very distant atmospheric range behind the farthest ridge in every world (paler, softer, mostly
@@ -1153,7 +1160,8 @@ function ridge(P, cols, base, amp, depth, seed, c0, c1, snowAt, jag) {
   const crestK = oct(mtn ? [5, 11, 23, 43, 79, 131] : [4, 9, 17, 31]), ribK = oct(mtn ? [7, 13, 27, 47] : [6, 13]);
   const jagAt = j => jag ? jag * 0.35 * ((((j * 7919) % 13) / 13) - 0.5) : 0;
   for (let i = 0; i <= N; i++) { const j = i % Np, u = j / Np, x = x0 + i * dx;
-    const y = base + amp * (0.5 + 0.5 * nz(x)) * (mtn ? 0.78 : 0.9) + pk(u) + amp * (mtn ? 0.26 : 0.12) * ridgedP(u, crestK) + jagAt(j); tops.push([x, y]); }
+    const vDip = mtn ? (0.64 + 0.36 * (0.5 + 0.5 * Math.sin(u * Math.PI * 4 + seed * 0.7) * Math.cos(u * Math.PI * 2 - seed * 0.4))) : 1.0;
+    const y = base + (amp * (0.5 + 0.5 * nz(x)) * (mtn ? 0.74 : 0.9) + pk(u) * (mtn ? 1.12 : 1.0) + amp * (mtn ? 0.28 : 0.12) * ridgedP(u, crestK)) * vDip + jagAt(j); tops.push([x, y]); }
   const jit = j => ((((j * 2654435761) >>> 0) % 1000) / 1000 - 0.5);
   const pos = [], col = [], idx = [], c = new T.Color();
   let maxTop = -Infinity; for (const q of tops) maxTop = Math.max(maxTop, q[1]);
@@ -1235,8 +1243,8 @@ function groundMat(kind) { // world-space floor detail so the valley/beach/snow/
   const body = {
     tropic: "float ripple = 0.5 + 0.5 * sin(vDwW.x * 0.035 + n * 4.0); diffuseColor.rgb *= 0.92 + 0.16 * n + ripple * 0.06; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.86, 0.62), smoothstep(0.62, 0.9, n) * 0.22);",
     winter: "diffuseColor.rgb *= 0.94 + 0.10 * n; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.86, 0.95), smoothstep(0.55, 0.9, 1.0 - n) * 0.18);",
-    sunset: "diffuseColor.rgb *= 0.86 + 0.22 * n; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.22, 0.16, 0.20), smoothstep(0.15, 0.45, 1.0 - n) * 0.25);",
-    magic: "diffuseColor.rgb *= 0.90 + 0.14 * n; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.35, 0.85), smoothstep(0.7, 1.0, n2) * 0.16);",
+    sunset: "float dune = 0.5 + 0.5 * sin(vDwW.x * 0.018 + vDwW.z * 0.012 + n * 3.5); diffuseColor.rgb *= 0.90 + 0.18 * n + dune * 0.07; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.68, 0.38), smoothstep(0.55, 0.92, n) * 0.26); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.52, 0.30, 0.22), smoothstep(0.12, 0.42, 1.0 - n) * 0.20);",
+    magic: "diffuseColor.rgb *= 0.92 + 0.16 * n; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.52, 0.44, 0.88), smoothstep(0.60, 0.95, n2) * 0.22); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.72, 0.86), smoothstep(0.76, 1.0, n) * 0.14);",
     meadow: "float blade = 0.5 + 0.5 * sin(vDwW.x * 0.22 + vDwW.z * 0.05 + n * 3.0); diffuseColor.rgb *= 0.88 + 0.20 * n + blade * 0.05; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.58, 0.26), smoothstep(0.15, 0.4, 1.0 - n) * 0.2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.78, 0.38), smoothstep(0.72, 0.95, n) * 0.16);"
   }[kind] || "diffuseColor.rgb *= 0.92 + 0.14 * n;";
   m.onBeforeCompile = sh => {
@@ -1255,36 +1263,50 @@ function buildGV(R) {
   const gy = 708; // S.H − S.groundH (800 − 92); ground top in three-y = −gy
   GV.sky = canvasTex(2, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "#7AADD8"); g.addColorStop(0.35, "#C8D8E8"); g.addColorStop(0.58, "#E8D4B0"); g.addColorStop(0.78, "#F3C98A"); g.addColorStop(1, "#F8E0B0"); x.fillStyle = g; x.fillRect(0, 0, w, h); });
   // layers (P = period, must exceed the visible width at that depth)
-  GV.far1 = ridge(9000, 90, -gy + 260, 900, 6200, 11, "#AFC3DC", "#C9D8EA", -gy + 1000, 60); G.add(GV.far1);
-  GV.far2 = ridge(7000, 80, -gy + 120, 620, 4600, 23, "#93B4CF", "#B2C9DF", -gy + 640, 40); G.add(GV.far2);
-  GV.mid1 = ridge(5200, 70, -gy + 40, 300, 2600, 37, "#7A9A6A", "#A0B888", null, 0); G.add(GV.mid1);
-  GV.mid2 = ridge(3600, 60, -gy - 10, 260, 1500, 41, "#6A8A54", "#8AAA6A", null, 0); G.add(GV.mid2);
-  GV.near = ridge(2400, 48, -gy - 30, 70, 620, 53, "#537A44", "#6A8E54", null, 0); G.add(GV.near);
-  GV.ridges = [GV.far1, GV.far2, GV.mid1, GV.mid2, GV.near]; GV.haze = addHaze(G, GV.ridges);
-  GV.ultra = farRange([9000, 90, -gy + 260, 900, 6200, 11, "#AFC3DC", "#C9D8EA", -gy + 1000, 60]); G.add(GV.ultra); GV.ridges.push(GV.ultra); GV.hills = floorHills(G, 0x4111); // gfx2
-  /* ---- FLORA (round 2b: Martin wants more detail + varied greenery). One instanced draw per species; crowns are
-     authored white-ish with flat shading and tinted per instance (species colour, variety jitter, aerial-perspective haze). */
-  const HAZE = new T.Color("#CFE6F5"), hzOf = L => L === GV.near ? 0.1 : L === GV.mid2 ? 0.26 : 0.42; // tuned by the QA edge-contrast probe
+  GV.far1 = ridge(9000, 90, -gy + 260, 920, 6200, 11, "#AFC3DC", "#C9D8EA", -gy + 980, 64); G.add(GV.far1);
+  GV.far2 = ridge(7000, 80, -gy + 125, 620, 4600, 23, "#8BAEBC", "#AEC8D8", -gy + 650, 42); G.add(GV.far2);
+  GV.mid1 = ridge(5200, 70, -gy + 45, 360, 2600, 37, "#6E925C", "#94B27C", null, 0); G.add(GV.mid1);
+  GV.mid2 = ridge(3600, 60, -gy - 4, 285, 1500, 41, "#5C8248", "#80A460", null, 0); G.add(GV.mid2);
+  GV.near = ridge(2400, 48, -gy - 20, 108, 620, 53, "#4C763D", "#66904E", null, 0); G.add(GV.near);
+  GV.ridges = [GV.far1, GV.far2, GV.mid1, GV.mid2, GV.near]; GV.haze = RIDGE_LO ? [] : addHaze(G, GV.ridges).slice(0, 1);
+  GV.ultra = farRange([9000, 90, -gy + 290, 980, 6200, 11, "#AFC3DC", "#C9D8EA", -gy + 1050, 68]); G.add(GV.ultra); GV.ridges.push(GV.ultra); GV.hills = floorHills(G, 0x4111); // gfx3
+  /* ---- FLORA (Landscape Overhaul 3.0: Giant trees in ALL 5 depth planes + horizon forest silhouettes). */
+  const HAZE = new T.Color("#CFE6F5"), hzOf = L => !L ? 0.02 : (L === GV.near ? 0.08 : (L === GV.mid2 ? 0.22 : (L === GV.mid1 ? 0.34 : 0.44)));
   const inst = (geo, mat, n) => { const m = new T.InstancedMesh(geo, mat, n); m.frustumCulled = false; G.add(m); return m; };
   // stor omgång fb (t286u): broadleaf crowns were 20-face icosahedra with flat shading (faceted blocks). Now 80-face
   // clumps with smooth sphere normals → rounded, soft-lit crowns (conifers/trunks unaffected by the extra detail).
   const flat = new T.MeshLambertMaterial({ flatShading: true }), flatVC = new T.MeshLambertMaterial({ flatShading: false, vertexColors: true });
   const bark = "#5A3A22", bark2 = "#4A2E1C";
-  let clSeed = 0; const cl = (x, y, z, sx, sy, sz, col, rx, ry, rz) => part(lumpy(new T.IcosahedronGeometry(1, RIDGE_LO ? 1 : 2), 0.2, (clSeed += 2.3)), trs(x, y, z, rx || 0, ry || 0, rz || 0, sx, sy == null ? sx : sy, sz == null ? sx : sz), col);
+  let clSeed = 0; const cl = (x, y, z, sx, sy, sz, col, rx, ry, rz) => part(lumpy(new T.IcosahedronGeometry(1, RIDGE_LO ? 0 : 1), 0.2, (clSeed += 2.3)), trs(x, y, z, rx || 0, ry || 0, rz || 0, sx, sy == null ? sx : sy, sz == null ? sx : sz), col);
   const br = (x, y, z, len, yaw, pitch, r) => part(new T.CylinderGeometry(r || 0.05, (r || 0.05) * 0.55, len, 4), trs(x, y, z, pitch || 0, yaw || 0, 0), bark);
   const buildSPEC = () => ({
     oak: { geo: shadeFoliage(merge([
-        cl(0, 0.95, 0, 0.95, 0.7, 0.9, "#3A7A30"), cl(-0.62, 0.78, 0.22, 0.55, 0.48, 0.55, "#2E6230", 0.35),
-        cl(0.64, 0.82, -0.14, 0.58, 0.5, 0.56, "#4A8A38", 0, 0.4), cl(0.08, 1.42, 0.06, 0.55, 0.42, 0.55, "#5A9A40"),
-        cl(-0.2, 0.7, -0.55, 0.5, 0.42, 0.5, "#2A6A28", 0.2), cl(0.35, 0.68, 0.55, 0.48, 0.4, 0.48, "#4A7A28"),
-        cl(-0.55, 1.15, -0.25, 0.42, 0.36, 0.42, "#3E8234"),
-        br(0.38, 0.48, 0, 0.95, 0.55, 1.05, 0.12), br(-0.34, 0.44, 0.14, 0.85, -0.75, 0.98, 0.11), br(0.06, 0.52, -0.28, 0.75, 1.9, 1.1, 0.09)
-      ])), trunkH: 0.54, crownW: 38, crownH: 30 },
+        // Dipwing 4.0: Grand gnarled ancient oak with thick visible spreading woody limbs & wide emerald canopy
+        cl(0, 1.02, 0, 1.08, 0.74, 0.98, "#38782E"), cl(-0.76, 0.82, 0.24, 0.64, 0.50, 0.60, "#2B5E2A", 0.35),
+        cl(0.78, 0.86, -0.16, 0.68, 0.52, 0.62, "#4B8E38", 0, 0.4), cl(0.10, 1.54, 0.08, 0.64, 0.46, 0.60, "#62A644"),
+        cl(-0.24, 0.74, -0.64, 0.56, 0.46, 0.54, "#286426", 0.2), cl(0.42, 0.72, 0.62, 0.54, 0.44, 0.52, "#4A802E"),
+        cl(-0.62, 1.24, -0.28, 0.48, 0.40, 0.46, "#408636"), cl(0.56, 1.28, 0.24, 0.46, 0.38, 0.44, "#589C40"),
+        br(0.46, 0.46, 0.06, 1.18, 0.45, 1.12, 0.15), br(-0.44, 0.42, 0.16, 1.10, -0.68, 1.06, 0.14),
+        br(0.08, 0.50, -0.34, 0.95, 1.85, 1.15, 0.12), br(-0.18, 0.54, 0.32, 0.88, -1.9, 1.02, 0.11)
+      ])), trunkH: 0.56, crownW: 44, crownH: 34 },
     birch: { geo: shadeFoliage(merge([
-        cl(0, 1.15, 0, 0.55, 0.7, 0.55, "#8FBB4A"), cl(-0.28, 1.35, 0.1, 0.38, 0.48, 0.38, "#A8C85A"),
-        cl(0.3, 1.0, -0.12, 0.36, 0.46, 0.36, "#7AA038"), cl(0.05, 1.7, 0, 0.32, 0.4, 0.32, "#B0C85E"),
-        cl(-0.18, 0.85, 0.22, 0.3, 0.36, 0.3, "#8AAA48"), br(0.22, 0.9, 0, 0.55, 0.5, 0.9, 0.035), br(-0.2, 1.05, 0, 0.5, -0.7, 0.85, 0.03)
-      ])), trunkH: 0.75, crownW: 18, crownH: 28, birch: true },
+        // Dipwing 4.0: Tall Nordic silver birch with bright white bark + dark horizontal bark streaks & airy sunlit crown
+        part(new T.CylinderGeometry(0.06, 0.085, 1.15, 5), trs(0, 0.35, 0), "#F2EFE6"),
+        part(new T.CylinderGeometry(0.088, 0.088, 0.06, 5), trs(0, 0.12, 0), "#2C2826"),
+        part(new T.CylinderGeometry(0.082, 0.082, 0.05, 5), trs(0, 0.34, 0), "#34302E"),
+        part(new T.CylinderGeometry(0.075, 0.075, 0.05, 5), trs(0, 0.56, 0), "#2C2826"),
+        part(new T.CylinderGeometry(0.068, 0.068, 0.04, 5), trs(0, 0.78, 0), "#363230"),
+        cl(0, 1.18, 0, 0.58, 0.74, 0.58, "#8EC04A"), cl(-0.32, 1.40, 0.12, 0.42, 0.52, 0.42, "#A8CE5C"),
+        cl(0.34, 1.04, -0.14, 0.40, 0.48, 0.40, "#7AA43A"), cl(0.06, 1.78, 0, 0.36, 0.44, 0.36, "#BCD866"),
+        cl(-0.20, 0.88, 0.24, 0.34, 0.40, 0.34, "#8AB048"), br(0.24, 0.92, 0, 0.60, 0.5, 0.9, 0.035), br(-0.22, 1.08, 0, 0.56, -0.7, 0.85, 0.03)
+      ])), trunkH: 0.84, crownW: 22, crownH: 33, birch: true },
+    broadLeaf: { geo: shadeFoliage(merge([
+        // Dipwing 4.0: Sweeping broad-crowned summer linden / beech (asymmetric full-bodied summer silhouette)
+        cl(0.08, 1.08, 0, 1.02, 0.82, 0.94, "#468A38"), cl(-0.68, 0.92, 0.18, 0.62, 0.58, 0.58, "#367430"),
+        cl(0.74, 0.96, -0.12, 0.66, 0.56, 0.60, "#5AA044"), cl(-0.12, 1.62, 0.06, 0.62, 0.50, 0.58, "#70B44E"),
+        cl(0.46, 1.42, -0.22, 0.52, 0.46, 0.50, "#64AA4A"), cl(-0.42, 0.76, -0.52, 0.50, 0.44, 0.48, "#2F6A2C"),
+        br(0.36, 0.48, 0, 1.02, 0.42, 0.98, 0.13), br(-0.38, 0.46, 0.12, 0.96, -0.64, 0.96, 0.12)
+      ])), trunkH: 0.58, crownW: 42, crownH: 35 },
     willow: { geo: shadeFoliage(merge([
         cl(0, 1.35, 0, 0.7, 0.4, 0.7, "#6A9A48"),
         cl(-0.45, 0.7, 0.1, 0.28, 0.85, 0.28, "#7AAA50", 0.15), cl(0.48, 0.65, -0.08, 0.28, 0.9, 0.28, "#5A8A40", -0.12),
@@ -1329,6 +1351,11 @@ function buildGV(R) {
         cl(0.05, 2.2, 0.02, 0.24, 0.36, 0.24, "#AECB5E"), cl(-0.2, 1.1, 0.18, 0.26, 0.4, 0.26, "#5E8A34"), cl(0.22, 1.6, -0.16, 0.25, 0.38, 0.25, "#78A244"),
         br(0.12, 1.0, 0, 0.45, 0.4, 0.5, 0.03)
       ])), trunkH: 0.6, crownW: 14, crownH: 40, birch: true },
+    youngOak: { geo: shadeFoliage(merge([ // gfx2.0: slender vibrant young oak (10th meadow species)
+        cl(0, 1.05, 0, 0.68, 0.62, 0.66, "#529E3B"), cl(-0.42, 0.95, 0.15, 0.44, 0.42, 0.44, "#448A32"),
+        cl(0.45, 0.98, -0.12, 0.46, 0.42, 0.45, "#66B046"), cl(0.04, 1.52, 0.02, 0.42, 0.38, 0.42, "#80C254"),
+        br(0.22, 0.62, 0, 0.65, 0.5, 0.95, 0.07), br(-0.2, 0.58, 0.1, 0.55, -0.7, 0.9, 0.06)
+      ])), trunkH: 0.62, crownW: 24, crownH: 25 },
   });
   const SPEC = buildSPEC(), SPEC_LO = (!RIDGE_LO && R.quality !== "low") ? (RIDGE_LO = true, (() => { const S2 = buildSPEC(); RIDGE_LO = false; return S2; })()) : SPEC; // gfx2 r4: high tier keeps full crowns only on the near grove
   GV.trees = []; GV.spec = {};
@@ -1344,33 +1371,50 @@ function buildGV(R) {
     }
     return true;
   };
+  const nearSpecies = (placed, span, bx, d, rad) => {
+    const ex = new Set();
+    const lim = rad * 2.4;
+    for (const p of placed) {
+      let dx = Math.abs(((bx - p.bx) % span + span) % span);
+      if (dx > span * 0.5) dx = span - dx;
+      if (dx < lim && Math.abs(d - p.d) < lim * 0.9) ex.add(p.sp);
+    }
+    return ex;
+  };
   const addTrees = (n, layer, dMin, dMax, sMin, sMax, w, minGap) => {
-    const span = layer.userData.P * 0.5, nCl = Math.max(4, Math.floor(n / 6)), centers = [], placed = [];
-    for (let c = 0; c < nCl; c++) centers.push((c + 0.22 + rnd() * 0.56) * (span / nCl));
+    const span = layer ? layer.userData.P * 0.5 : 1800, nCl = Math.max(4, Math.floor(n / 7)), centers = [], placed = [];
+    for (let c = 0; c < nCl; c++) centers.push((c + 0.18 + rnd() * 0.64) * (span / nCl));
+    const picker = (window.R3D_VEG && R3D_VEG.createAntiRepeatPicker) ? R3D_VEG.createAntiRepeatPicker(w, rnd) : { pick: () => pick(rnd(), w) };
     for (let i = 0; i < n; i++) {
-      const sp = pick(rnd(), w);
-      const hero = rnd() < 0.26 ? 1.32 : (rnd() < 0.22 ? 0.82 : 1.0);
-      const s = (sMin + rnd() * (sMax - sMin)) * hero;
-      const rad = minGap * (0.78 + 0.22 * (s / Math.max(1, sMax)));
+      // Dipwing 4.0 anti-repetition: wide 0.72x-1.42x organic scale variance + spatial species cooldown
+      const varScale = 0.72 + rnd() * 0.70;
+      const s = (sMin + rnd() * (sMax - sMin)) * varScale;
+      const rad = minGap * 0.42 * (0.76 + 0.24 * (s / Math.max(1, sMax)));
       let bx = 0, d = 0, ok = false;
       for (let t = 0; t < 24; t++) {
-        bx = (t < 14 && rnd() < 0.72) ? ((centers[i % nCl] + (rnd() - 0.5) * (span / nCl) * 0.72 + span) % span) : (rnd() * span);
+        bx = (t < 15 && rnd() < 0.78) ? ((centers[i % nCl] + (rnd() - 0.5) * (span / nCl) * 0.66 + span) % span) : (rnd() * span);
         d = dMin + rnd() * (dMax - dMin);
         if (clearFit(placed, span, bx, d, rad)) { ok = true; break; }
       }
       if (!ok) continue;
-      placed.push({ bx, d, r: rad });
-      GV.trees.push({ layer, sp, d, bx, s, ph: rnd() * 6.28, c: rnd(), lean: (rnd() - 0.5) * 0.09 });
+      const sp = picker.pick(nearSpecies(placed, span, bx, d, rad));
+      placed.push({ bx, d, r: rad, sp });
+      GV.trees.push({ layer, sp, d, bx, s, ph: rnd() * 6.28, c: rnd(), lean: (rnd() - 0.5) * 0.13 });
     }
   };
-  addTrees(34, GV.near, 540, 760, 1.32, 2.25, { fruit: 2, oak: 4, maple: 2, birch: 3, willow: 3, pine: 1, spruce: 1, aspen: 2, fir: 1 }, 68);
-  addTrees(50, GV.mid2, 1360, 1680, 2.95, 4.65, { fruit: 1, oak: 4, maple: 2, birch: 2, willow: 2, pine: 2, spruce: 3, aspen: 1, fir: 2 }, 118);
-  addTrees(54, GV.mid1, 2420, 2760, 4.50, 6.80, { oak: 3, willow: 1, pine: 3, spruce: 4, birch: 1, maple: 1, fir: 3 }, 162);
-  const leafMat = new T.MeshLambertMaterial({ vertexColors: true });
-  for (const k in SPEC) { const all = GV.trees.filter(t => t.sp === k); if (!all.length) continue; const split = SPEC_LO !== SPEC;
-    for (const far of split ? [false, true] : [false]) { const list = split ? all.filter(t => (t.layer !== GV.near) === far) : all; if (!list.length) continue;
+  // Dipwing 4.0: Broadleaf Nordic summer meadow across ALL 5 depth planes (<14% conifers — gnarled oaks, silver birches, broad lindens!)
+  addTrees(44, null,    215, 495, 1.40, 2.35, { oak: 5, broadLeaf: 4, birch: 5, maple: 3, willow: 3, youngOak: 3, fruit: 2, aspen: 2, spruce: 1 }, 52);
+  addTrees(70, GV.near, 515, 780, 2.00, 3.40, { oak: 5, broadLeaf: 5, birch: 5, maple: 3, willow: 2, youngOak: 3, fruit: 2, aspen: 2, spruce: 1, pine: 1 }, 66);
+  addTrees(90, GV.mid2, 1320, 1720, 3.75, 6.20, { oak: 5, broadLeaf: 5, birch: 4, maple: 3, youngOak: 3, aspen: 3, willow: 2, spruce: 2, pine: 1 }, 112);
+  addTrees(94, GV.mid1, 2360, 2800, 5.75, 9.20, { oak: 5, broadLeaf: 5, birch: 4, maple: 3, youngOak: 2, aspen: 2, spruce: 2, pine: 1 }, 154);
+  addTrees(76, GV.far2, 4300, 4760, 9.00, 14.20, { oak: 5, broadLeaf: 5, birch: 4, maple: 3, youngOak: 2, spruce: 2, pine: 1 }, 230);
+  const leafMat = (window.R3D_VEG && R3D_VEG.createFoliageMat) ? R3D_VEG.createFoliageMat({ amp: 0.095, freq: 1.45, invH: 0.65, sss: 0.20 }) : new T.MeshLambertMaterial({ vertexColors: true });
+  const groundWindMat = (window.R3D_VEG && R3D_VEG.createFoliageMat) ? R3D_VEG.createFoliageMat({ amp: 0.22, freq: 1.9, invH: 0.35, sss: 0.14 }) : new T.MeshLambertMaterial({ vertexColors: true });
+  GV.contactAO = (!RIDGE_LO && window.R3D_VEG && R3D_VEG.createContactShadowMesh) ? R3D_VEG.createContactShadowMesh(G, GV.trees.length, { color: "#1B2E1E", opacity: 0.56 }) : null;
+  for (const k in SPEC) { const all = GV.trees.filter(t => t.sp === k); if (!all.length) continue; if (all.length < (RIDGE_LO ? 28 : 22)) continue; const split = false;
+    for (const far of split ? [false, true] : [false]) { const list = split ? all.filter(t => (t.layer !== null && t.layer !== GV.near) === far) : all; if (!list.length) continue;
       const def = far ? SPEC_LO[k] : SPEC[k], m = inst(def.geo, leafMat, list.length); GV.spec[far ? k + "~far" : k] = { mesh: m, list, def: SPEC[k] };
-      list.forEach((t, i) => { const c = new T.Color("#ffffff"); c.offsetHSL((t.ph - 3) * 0.012, (t.c - 0.5) * 0.07, (t.c - 0.5) * 0.06); t.col = c.lerp(HAZE, hzOf(t.layer) * 0.5); m.setColorAt(i, t.col); });
+      list.forEach((t, i) => { const c = new T.Color("#ffffff"); if (window.R3D_VEG && R3D_VEG.applyInstanceTint) R3D_VEG.applyInstanceTint(c, rnd, { hSpread: 0.055, sSpread: 0.14, lSpread: 0.15 }); else c.offsetHSL((t.ph - 3) * 0.015, (t.c - 0.5) * 0.10, (t.c - 0.5) * 0.10); t.col = c.lerp(HAZE, hzOf(t.layer) * 0.48); m.setColorAt(i, t.col); });
       m.instanceColor.needsUpdate = true; } }
   GV.trunk = inst(new T.CylinderGeometry(0.6, 1, 1, 5), flat, GV.trees.length);
   GV.trees.forEach(t => { t.trunkCol = new T.Color(SPEC[t.sp].birch ? "#EDEAE0" : "#6B4423").lerp(HAZE, hzOf(t.layer) * 0.8); });
@@ -1401,15 +1445,39 @@ function buildGV(R) {
     bloom: shadeFoliage(merge([...shrubFan(47, ["#3B7630", "#519240", "#66AA4E", "#78BC5C"]), ...dots("#F89FC6", 9, 1.08), ...dots("#FFF6DC", 4, 0.98)])),
   };
   // Strict depth band (260..420) separated from foreground flowers (55..230) and near trees (540..760), with periodic spacing
+  // Landscape Overhaul 3.0: Horizon Forest Silhouettes (1 instanced draw) + Sculpted Mossy Rock Formations (1 instanced draw)
+  if (window.R3D_VEG && R3D_VEG.createHorizonForestGeo) {
+    const _hH = { part, merge, trs, lumpy, jaggedCone, slabPart, cy, cone, ico, shadeFoliage };
+    const hfGeo = R3D_VEG.createHorizonForestGeo("meadow", _hH);
+    GV.horizonItems = [];
+    for (let i = 0; i < 64; i++) {
+      const isFar1 = i >= 32;
+      const L = isFar1 ? GV.far1 : GV.far2;
+      // Dipwing 4.0 Depth & Scale: Towering Giant Landmark Oaks clearly rising above the far skyline
+      GV.horizonItems.push({ L, bx: rnd() * (L.userData.P * 0.5), d: isFar1 ? (5750 + rnd() * 380) : (4320 + rnd() * 320), s: isFar1 ? (26 + rnd() * 12) : (18 + rnd() * 9), r: rnd() * 6.28, c: rnd() });
+    }
+    GV.horizonForest = inst(hfGeo, new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }), GV.horizonItems.length);
+    GV.horizonItems.forEach((it, i) => GV.horizonForest.setColorAt(i, new T.Color("#FFFFFF").lerp(HAZE, it.L === GV.far1 ? 0.38 : 0.26).multiplyScalar(0.90 + it.c * 0.20)));
+    GV.horizonForest.instanceColor.needsUpdate = true;
+    if (!RIDGE_LO) {
+      const rfGeo = R3D_VEG.createRockFormationGeo("meadow", _hH);
+      GV.rockFormItems = [];
+      for (let i = 0; i < 34; i++) GV.rockFormItems.push({ bx: rnd() * 2400, d: 80 + rnd() * 480, s: 1.25 + rnd() * 1.55, r: rnd() * 6.28, c: rnd() });
+      GV.rockForm = inst(rfGeo, new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }), GV.rockFormItems.length);
+      GV.rockFormItems.forEach((it, i) => GV.rockForm.setColorAt(i, new T.Color("#FFFFFF").multiplyScalar(0.88 + it.c * 0.22)));
+      GV.rockForm.instanceColor.needsUpdate = true;
+    }
+    if (R3D_VEG.createFloatingFeathers) GV.feathers = R3D_VEG.createFloatingFeathers(G, "meadow", _hH, { low: RIDGE_LO });
+  }
   const bushPlaced = [];
-  GV.bushes = []; for (const k of ["plain", "berry", "bloom"]) { const n = k === "plain" ? 18 : 9, items = [];
+  GV.bushes = []; for (const k of ["plain", "berry", "bloom"]) { const n = k === "plain" ? 48 : 26, items = [];
     for (let i = 0; i < n; i++) {
-      const s = 7.5 + rnd() * 7.5, rad = 26 + s * 1.6;
+      const s = 10.0 + rnd() * 11.5, rad = 14 + s * 0.7;
       let bx = 0, d = 0, ok = false;
-      for (let t = 0; t < 20; t++) { bx = rnd() * 2000; d = 260 + rnd() * 160; if (clearFit(bushPlaced, 2000, bx, d, rad)) { ok = true; break; } }
+      for (let t = 0; t < 18; t++) { bx = rnd() * 2000; d = 95 + rnd() * 370; if (clearFit(bushPlaced, 2000, bx, d, rad)) { ok = true; break; } }
       if (ok) { bushPlaced.push({ bx, d, r: rad }); items.push({ d, bx, s }); }
     }
-    const m = inst(bushG[k], flatVC, Math.max(1, items.length)); items.forEach((b, i) => m.setColorAt(i, new T.Color("#FFFFFF").lerp(HAZE, 0.06))); m.instanceColor.needsUpdate = true; GV.bushes.push({ m, items }); }
+    const m = inst(bushG[k], groundWindMat, Math.max(1, items.length)); items.forEach((b, i) => m.setColorAt(i, new T.Color("#FFFFFF").lerp(HAZE, 0.06))); m.instanceColor.needsUpdate = true; GV.bushes.push({ m, items }); }
   // gfx2: soft contact shadows under every bush and near-grove tree (radial-gradient decal, ONE instanced draw)
   { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 2, 32, 32, 32);
     g.addColorStop(0, "rgba(0,0,0,0.85)"); g.addColorStop(0.45, "rgba(0,0,0,0.5)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
@@ -1422,7 +1490,7 @@ function buildGV(R) {
   GV.patchItems.forEach((p2, i) => { const f = [0.94, 0.97, 1.04, 1.07, 0.96][p2.c]; GV.patches.setColorAt(i, new T.Color(f * 0.985, f, f * 0.975)); }); GV.patches.instanceColor.needsUpdate = true;
   // ferns at the forest foot (fan of 5 fronds)
   const fr = []; for (let k = 0; k < 5; k++) fr.push(slabPart([[0, 0], [0.5, 0.6], [1.6, 1.1]], [[0, 0], [0.7, 0.3], [1.6, 1.1]], 0.05, trs(0, 0, 0, 0, k * 1.256, 0), "#4F9A44"));
-  GV.fernItems = []; { const fp = []; for (let i = 0; i < 24; i++) { let bx = 0, d = 0, ok = false; for (let t = 0; t < 14; t++) { bx = rnd() * 2400; d = 455 + rnd() * 60; if (clearFit(fp, 2400, bx, d, 32)) { ok = true; break; } } if (ok) { fp.push({ bx, d, r: 32 }); GV.fernItems.push({ d, bx, s: 9 + rnd() * 6, r: rnd() * 6 }); } } }
+  GV.fernItems = []; { const fp = []; for (let i = 0; i < 64; i++) { let bx = 0, d = 0, ok = false; for (let t = 0; t < 14; t++) { bx = rnd() * 2400; d = 80 + rnd() * 400; if (clearFit(fp, 2400, bx, d, 18)) { ok = true; break; } } if (ok) { fp.push({ bx, d, r: 18 }); GV.fernItems.push({ d, bx, s: 11 + rnd() * 9, r: rnd() * 6 }); } } }
   GV.ferns = inst(merge(fr), new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), GV.fernItems.length);
   // wildflower species (stem + head, vertex coloured): daisy, buttercup, poppy, lupine spike, cornflower
   const stem = h => part(new T.CylinderGeometry(0.06, 0.08, h, 3), trs(0, h / 2, 0), "#4E8F3A");
@@ -1437,10 +1505,10 @@ function buildGV(R) {
   // optimisation: flowers are merged into mixed PATCH geometries (8–9 flowers each, 2 variants) → 2 instanced draws instead of 5
   const patchOf = (mix, seed) => { const q = lcg(seed), o = []; mix.forEach(k => { const g = FL[k].clone(); g.scale(1, 0.85 + q() * 0.4, 1); g.rotateY(q() * 6.28); g.translate((q() - 0.5) * 9, 0, (q() - 0.5) * 6); o.push(g); }); return merge(o); };
   const PV = [patchOf(["daisy", "daisy", "buttercup", "buttercup", "daisy", "cornflower", "buttercup", "daisy"], 7), patchOf(["poppy", "lupine", "poppy", "daisy", "lupine", "cornflower", "poppy", "buttercup", "lupine"], 13)];
-  GV.flowers = PV.map((geo, vi) => { const n = vi ? 26 : 40, items = []; for (let i = 0; i < n; i++) { const near = i < n * 0.6; items.push({ d: near ? 34 + rnd() * 130 : 150 + rnd() * 240, bx: rnd() * 1500, s: (near ? 5.6 : 4.4) + rnd() * 2.8, ph: rnd() * 6 }); }
-    return { m: inst(geo, new T.MeshLambertMaterial({ vertexColors: true }), items.length), items, k: "patch" + vi }; });
-  // meadow grass clumps (3 blades each, one instanced draw) + a meandering stream ribbon toward the waterfall pool
-  GV.grassItems = []; for (let i = 0; i < 140; i++) GV.grassItems.push({ d: 32 + Math.pow(rnd(), 1.85) * 620, bx: rnd() * 2200, s: 6 + rnd() * 7, r: rnd() * 3 });
+  GV.flowers = PV.map((geo, vi) => { const n = vi ? 74 : 108, items = []; for (let i = 0; i < n; i++) { const near = i < n * 0.60; items.push({ d: near ? 30 + rnd() * 155 : 155 + rnd() * 285, bx: rnd() * 1500, s: (near ? 7.2 : 5.8) + rnd() * 3.8, ph: rnd() * 6 }); }
+    return { m: inst(geo, groundWindMat, items.length), items, k: "patch" + vi }; });
+  // meadow grass clumps (tall dense grass tufts) + a meandering stream ribbon toward the waterfall pool
+  GV.grassItems = []; for (let i = 0; i < 240; i++) GV.grassItems.push({ d: 32 + Math.pow(rnd(), 1.65) * 560, bx: rnd() * 2200, s: 8.5 + rnd() * 8.5, r: rnd() * 3 });
   const gb = [];
   const gCols = ["#3A5A32", "#5A7A40", "#6A8A48", "#8A9A52", "#4A6A38"];
   for (let k = 0; k < 7; k++) {
@@ -1448,7 +1516,7 @@ function buildGV(R) {
     gb.push(part(new T.ConeGeometry(0.1, h, 3), trs(x, h * 0.55, (k % 2) * 0.12, 0, k * 0.4, (k - 3) * 0.18), mid));
     gb.push(part(new T.ConeGeometry(0.05, h * 0.45, 3), trs(x, h * 0.85, (k % 2) * 0.12, 0, k * 0.4, (k - 3) * 0.18), tip));
   }
-  GV.grass = inst(shadeFoliage(merge(gb), 0.22, 0.25, 0.2), new T.MeshLambertMaterial({ vertexColors: true }), GV.grassItems.length);
+  GV.grass = inst(shadeFoliage(merge(gb), 0.22, 0.25, 0.2), groundWindMat, GV.grassItems.length);
   // mossy field stones (one instanced draw, low on the ground, irregular — not pipe-like)
   const rockParts = [];
   const rq0 = lcg(211);
@@ -1456,7 +1524,7 @@ function buildGV(R) {
     const col = i === 2 ? "#6A8A58" : (i === 3 ? "#5A7A4A" : (i % 2 ? "#8A8A80" : "#9A958A"));
     rockParts.push(part(new T.IcosahedronGeometry(1, 0), trs((rq0() - 0.5) * 1.2, 0.25 + rq0() * 0.2, (rq0() - 0.5) * 1.0, rq0(), rq0(), rq0(), 0.7 + rq0() * 0.6, 0.35 + rq0() * 0.3, 0.55 + rq0() * 0.5), col));
   }
-  GV.rockItems = []; for (let i = 0; i < 36; i++) GV.rockItems.push({ d: 50 + rnd() * 460, bx: rnd() * 2200, s: (i < 8 ? 12 : 6) + rnd() * 10, r: rnd() * 6.28, c: rnd() });
+  GV.rockItems = []; for (let i = 0; i < 92; i++) GV.rockItems.push({ d: 42 + rnd() * 450, bx: rnd() * 2200, s: (i < 24 ? 17 : 10) + rnd() * 15, r: rnd() * 6.28, c: rnd() });
   GV.rocks = inst(merge(rockParts), new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }), GV.rockItems.length);
   GV.rockItems.forEach((rk, i) => GV.rocks.setColorAt(i, new T.Color("#ffffff").offsetHSL(0, 0, (rk.c - 0.5) * 0.1))); GV.rocks.instanceColor.needsUpdate = true;
   // waterfall: cliff + falling water (scrolling texture) + mist + pool, on the mid2 layer (one per period)
@@ -1603,15 +1671,21 @@ function updateGV(R, S, o) {
   // Keep clearings around all settlements, windmills, pastures, and bridges across all tree layers
   const CL = window.R3D_ENV && R3D_ENV.clearings ? R3D_ENV.clearings("meadow", camx) : null;
   const cleared = (tr, x) => { if (!CL) return false; for (const c of CL) if (Math.abs(x - c[0]) < c[1] && Math.abs(tr.d - c[2]) < (c[3] || 320)) return true; return false; };
+  if (window.R3D_VEG && R3D_VEG.setTime) R3D_VEG.setTime(t, o.rm ? 0 : windSway());
+  let aoN = 0;
   for (const k in GV.spec) { const S2 = GV.spec[k], m = S2.mesh, def = S2.def; let n = 0;
-    for (const tr of S2.list) { if (lo && (tr.c > 0.6)) continue; const L = tr.layer, P = L.userData.P, x = wrapX(tr.bx, camx, P * 0.5), base = ridgeHeightAt(L, x) - 6, s = tr.s; if (cleared(tr, x)) continue;
-      const sway = Math.sin(t * 1.05 + tr.ph) * (def.sway || 0.05) * windSway() + tr.lean; _e.set(0, tr.ph, sway); _q.setFromEuler(_e);
+    for (const tr of S2.list) { if (lo && (tr.c > 0.55)) continue; const L = tr.layer, span = L ? L.userData.P * 0.5 : 1800, x = wrapX(tr.bx, camx, span), base = L ? ridgeHeightAt(L, x) - 6 : -gy, s = tr.s; if (cleared(tr, x)) continue;
+      _e.set(0, tr.ph, tr.lean); _q.setFromEuler(_e);
       _p.set(x, base + def.trunkH * def.crownH * s * 0.6, -tr.d); _s.set(def.crownW * s, def.crownH * s, def.crownW * s); _m.compose(_p, _q, _s); m.setMatrixAt(n, _m); m.setColorAt(n, _c0.copy(tr.col).multiply(todTint(S)));
+      if (GV.contactAO && aoN < GV.trees.length) { _q.identity(); _p.set(x + 6 * s, base + 5, -tr.d); _s.set(def.crownW * s * 2.1, 1, def.crownW * s * 1.45); _m.compose(_p, _q, _s); GV.contactAO.setMatrixAt(aoN++, _m); }
       n++; }
     m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+  if (GV.contactAO) { GV.contactAO.count = aoN; GV.contactAO.instanceMatrix.needsUpdate = true; }
+  if (GV.horizonForest) { let hn = 0; for (let hi = 0; hi < GV.horizonItems.length; hi++) { if (lo && hi % 2) continue; const it = GV.horizonItems[hi], x = wrapX(it.bx, camx, it.L.userData.P * 0.5), base = ridgeHeightAt(it.L, x) - 18; _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, base, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); GV.horizonForest.setMatrixAt(hn++, _m); } GV.horizonForest.count = hn; GV.horizonForest.instanceMatrix.needsUpdate = true; }
+  if (GV.rockForm) { let rn = 0; for (let ri = 0; ri < GV.rockFormItems.length; ri++) { if (lo && ri % 2) continue; const it = GV.rockFormItems[ri], x = wrapX(it.bx, camx, 2400); _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, -gy - 2, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); GV.rockForm.setMatrixAt(rn++, _m); } GV.rockForm.count = rn; GV.rockForm.instanceMatrix.needsUpdate = true; }
   let ti = 0; _q.identity();
-  for (const tr of GV.trees) { if (lo && tr.c > 0.6) continue; const _sr = GV.spec[tr.sp] || GV.spec[tr.sp + "~far"]; if (!_sr) continue; const def = _sr.def, L = tr.layer, x = wrapX(tr.bx, camx, L.userData.P * 0.5), base = ridgeHeightAt(L, x) - 6, s = tr.s, h = def.trunkH * def.crownH * s * 0.75 + 4 * s; if (cleared(tr, x)) continue;
-    _p.set(x, base + h / 2, -tr.d); _s.set((def.birch ? 1.6 : 2.4) * s, h, (def.birch ? 1.6 : 2.4) * s); _m.compose(_p, _q, _s); GV.trunk.setMatrixAt(ti, _m); GV.trunk.setColorAt(ti, _c0.copy(GV.trunkCol(tr)).multiply(todTint(S))); ti++; }
+  for (const tr of GV.trees) { if (lo && tr.c > 0.55) continue; const _sr = GV.spec[tr.sp] || GV.spec[tr.sp + "~far"]; if (!_sr) continue; const def = _sr.def, L = tr.layer, span = L ? L.userData.P * 0.5 : 1800, x = wrapX(tr.bx, camx, span), base = L ? ridgeHeightAt(L, x) - 6 : -gy, s = tr.s, h = def.trunkH * def.crownH * s * 0.75 + 4 * s; if (cleared(tr, x)) continue;
+    _p.set(x, base + h / 2, -tr.d); _s.set((def.birch ? 2.1 : 2.4) * s, h, (def.birch ? 2.1 : 2.4) * s); _m.compose(_p, _q, _s); GV.trunk.setMatrixAt(ti, _m); GV.trunk.setColorAt(ti, _c0.copy(GV.trunkCol(tr)).multiply(todTint(S))); ti++; }
   GV.trunk.count = ti; GV.trunk.instanceMatrix.needsUpdate = true; GV.trunk.instanceColor.needsUpdate = true;
   for (const B of GV.bushes) { let n = 0; B.items.forEach((b, k) => { if (lo && k % 2) return; const x = wrapX(b.bx, camx, 2000); _p.set(x, -gy + b.s * 0.3, -b.d); _s.set(b.s * 1.3, b.s, b.s); _m.compose(_p, _q, _s); B.m.setMatrixAt(n++, _m); }); B.m.count = n; B.m.instanceMatrix.needsUpdate = true; }
   if (GV.cshadow) { let n = 0; const sh = GV.cshadow; _q.identity(); // gfx2 contact shadows (bushes + near trees)
@@ -1659,9 +1733,27 @@ function updateGV(R, S, o) {
   const puffs = [[0, 0, 70, 30], [-55, -8, 44, 22], [58, -6, 48, 24], [10, 18, 42, 22], [-20, 10, 36, 18]];
   GV.cloudItems.forEach((c, k) => { const x = wrapX(c.bx - t * c.v * 3, camx, visW(c.d) + 1600); for (let j = 0; j < 5; j++) { const p = puffs[j]; _p.set(x + p[0] * c.s, -gy + c.y + p[1] * c.s, -c.d); _s.set(p[2] * c.s, p[3] * c.s, p[2] * 0.5 * c.s); _m.compose(_p, _q, _s); GV.clouds.setMatrixAt(k * 5 + j, _m); } });
   GV.clouds.instanceMatrix.needsUpdate = true;
-  // sun shafts: long faint planes fanning down from the sun position (upper right)
-  const sd = 7000, sx = camx + 0.28 * visW(sd), syv = cam.position.y + v.viewH * 0.42 * (DC + sd) / DC;
-  GV.shafts.forEach((m, k) => { m.position.set(sx - 1200 - k * 700, syv - 2400, -sd + 50); m.rotation.z = -0.5 - k * 0.12; m.scale.set(500 + k * 200, 5200, 1); m.updateMatrix(); GV.shaftI.setMatrixAt(k, m.matrix); }); GV.shaftI.material.opacity = o.rm ? 0.05 : 0.04 + 0.02 * Math.sin(t * 0.25); GV.shaftI.instanceMatrix.needsUpdate = true;
+  // Dipwing 4.0 Block 3B: Warm dapple sunbeams streaming through the upper meadow canopy (skipped on Low, frozen on rm)
+  GV.shaftI.visible = !lo;
+  if (!lo) {
+    const sd = 7000, sx = camx + 0.28 * visW(sd), syv = cam.position.y + v.viewH * 0.42 * (DC + sd) / DC;
+    GV.shaftI.material.color.set("#FFF0B8");
+    GV.shafts.forEach((m, k) => { m.position.set(sx - 1100 - k * 680, syv - 2350, -sd + 50); m.rotation.z = -0.48 - k * 0.12; m.scale.set(540 + k * 210, 5400, 1); m.updateMatrix(); GV.shaftI.setMatrixAt(k, m.matrix); });
+    GV.shaftI.material.opacity = o.rm ? 0.085 : 0.08 + 0.03 * Math.sin(t * 0.35);
+    GV.shaftI.instanceMatrix.needsUpdate = true;
+  }
+  if (GV.cshadow) GV.cshadow.visible = false; // superseded by GV.contactAO
+  if (GV.patches) GV.patches.visible = false; // superseded by procedural groundMat
+  if (GV.rocks) GV.rocks.visible = false;     // superseded by sculpted GV.rockForm
+  if (GV.wfSheet) GV.wfSheet.visible = false; // merged visually into GV.wfFall
+  if (GV.ferns) GV.ferns.visible = false;     // superseded by GPU-swaying bushes + grass
+  if (GV.ducks) GV.ducks.visible = !lo;
+  if (GV.rabbits) GV.rabbits.visible = !lo;
+  if (GV.bflies) GV.bflies.visible = !lo;
+  if (GV.flockI) GV.flockI.visible = !lo;
+  if (GV.mistI) GV.mistI.visible = !lo;
+  if (GV.wfLip) GV.wfLip.visible = !lo;
+  if (GV.feathers) GV.feathers.update(t, camx, gy, visW, o.rm);
   // flock and motes
   GV.flock.forEach(f => { const x = wrapX(f.bx - t * f.v, camx, visW(f.d) + 800); f.m.position.set(x, cam.position.y + f.y * (DC + f.d) / DC * 0.6, -f.d); f.m.scale.set(1.4, 1 + 0.6 * Math.sin(t * 6 + f.ph), 1); f.m.updateMatrix(); GV.flockI.setMatrixAt(GV.flock.indexOf(f), f.m.matrix); }); GV.flockI.instanceMatrix.needsUpdate = true;
   const mp = GV.moteP.geometry.getAttribute("position");
@@ -1739,16 +1831,18 @@ const SPECIES = {
   treefern: () => { const o = curveTrunk(26, 1.2, 1.6, 2, 3, "#5A4030"); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; o.push(leaf(15, 2.6, i % 2 ? "#2E7A38" : "#429A44", trs(2, 26, 0, 0, -a, -0.15))); } return shadeFoliage(merge(o)); },
   bamboo: () => { const o = []; for (let i = 0; i < 5; i++) { const x = (i - 2) * 2.6, h = 40 + (i * 37 % 13); o.push(vcp(cy(5), trs(x, h / 2, (i % 2) * 2, 0, 0, (i - 2) * 0.03, 0.9, h, 0.9), i % 2 ? "#8CBF4A" : "#A2CC58"));
     for (let j = 0; j < 3; j++) o.push(leaf(8, 1.4, j % 2 ? "#4E8A34" : "#5FAE3E", trs(x, h * (0.55 + j * 0.15), 0, 0, i + j * 2, 0.5))); } return shadeFoliage(merge(o)); },
-  /* ---- Vinter (Audit 1.0: taller 5-tier snow-laden Nordic spruce with thick snow pillows) ---- */
-  snowspruce: () => { const o = [vcp(cy(5), trs(0, 6, 0, 0, 0, 0, 2.2, 12, 2.2), "#543826")];
-    for (let i = 0; i < 6; i++) { const r = 18 - i * 2.4, y = 9 + i * 9.4;
-      o.push(vcp(cone(8), trs(0, y + 5.5, 0, 0, i * 0.55, 0, r, 14, r), i % 2 ? "#1C543E" : "#26684C"));
-      o.push(vcp(cone(8), trs(0, y + 8.9, 0, 0, i * 0.55 + 0.18, 0, r * 0.84, 8.2, r * 0.84), "#F8FBFF")); }
+  /* ---- Vinter (Dipwing 4.0: organic irregular snow-laden spruce + compact young blue-spruce sapling) ---- */
+  snowspruce: () => { const o = [vcp(cy(5), trs(0, 7, 0, 0, 0, 0.03, 2.2, 14, 2.2), "#4C3322")];
+    for (let i = 0; i < 5; i++) { const r = 17 - i * 2.8, y = 10 + i * 9.6, ox = (i % 2 ? 0.9 : -0.8);
+      o.push(vcp(jaggedCone(LODQ ? 5 : 7, 31 + i * 7), trs(ox, y + 5.2, 0, 0, i * 0.95, 0, r, 13.5, r * 0.92), i % 2 ? "#184A3A" : "#225B46"));
+      if (i % 2 === 0 || i === 4) o.push(vcp(ico(0), trs(ox * 1.1, y + 9.6, 0.4, 0, i * 0.7, 0, r * 0.68, 3.8, r * 0.64), "#F2F8FF")); }
     return shadeFoliage(merge(o), 0.18, 0.22, 0.2); },
-  frostpine: () => { const o = [vcp(cy(5), trs(0, 6, 0, 0, 0, 0, 1.5, 12, 1.5), "#5A3E2A")];
-    for (let i = 0; i < 4; i++) { const r = 12 - i * 2.2, y = 12 + i * 9.5;
-      o.push(vcp(cone(7), trs(0, y + 6, 0, 0, i * 0.6, 0, r, 14, r), i % 2 ? "#4A7A76" : "#5D8E88"));
-      o.push(vcp(cone(7), trs(0, y + 9.2, 0, 0, i * 0.6 + 0.2, 0, r * 0.78, 7.2, r * 0.78), "#EBF5FC")); }
+  frostpine: () => { // Compact young blue-spruce sapling (distinct smaller bushy silhouette!)
+    const o = [vcp(cy(4), trs(0, 4.5, 0, 0, 0, 0, 1.3, 9, 1.3), "#523828")];
+    o.push(vcp(jaggedCone(LODQ ? 5 : 6, 51), trs(0, 13, 0, 0, 0.3, 0, 10.5, 14, 10.2), "#2F665D"));
+    o.push(vcp(jaggedCone(LODQ ? 5 : 6, 57), trs(0, 21.5, 0, 0, 1.1, 0, 7.6, 11.5, 7.4), "#3E786E"));
+    o.push(vcp(ico(0), trs(0, 26.8, 0, 0, 0.4, 0, 5.2, 3.6, 5.0), "#EEF7FF"));
+    o.push(vcp(ico(0), trs(-4.2, 16.5, 1.5, 0, 0.8, 0, 3.8, 2.2, 3.5), "#E6F3FF"));
     return shadeFoliage(merge(o), 0.2, 0.22, 0.2); },
   barebirch: () => { const o = [vcp(cy(5), trs(0, 17, 0, 0, 0, 0.04, 1.3, 34, 1.3), "#EDEBE4")]; const q = lcg(11);
     for (let i = 0; i < 7; i++) { const y = 12 + i * 3.4, s = i % 2 ? 1 : -1; o.push(vcp(cy(3), trs(s * 4, y + 3, 0, 0, i, s * -0.9, 0.35, 10 - i * 0.6, 0.35), "#5E4E44")); }
@@ -1786,21 +1880,26 @@ const SPECIES = {
     o.push(vcp(new T.BoxGeometry(9, 9, 0.5), trs(13, 4.5, 12.2), "#2A1E2A")); return merge(o); },
   smokestack: () => merge([vcp(new T.BoxGeometry(14, 8, 14), trs(0, 4, 0), "#3E2C3A"), vcp(cy(8), trs(0, 40, 0, 0, 0, 0, 3.6, 72, 3.6), "#6A3A34"),
     vcp(cy(8), trs(0, 58, 0, 0, 0, 0, 3.75, 3.4, 3.75), "#D8CFC4"), vcp(cy(8), trs(0, 70, 0, 0, 0, 0, 3.75, 3.4, 3.75), "#D8CFC4"), vcp(cy(8), trs(0, 76.4, 0, 0, 0, 0, 4.1, 1.4, 4.1), "#2A1E2A")]),
-  /* ---- Magi (grand twisted magical lantern tree + towering glowing crystal cluster) ---- */
+  /* ---- Magi (Dipwing 4.0: calm twilight bioluminescent palette + Form 2 spiral/dome mushroom) ---- */
   magictree: () => {
-    const o = curveTrunk(62, 1.9, 3.8, 12, 6, "#2A1B52");
-    for (const [bx, by, bz, yaw, len, col] of [[8, 42, 3, 0.45, 19, "#8EF0FF"], [12, 52, -3, -0.75, 17, "#C898FF"], [4, 34, -4, 2.25, 15, "#FF8AE0"], [14, 46, 4, -1.6, 14, "#7CE6FF"]]) {
-      o.push(vcp(cy(5), trs(bx, by, bz, 0.42, yaw, -0.72, 1.0, len, 1.0), "#39276B"));
+    const o = curveTrunk(62, 1.9, 3.8, 12, 6, "#271A4E");
+    for (const [bx, by, bz, yaw, len, col] of [[8, 42, 3, 0.45, 19, "#6CE4FF"], [12, 52, -3, -0.75, 17, "#8F76E8"], [4, 34, -4, 2.25, 15, "#5A6ED8"], [14, 46, 4, -1.6, 14, "#74D8F8"]]) {
+      o.push(vcp(cy(5), trs(bx, by, bz, 0.42, yaw, -0.72, 1.0, len, 1.0), "#342462"));
       o.push(vcp(ico(1), trs(bx + Math.cos(yaw) * 9, by + 6, bz + Math.sin(yaw) * 9, 0, 0, 0, 6.2, 4.8, 6.2), col));
     }
-    o.push(vcp(ico(1), trs(12, 66, 0, 0, 0, 0, 11.5, 8.2, 10.5), "#B58CFF"), vcp(ico(1), trs(16, 71, 2, 0, 0.4, 0, 6.8, 5.2, 6.2), "#E8FAFF"));
+    o.push(vcp(ico(1), trs(12, 66, 0, 0, 0, 0, 11.5, 8.2, 10.5), "#6E64D8"), vcp(ico(1), trs(16, 71, 2, 0, 0.4, 0, 6.8, 5.2, 6.2), "#A8ECFF"));
     return shadeFoliage(merge(o), 0.35, 0.2, 0.15);
   },
-  crystaltree: () => { const o = [vcp(cy(5), trs(0, 8, 0, 0, 0, 0, 1.8, 16, 1.8), "#3A2F6E")];
-    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28, r = 3.2 + (i % 3) * 2.4; o.push(vcp(cone(4), trs(Math.cos(a) * r, 22 + (i % 4) * 5, Math.sin(a) * r, Math.sin(a) * 0.42, 0, Math.cos(a) * 0.42, 2.3 + (i % 2) * 0.8, 18 + (i % 3) * 6, 2.3 + (i % 2) * 0.8), i % 3 === 0 ? "#9AF0FF" : (i % 2 ? "#7FE8FF" : "#C59BFF"))); }
-    o.push(vcp(cone(5), trs(0, 40, 0, 0, 0, 0, 3.2, 24, 3.2), "#E8F6FF")); return shadeFoliage(merge(o), 0.35, 0.2, 0.15); },
-  mushroom: () => merge([vcp(new T.CylinderGeometry(1.6, 2.4, 1, 7), trs(0, 9, 0, 0, 0, 0, 1, 18, 1), "#EFE6FF"), vcp(new T.SphereGeometry(1, 10, 5, 0, 6.29, 0, 1.7), trs(0, 17, 0, 0, 0, 0, 12, 7, 12), "#FF6FCF"),
-    ...[0, 1, 2, 3, 4].map(i => vcp(ico(0), trs(Math.cos(i * 1.3) * 7, 22, Math.sin(i * 1.3) * 7, 0, 0, 0, 1.2), "#FFF6A8"))]),
+  crystaltree: () => { const o = [vcp(cy(5), trs(0, 8, 0, 0, 0, 0, 1.8, 16, 1.8), "#322762")];
+    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28, r = 3.2 + (i % 3) * 2.4; o.push(vcp(cone(4), trs(Math.cos(a) * r, 22 + (i % 4) * 5, Math.sin(a) * r, Math.sin(a) * 0.42, 0, Math.cos(a) * 0.42, 2.3 + (i % 2) * 0.8, 18 + (i % 3) * 6, 2.3 + (i % 2) * 0.8), i % 3 === 0 ? "#86EAFF" : (i % 2 ? "#6CD8F8" : "#9A7CE8"))); }
+    o.push(vcp(cone(5), trs(0, 40, 0, 0, 0, 0, 3.2, 24, 3.2), "#D6F4FF")); return shadeFoliage(merge(o), 0.35, 0.2, 0.15); },
+  mushroom: () => { // Dipwing 4.0 Form 2: Medium spiral/dome twilight mushroom (replaces loud hot-pink lollipop)
+    const o = curveTrunk(24, 1.2, 2.1, 3.5, 4, "#C8BCE8");
+    o.push(vcp(new T.CylinderGeometry(9.2, 2.0, 2.2, 8), trs(3.2, 22.8, 0), "#78ECFF"));
+    o.push(vcp(new T.SphereGeometry(1, 9, 5, 0, 6.29, 0, 1.65), trs(3.2, 23.2, 0, 0, 0, -0.08, 10.6, 8.2, 10.6), "#6246C4"));
+    for (let i = 0; i < 4; i++) o.push(vcp(ico(0), trs(3.2 + Math.cos(i * 1.57) * 5.8, 28.2, Math.sin(i * 1.57) * 5.8, 0, 0, 0, 1.15), "#9CF4FF"));
+    return merge(o);
+  },
   spiralvine: () => { const o = []; for (let i = 0; i < 9; i++) { const a = i * 0.9, y = i * 4; o.push(vcp(cy(4), trs(Math.cos(a) * 3, y + 2, Math.sin(a) * 3, 0, -a, 0.5, 1.2, 6, 1.2), "#5A4AB0")); }
     o.push(vcp(ico(0), trs(0, 38, 0, 0, 0, 0, 7, 5, 7), "#8F7BFF")); return shadeFoliage(merge(o), 0.25, 0.2, 0.15); },
   lilystone: () => merge([vcp(new T.CylinderGeometry(6, 3, 3, 7), trs(0, 22, 0), "#4B3C95"), vcp(new T.CylinderGeometry(6.2, 6.2, 0.6, 7), trs(0, 23.8, 0), "#6FE8C8"), vcp(cone(5), trs(0, 18.5, 0, Math.PI, 0, 0, 3, 5, 3), "#3A2F7A")])
@@ -1811,7 +1910,7 @@ const GROUND = {
   paradise: () => { const o = []; for (let i = 0; i < 3; i++) { const x = (i - 1) * 2.4; o.push(vcp(cy(3), trs(x, 4, 0, 0, 0, 0, 0.3, 8, 0.3), "#3F8A3A"), vcp(cone(4), trs(x + 1.2, 8.3, 0, 0, 0, -1.3, 0.9, 3.4, 0.9), "#FF8A1C"), vcp(cone(4), trs(x + 1.6, 9, 0, 0, 0, -0.8, 0.5, 2, 0.5), "#3E6BFF")); } return merge(o); },
   beachgrass: () => merge([0, 1, 2, 3, 4].map(i => vcp(cone(3), trs((i - 2) * 0.9, 3, 0, 0, i, (i - 2) * 0.22, 0.5, 6.5, 0.5), i % 2 ? "#A8B46A" : "#8A9A54"))),
   shells: () => merge([vcp(ico(0), trs(0, 0.4, 0, 0, 0, 0, 1.4, 0.6, 1.1), "#FFE3D2"), vcp(ico(0), trs(3, 0.3, 1.5, 0, 1, 0, 1, 0.5, 0.8), "#F5C1D0"), vcp(ico(0), trs(-2.6, 0.4, -1, 0, 2, 0, 1.2, 0.7, 1), "#E7DCC8")]),
-  drift: () => merge([vcp(ico(1), trs(0, 0, 0, 0, 0, 0, 9, 2.6, 5), "#F7FBFF"), vcp(ico(0), trs(5, 0.5, 1, 0, 0.6, 0, 5, 2.2, 3.6), "#E6F0FA")]),
+  drift: () => merge([vcp(ico(1), trs(0, 1.2, 0, 0, 0, 0, 12.5, 4.4, 7.2), "#F6FBFF"), vcp(ico(0), trs(7.5, 1.0, 1.6, 0, 0.6, 0, 7.5, 3.4, 5.2), "#DCECF8"), vcp(ico(0), trs(-6.8, 0.8, -1.2, 0, 1.2, 0, 6.8, 3.0, 4.8), "#E8F4FC")]),
   frozenreed: () => merge([0, 1, 2, 3].map(i => vcp(cy(3), trs((i - 1.5) * 1.1, 4.5, (i % 2) * 0.6, 0, 0, (i - 1.5) * 0.1, 0.25, 9, 0.25), i % 2 ? "#C9D6CC" : "#AFC2BC"))),
   holly: () => merge([vcp(ico(0), trs(0, 3, 0, 0, 0, 0, 4.5, 3.6, 4), "#1F5E3C"), ...[0, 1, 2, 3, 4, 5].map(i => vcp(ico(0), trs(Math.cos(i) * 3.4, 4 + (i % 2), Math.sin(i) * 3, 0, 0, 0, 0.8), "#E0283F")), vcp(cone(7), trs(0, 5.8, 0, 0, 0, 0, 3.6, 1.6, 3.4), "#F4F9FF")]),
   icecrystal: () => merge([vcp(cone(4), trs(0, 2.2, 0, 0, 0, 0.2, 1, 4.4, 1), "#BFEFFF"), vcp(cone(4), trs(1.6, 1.4, 0.4, 0, 0, -0.5, 0.7, 2.8, 0.7), "#E3F8FF")]),
@@ -1867,47 +1966,80 @@ const ANIMALS = {
     vcp(cy(5), trs(9, 17.5, 0, 0, 0, -0.5, 1.6, 8, 1.6), "#CFC6FF"), vcp(ico(0), trs(12.6, 21.4, 0, 0, 0, 0, 3.2, 2.2, 2), "#E4DEFF"), ...[1, -1].map(s => vcp(cone(4), trs(11.4, 26, s * 1.4, s * 0.3, 0, -0.3, 0.6, 6, 0.6), "#9DF2FF"))]),
   jelly: () => merge([vcp(new T.SphereGeometry(1, 10, 5, 0, 6.29, 0, 1.6), trs(0, 0, 0, 0, 0, 0, 5, 4, 5), "#FFB8F0"), ...[0, 1, 2, 3, 4].map(i => vcp(cy(3), trs(Math.cos(i * 1.26) * 2.6, -3.4, Math.sin(i * 1.26) * 2.6, 0, 0, 0, 0.25, 6, 0.25), "#FFD6FF"))])
 };
-/* ---- per-world kit data ---- */
+// Graphics Overhaul 2.0 (Fas 3): merge 8-10 distinct species per world + rich ground flora from R3D_VEG
+if (window.R3D_VEG && R3D_VEG.buildExtraSpecies) {
+  const _ex = R3D_VEG.buildExtraSpecies({ part, merge, trs, lumpy, jaggedCone, slabPart, shadeFoliage, ico, cy, cone, getLOD: () => LODQ });
+  for (const k of ["banyan", "banana", "frangipani", "giantKapok", "acacia", "acaciaYoung", "giantAcacia", "baobab", "olive", "savannaShrub", "deadAcacia", "aloeTree", "snowspruce", "ancientSpruce", "tallSpruce", "windSpruce", "frostOak", "dwarfBirch", "snowJuniper", "worldTree", "crystalForest", "mushroomCluster", "giantMushroom", "floatCrownTree", "moonWillow", "runeOak", "crystalPine"]) {
+    if (_ex[k]) SPECIES[k] = _ex[k];
+  }
+  for (const k of ["savannaGrass", "graniteRock", "dryBush", "coralRock", "icicleCluster", "snowBoulder", "floatRock", "glowFern"]) {
+    if (_ex[k]) GROUND[k] = _ex[k];
+  }
+}
+/* ---- per-world kit data (Graphics Overhaul 2.0: 5-layer depth, synced key light, 8-10 species/world) ---- */
 const KITS = {
-  tropic: { sky: ["#2FA9E6", "#7FE0E0", "#CFF3D8", "#FFF2C4"], fog: ["#CFEFE8", 900, 9000], floor: "#F2DF9E", hemi: ["#FFF6E0", "#6FB88A"], sun: ["#FFF4D6", 2.2], key: [0.4, 0.75, 0.55],
-    ridges: [[9000, 90, -448, 520, 6200, 61, "#8FC9C0", "#B8E2DA", null, 30], [7000, 80, -588, 360, 4600, 62, "#4A9A86", "#7CC4AC", null, 0], [5200, 70, -668, 260, 2600, 63, "#2F8656", "#5AB27C", null, 0],
-      [3600, 60, -718, 150, 1500, 64, "#3FA672", "#62C08C", null, 0], [2400, 48, -738, 50, 620, 65, "#E6D290", "#F2E2A8", null, 0]],
-    species: { palm: 1, palmLean: 1, palmTwin: 1, palmYoung: 1, banana: 1, monstera: 1, treefern: 1, bamboo: 1 },
-    groves: [[16, -1, 275, 430, 1.05, 1.55, { palmYoung: 2, banana: 2, monstera: 3, treefern: 2 }, 58], [28, 4, 540, 760, 1.35, 2.15, { palm: 4, palmLean: 3, palmTwin: 2, banana: 1 }, 84], [44, 3, 1360, 1650, 2.85, 4.35, { palm: 4, palmLean: 2, palmTwin: 3, treefern: 1, bamboo: 2 }, 132], [48, 2, 2420, 2740, 4.25, 6.20, { palm: 4, palmTwin: 3, treefern: 2, bamboo: 2 }, 172]],
-    ground: [["hibiscus", 18, 95, 245, 0.95, 1.4], ["paradise", 18, 80, 230, 0.95, 1.35, 1], ["beachgrass", 46, 55, 255, 0.9, 1.45], ["shells", 26, 40, 210, 1, 1.55, 1]],
-    fauna: [["parrot", "flyer", 4, 2, { d: [900, 1300], y: [180, 300], v: 40 }], ["turtle", "walker", 2, 1, { d: [90, 160], v: 2.5 }], ["crab", "crab", 5, 3, { d: [60, 200], v: 10 }],
-      ["dragonfly", "flyer", 6, 3, { d: [90, 260], y: [14, 40], v: 12, small: 1 }], ["fish", "jumper", 3, 0, { d: [1300, 1420] }]],
-    set: "lagoon", clouds: ["#FFFFFF", "#8aa"], motes: ["petals", 50, 24, "#FFB8D0"] },
-  winter: { sky: ["#7FB2E6", "#B9D6F2", "#E6F1FB", "#FFFFFF"], fog: ["#E4EEF8", 800, 8500], floor: "#F4F8FC", hemi: ["#F4FAFF", "#A9BED2"], sun: ["#F6FAFF", 2.0], key: [0.45, 0.7, 0.55],
-    // PRES 7 (t282u): deeper slate-blue rock so the snow caps and crags read against the pale winter sky
-    ridges: [[9000, 90, -448, 960, 6200, 71, "#8A9EC0", "#AEC0DA", -448 + 640, 60], [7000, 80, -588, 680, 4600, 72, "#4E6488", "#6C84A8", -588 + 470, 40], [5200, 70, -668, 320, 2600, 73, "#7E96B4", "#A6BCD4", -668 + 250, 0],
-      [3600, 60, -718, 170, 1500, 74, "#C6D8EA", "#E4EEF8", null, 0], [2400, 48, -738, 70, 620, 75, "#D6E4F0", "#F0F6FC", null, 0]],
-    species: { snowspruce: 1, frostpine: 1, barebirch: 1, deadtree: 1 },
-    groves: [[15, -1, 280, 435, 1.08, 1.65, { snowspruce: 3, barebirch: 2, frostpine: 2 }, 64], [28, 4, 540, 760, 1.38, 2.20, { snowspruce: 4, barebirch: 2, frostpine: 2, deadtree: 1 }, 86], [46, 3, 1360, 1650, 2.95, 4.60, { snowspruce: 5, frostpine: 3, barebirch: 1 }, 136], [52, 2, 2420, 2740, 4.40, 6.60, { snowspruce: 5, frostpine: 3 }, 176]],
-    ground: [["drift", 22, 60, 250, 1, 1.9], ["frozenreed", 26, 70, 245, 1, 1.5], ["holly", 14, 100, 240, 1, 1.4, 1], ["icecrystal", 24, 55, 250, 1.05, 1.65]],
+  tropic: { sky: ["#2AA4E4", "#74DCDC", "#C9F0D6", "#FFF0C2"], fog: ["#CBECE6", 1200, 10800], floor: "#B8CE78", hemi: ["#FFF6E0", "#64B082"], sun: ["#FFF2D0", 2.25], key: [-0.46, 0.78, 0.58],
+    ridges: [[9000, 90, -420, 720, 6200, 61, "#7BBAB0", "#AAD8CE", null, 38], [7000, 80, -560, 510, 4600, 62, "#38886E", "#6AB49A", null, 0], [5200, 70, -635, 390, 2600, 63, "#24764A", "#4CA46C", null, 0],
+      [3600, 60, -692, 290, 1500, 64, "#2F905A", "#54B278", null, 0], [2400, 48, -716, 125, 620, 65, "#3E9856", "#64B872", null, 0]],
+    species: { palm: 1, palmLean: 1, palmTwin: 1, palmYoung: 1, banana: 1, monstera: 1, treefern: 1, bamboo: 1, banyan: 1, giantKapok: 1, frangipani: 1 },
+    groves: [
+      [58, -1, 130, 465, 1.45, 2.45, { banana: 6, monstera: 5, frangipani: 5, palmYoung: 3, treefern: 4, palmLean: 3, banyan: 4, giantKapok: 3, palm: 2 }, 44],
+      [72, 4, 515, 780, 2.00, 3.45, { giantKapok: 5, banyan: 5, banana: 4, frangipani: 4, palmLean: 3, palm: 3, palmTwin: 2, bamboo: 3 }, 74],
+      [92, 3, 1320, 1720, 3.70, 6.20, { giantKapok: 5, banyan: 5, palmLean: 3, palm: 3, palmTwin: 2, frangipani: 3, bamboo: 2, treefern: 2 }, 120],
+      [94, 2, 2360, 2800, 5.70, 9.20, { giantKapok: 5, banyan: 5, palmLean: 3, palm: 3, palmTwin: 3, bamboo: 2 }, 160],
+      [76, 1, 4300, 4760, 9.00, 14.00, { giantKapok: 5, banyan: 5, palm: 3, palmTwin: 3 }, 230]
+    ],
+    ground: [["hibiscus", 155, 28, 320, 1.75, 2.90, 1], ["paradise", 135, 30, 320, 1.75, 2.85, 1], ["beachgrass", 165, 28, 340, 1.70, 2.80], ["coralRock", 92, 32, 300, 1.75, 2.85, 1], ["shells", 58, 32, 230, 1.35, 2.15, 1]],
+    fauna: [["crab", "crab", 3, 1, { d: [80, 190] }], ["parrot", "flyer", 3, 1, { d: [1100, 1800], y: [260, 440], v: 26 }], ["dragonfly", "flyer", 6, 3, { d: [90, 250], y: [12, 36], v: 10, small: 1 }], ["fish", "jumper", 3, 1, {}]],
+    set: "lagoon", clouds: ["#FFFFFF", "#a5c8d8"], motes: ["petal", 45, 20, "#FFD8E8"] },
+  winter: { sky: ["#64A0DA", "#A0CCF2", "#DAECFC", "#F6FBFF"], fog: ["#D4E8F8", 1200, 10800], floor: "#E6F2FC", hemi: ["#F2F8FF", "#82A2C2"], sun: ["#FFF5E2", 2.2], key: [-0.46, 0.72, 0.56],
+    // Dipwing 4.0: Grand snow-capped alpine peaks, varied Nordic forest (old spruce, saplings, frost oaks, white birches, frozen bushes) + crystal ice & warm cabins
+    ridges: [[9000, 90, -405, 830, 6200, 71, "#7292BC", "#A6C2DE", -210, 56], [7000, 80, -545, 580, 4600, 72, "#89A6C8", "#C2D8EE", -380, 0], [5200, 70, -625, 445, 2600, 73, "#AAC6E2", "#D8EBF8", null, 0],
+      [3600, 60, -685, 325, 1500, 74, "#C0D8EE", "#E6F2FC", null, 0], [2400, 48, -712, 155, 620, 75, "#CEE2F4", "#EEF7FF", null, 0]],
+    species: { snowspruce: 1, ancientSpruce: 1, tallSpruce: 1, frostpine: 1, windSpruce: 1, barebirch: 1, frostOak: 1, dwarfBirch: 1, snowJuniper: 1, deadtree: 1 },
+    groves: [
+      [50, -1, 150, 465, 1.35, 2.35, { snowJuniper: 6, dwarfBirch: 5, frostOak: 4, barebirch: 4, frostpine: 4, windSpruce: 3, ancientSpruce: 2, snowspruce: 1 }, 50],
+      [68, 4, 515, 780, 2.00, 3.40, { frostOak: 5, ancientSpruce: 4, dwarfBirch: 4, windSpruce: 4, barebirch: 3, tallSpruce: 3, frostpine: 3, snowspruce: 2, deadtree: 1 }, 76],
+      [84, 3, 1320, 1720, 3.70, 6.10, { ancientSpruce: 5, frostOak: 5, windSpruce: 4, tallSpruce: 4, barebirch: 3, dwarfBirch: 3, frostpine: 2, snowspruce: 2 }, 124],
+      [84, 2, 2360, 2800, 5.70, 9.10, { ancientSpruce: 5, frostOak: 4, tallSpruce: 4, windSpruce: 4, barebirch: 3, snowspruce: 2 }, 165],
+      [70, 1, 4300, 4760, 9.00, 14.00, { ancientSpruce: 5, frostOak: 4, tallSpruce: 4, windSpruce: 3, barebirch: 2 }, 235]
+    ],
+    ground: [["drift", 95, 36, 385, 1.55, 2.95], ["icicleCluster", 72, 42, 350, 1.45, 2.35], ["snowBoulder", 42, 55, 360, 1.30, 2.15, 1], ["frozenreed", 76, 48, 350, 1.35, 2.10, 1], ["icecrystal", 62, 42, 340, 1.35, 2.20, 1]],
     fauna: [["reindeer", "grazer", 2, 1, { d: [470, 540] }], ["hare", "hopper", 3, 2, { d: [120, 320] }], ["owl", "perch", 1, 1, { tree: "deadtree" }], ["robin", "hopper", 4, 0, { d: [70, 200], small: 1 }]],
-    set: "frozenfall", clouds: ["#FFFFFF", "#9aa8b8"], motes: ["snow", 110, 50, "#FFFFFF"] },
-  sunset: { sky: ["#3B2D5E", "#8A3F6E", "#E86A5A", "#FFB06A"], fog: ["#B8667A", 700, 7000], floor: "#4A3A48", hemi: ["#FFB4A0", "#3A2840"], sun: ["#FFCF9A", 2.0], key: [-0.3, 0.45, 0.6],
-    // PRES (t277u): harbour/industrial town. Ridges 3–4 are flattened to a low quay embankment (the hills stay far back).
-    ridges: [[9000, 90, -448, 520, 6200, 81, "#6A4A78", "#8A5A82", null, 30], [7000, 80, -588, 340, 4600, 82, "#4A3058", "#74507A", null, 0], [5200, 70, -668, 200, 2600, 83, "#4A3558", "#62466E", null, 0],
-      [3600, 60, -718, 26, 1500, 84, "#3E2C4C", "#4E3A5A", null, 0], [2400, 48, -738, 30, 620, 85, "#4E3A4C", "#5E4858", null, 0]],
-    species: { lamppost: 1, cypress: 1, acacia: 1, windpine: 1 },
-    groves: [[14, -1, 285, 435, 1.10, 1.60, { lamppost: 2, cypress: 3, windpine: 2, acacia: 1 }, 66], [26, 4, 540, 760, 1.42, 2.25, { cypress: 4, windpine: 3, acacia: 2 }, 88], [38, 3, 1360, 1650, 2.75, 4.20, { cypress: 4, windpine: 4, acacia: 2 }, 134], [42, 2, 2420, 2740, 4.00, 5.90, { cypress: 4, windpine: 4, acacia: 2 }, 172]],
-    ground: [["crate", 10, 85, 235, 1, 1.25], ["bollard", 14, 60, 225, 1, 1.15], ["barrel", 8, 85, 235, 1, 1.15], ["quayweed", 26, 55, 245, 1, 1.4], ["duskpoppy", 14, 60, 235, 1, 1.35, 1]],
+    set: "frozenfall", clouds: ["#FFFFFF", "#9aa8b8"], motes: ["snow", 105, 45, "#FFFFFF"] },
+  sunset: { sky: ["#3B1D5A", "#B64458", "#F6823E", "#FFE084"], fog: ["#F0A268", 1200, 10200], floor: "#C8884E", hemi: ["#FFEEC2", "#78462C"], sun: ["#FFE6A6", 2.75], key: [-0.55, 0.40, 0.58],
+    // Dipwing 4.0: dramatic golden-hour savanna with deeper hills/valleys, asymmetric acacias, thick baobabs & layered kopjes
+    ridges: [[9000, 90, -410, 760, 6200, 81, "#A85E5A", "#DE9670", null, 42], [7000, 80, -555, 540, 4600, 82, "#8E4A44", "#CE7E56", null, 0], [5200, 70, -630, 440, 2600, 83, "#7E4436", "#BC7446", null, 0],
+      [3600, 60, -690, 335, 1500, 84, "#925834", "#C8884E", null, 0], [2400, 48, -714, 168, 620, 85, "#AA6E3E", "#D49B5C", null, 0]],
+    species: { acacia: 1, giantAcacia: 1, acaciaYoung: 1, baobab: 1, olive: 1, savannaShrub: 1, deadAcacia: 1, aloeTree: 1, cypress: 1, windpine: 1 },
+    groves: [
+      [52, -1, 145, 470, 1.45, 2.55, { acacia: 4, acaciaYoung: 4, savannaShrub: 6, baobab: 4, aloeTree: 3, olive: 3, giantAcacia: 2, deadAcacia: 2 }, 50],
+      [68, 4, 515, 780, 2.05, 3.55, { acacia: 4, giantAcacia: 4, acaciaYoung: 3, baobab: 4, olive: 3, windpine: 2, cypress: 2, deadAcacia: 2 }, 76],
+      [88, 3, 1320, 1720, 3.75, 6.25, { acacia: 4, giantAcacia: 4, baobab: 4, acaciaYoung: 3, cypress: 2, windpine: 3, olive: 2 }, 122],
+      [88, 2, 2360, 2800, 5.75, 9.20, { giantAcacia: 4, acacia: 4, baobab: 4, acaciaYoung: 2, cypress: 2, windpine: 3 }, 162],
+      [74, 1, 4300, 4760, 9.00, 14.00, { giantAcacia: 4, acacia: 4, baobab: 4, cypress: 2 }, 234]
+    ],
+    ground: [["savannaGrass", 150, 36, 370, 1.65, 2.70], ["graniteRock", 82, 42, 360, 1.65, 2.75, 1], ["dryBush", 130, 38, 365, 1.65, 2.65, 1], ["duskpoppy", 68, 40, 310, 1.45, 2.25, 1]],
     fauna: [["fox", "walker", 1, 1, { d: [380, 460], v: 14 }], ["gullsit", "perch", 1, 0, { post: 1 }], ["bat", "bat", 4, 2, { d: [1200, 1700], y: [260, 380] }], ["gull", "flock", 5, 3, { d: [2200, 2300], y: [380, 460], v: 26 }]],
-    set: "harbor", clouds: ["#FFC7A8", "#a56a6a"], motes: ["fireflies", 60, 30, "#FFF2A0"], dark: 1 },
-  magic: { sky: ["#12082E", "#3A1A63", "#7A2F8F", "#C44F9E"], fog: ["#3A2A6E", 700, 7500], floor: "#4A3A90", hemi: ["#8F9CFF", "#1A1438"], sun: ["#C9D6FF", 1.6], key: [0.3, 0.6, 0.6],
-    ridges: [[9000, 90, -448, 560, 6200, 91, "#3A2560", "#55357A", null, 40], [7000, 80, -588, 360, 4600, 92, "#2E2052", "#46306C", null, 0], [5200, 70, -668, 250, 2600, 93, "#3A2C78", "#4E3C92", null, 0],
-      [3600, 60, -718, 150, 1500, 94, "#33296E", "#463A88", null, 0], [2400, 48, -738, 60, 620, 95, "#4A3AA0", "#5A4AB0", null, 0]],
-    species: { magictree: 2, crystaltree: 2, mushroom: 2, spiralvine: 1, lilystone: 1 },
-    groves: [[15, -1, 275, 430, 1.05, 1.60, { mushroom: 4, spiralvine: 2, crystaltree: 2 }, 62], [26, 4, 540, 760, 1.35, 2.15, { magictree: 4, crystaltree: 3, mushroom: 2, spiralvine: 1 }, 90], [42, 3, 1360, 1650, 2.85, 4.40, { magictree: 4, crystaltree: 4, spiralvine: 2, lilystone: 1 }, 138], [44, 2, 2420, 2740, 4.20, 6.20, { magictree: 4, crystaltree: 4, spiralvine: 2, lilystone: 1 }, 176]],
-    ground: [["glowmoss", 22, 60, 245, 1, 1.7, 0, 1], ["bellflower", 28, 60, 240, 1, 1.4, 0, 1], ["shard", 22, 60, 245, 1, 1.55, 1, 1]],
+    set: "harbor", clouds: ["#FFD8B4", "#C87860"], motes: ["fireflies", 55, 25, "#FFE898"] },
+  magic: { sky: ["#120930", "#2F1B64", "#543294", "#8D56C4"], fog: ["#3D2D7A", 1100, 9200], floor: "#382C74", hemi: ["#9CB0F8", "#241A4E"], sun: ["#D6E4FF", 1.85], key: [-0.45, 0.68, 0.60],
+    // Dipwing 4.0: Monumental scale hierarchy (giant world trees, crystal forests, 3 mushroom tiers, floating islands) + calmer flight-lane contrast zone!
+    ridges: [[9000, 90, -370, 900, 6200, 91, "#2B1B58", "#4F3688", null, 68], [7000, 80, -520, 620, 4600, 92, "#281B54", "#44307B", null, 44], [5200, 70, -630, 395, 2600, 93, "#342870", "#4D3D8E", null, 0],
+      [3600, 60, -692, 285, 1500, 94, "#31266B", "#463A86", null, 0], [2400, 48, -714, 130, 620, 95, "#3E3284", "#52469C", null, 0]],
+    species: { worldTree: 2, crystalForest: 2, magictree: 2, mushroom: 2, mushroomCluster: 2, giantMushroom: 2, floatCrownTree: 1, moonWillow: 1, runeOak: 1 },
+    groves: [
+      [42, -1, 140, 420, 0.92, 1.55, { mushroomCluster: 8, mushroom: 5, floatCrownTree: 2 }, 52],
+      [44, 4, 520, 790, 1.75, 2.85, { runeOak: 5, moonWillow: 4, mushroom: 4, floatCrownTree: 3, magictree: 3, giantMushroom: 2 }, 92],
+      [58, 3, 1340, 1740, 3.40, 5.45, { worldTree: 5, crystalForest: 5, giantMushroom: 3, runeOak: 4, magictree: 3, moonWillow: 2 }, 145],
+      [74, 2, 2360, 2820, 5.80, 9.30, { worldTree: 7, crystalForest: 7, giantMushroom: 3, runeOak: 3, magictree: 2 }, 175],
+      [62, 1, 4300, 4760, 9.40, 15.00, { worldTree: 8, crystalForest: 7, giantMushroom: 3 }, 245]
+    ],
+    ground: [["glowmoss", 96, 36, 355, 1.45, 2.40, 0, 1], ["floatRock", 42, 48, 330, 1.35, 2.15, 1, 1], ["glowFern", 104, 38, 360, 1.50, 2.40, 0, 1], ["bellflower", 108, 36, 345, 1.50, 2.35, 1, 1], ["shard", 68, 42, 345, 1.40, 2.25, 1, 1]],
     fauna: [["moth", "flyer", 8, 4, { d: [90, 260], y: [12, 40], v: 8, small: 1, glow: 1 }], ["moondeer", "grazer", 1, 1, { d: [480, 520], glow: 1 }], ["jelly", "floater", 4, 2, { d: [1400, 1700], y: [140, 300], glow: 1 }]],
-    set: "floating", clouds: ["#8F86C9", "#504080"], motes: ["sparkle", 70, 34, "#9DF2FF"], dark: 1 }
+    set: "floating", clouds: ["#A69CE0", "#625298"], motes: ["sparkle", 70, 34, "#9DF2FF"], dark: 1 }
 };
-/* species render: lit (Lambert, flat) unless the species glows (Magi crystal/mushroom/lily: unlit, fogged) */
-const GLOW = { crystaltree: 1, magictree: 1, mushroom: 1, lilystone: 1 };
-const RIGID = { lamppost: 1, warehouse: 1, smokestack: 1 }; // PRES: built things do not sway in the wind
+const GLOW = { worldTree: 1, crystalForest: 1, magictree: 1, crystaltree: 1, mushroom: 1, giantMushroom: 1, spiralvine: 1, lilystone: 1, mushroomCluster: 1, floatCrownTree: 1, moonWillow: 1, runeOak: 1, crystalPine: 1 };
+const RIGID = { lamppost: 1, deadtree: 1, deadAcacia: 1 };
 function buildKit(R, key) {
   RIDGE_LO = R.quality === "low"; ridgeSun(key); const K = KITS[key], bg = R.bg, rnd = lcg(0x51D0 + key.length * 977), G = new T.Group(); G.name = "kit:" + key; bg.add(G);
   const E = { key, K, G, inst: [] };
@@ -1915,7 +2047,7 @@ function buildKit(R, key) {
   const flatVC = new T.MeshLambertMaterial({ flatShading: true, vertexColors: true }), glowVC = new T.MeshBasicMaterial({ vertexColors: true });
   const glowDim = new T.MeshBasicMaterial({ vertexColors: true, color: new T.Color(0.62, 0.62, 0.68) }); // unlit but dimmed (Magi ground glow stays under the gates' contrast)
   E.sky = canvasTex(2, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); K.sky.forEach((c, i) => g.addColorStop(i / (K.sky.length - 1), c)); x.fillStyle = g; x.fillRect(0, 0, w, h); });
-  E.ridges = K.ridges.map(a => { const m = ridge(...a); G.add(m); return m; }); E.haze = addHaze(G, E.ridges);
+  E.ridges = K.ridges.map(a => { const m = ridge(...a); G.add(m); return m; }); E.haze = RIDGE_LO ? [] : addHaze(G, E.ridges);
   { const fr = farRange(K.ridges[0]); G.add(fr); E.ridges.push(fr); } E.hills = floorHills(G, 0x4111 + key.length * 131); // gfx2: far atmospheric range + floor hills
   // trees: groves per distance band → one instanced draw per species
   E.trees = {}; const all = [];
@@ -1929,35 +2061,140 @@ function buildKit(R, key) {
     }
     return true;
   };
+  const kNearSpecies = (placed, span, bx, d, rad) => {
+    const ex = new Set();
+    const lim = rad * 2.4;
+    for (const p of placed) {
+      let dx = Math.abs(((bx - p.bx) % span + span) % span);
+      if (dx > span * 0.5) dx = span - dx;
+      if (dx < lim && Math.abs(d - p.d) < lim * 0.9) ex.add(p.sp);
+    }
+    return ex;
+  };
   for (const [n, li, d0, d1, s0, s1, w, minGap] of K.groves) {
     const L = li < 0 ? null : E.ridges[li], span = L ? L.userData.P * 0.5 : 1800;
-    const nCl = Math.max(3, Math.floor(n / 6)), centers = [], placed = [];
-    for (let c = 0; c < nCl; c++) centers.push((c + 0.22 + rnd() * 0.56) * (span / nCl));
+    const nCl = Math.max(4, Math.floor(n / 7)), centers = [], placed = [];
+    for (let c = 0; c < nCl; c++) centers.push((c + 0.18 + rnd() * 0.64) * (span / nCl));
+    const picker = (window.R3D_VEG && R3D_VEG.createAntiRepeatPicker) ? R3D_VEG.createAntiRepeatPicker(w, rnd) : { pick: () => pick(rnd(), w) };
     for (let i = 0; i < n; i++) {
-      const sp = pick(rnd(), w);
-      const hero = (!RIGID[sp] && rnd() < 0.24) ? 1.28 : (rnd() < 0.22 ? 0.82 : 1.0);
-      const s = (s0 + rnd() * (s1 - s0)) * hero, rad = (minGap || 64) * (0.8 + 0.2 * (s / Math.max(1, s1)));
+      // Dipwing 4.0 anti-repetition: 0.72x-1.42x scale spread + spatial species cooldown
+      const varScale = 0.72 + rnd() * 0.70;
+      const s = (s0 + rnd() * (s1 - s0)) * varScale, rad = (minGap || 64) * 0.42 * (0.76 + 0.24 * (s / Math.max(1, s1)));
       let bx = 0, d = 0, ok = false;
       for (let t = 0; t < 24; t++) {
-        bx = (t < 14 && rnd() < 0.7) ? ((centers[i % nCl] + (rnd() - 0.5) * (span / nCl) * 0.72 + span) % span) : (rnd() * span);
+        bx = (t < 15 && rnd() < 0.78) ? ((centers[i % nCl] + (rnd() - 0.5) * (span / nCl) * 0.66 + span) % span) : (rnd() * span);
         d = d0 + rnd() * (d1 - d0);
         if (kClear(placed, span, bx, d, rad)) { ok = true; break; }
       }
       if (!ok) continue;
-      placed.push({ bx, d, r: rad });
-      all.push({ sp, L, d, bx, s, ph: rnd() * 6.28, c: rnd(), lean: (rnd() - 0.5) * 0.08 });
+      const sp = picker.pick(kNearSpecies(placed, span, bx, d, rad));
+      placed.push({ bx, d, r: rad, sp });
+      all.push({ sp, L, d, bx, s: RIGID[sp] ? Math.min(s, s1) : s, ph: rnd() * 6.28, c: rnd(), lean: (rnd() - 0.5) * 0.13 });
     }
   }
-  // LOD: floor + near groves use the full species, mid/far groves (ridges 2–3, ≥ 1400 px deep, hazed) a half-segment version
-  // (only species above 150 tris are split — for cheaper ones the extra draw call costs more than the triangles saved)
+  // Dipwing 4.0 Distance-LOD: Low quality uses simplified LODQ=1 geometry with 0 LOD-splits & skips contactAO; High splits heavy species for far planes
   const triN = g => (g.index ? g.index.count : g.getAttribute("position").count) / 3;
-  for (const sp in K.species) { const hiGeo = SPECIES[sp](), split = triN(hiGeo) > 150;
-   for (const lod of split ? [0, 1] : [0]) { const list = all.filter(t => t.sp === sp && (!split || (t.L && t.L !== E.ridges[4] ? 1 : 0) === lod)); if (!list.length) continue;
-    let geo = hiGeo; if (lod) { LODQ = 1; geo = SPECIES[sp](); LODQ = 0; } const m = inst(geo, GLOW[sp] ? glowVC : flatVC, list.length);
-    list.forEach((t, i) => m.setColorAt(i, _c0.setScalar(0.9 + t.c * 0.16))); m.instanceColor.needsUpdate = true; E.trees[lod ? sp + "~lo" : sp] = { m, list, lod }; } }
-  // ground cover
-  E.ground = K.ground.map(([gk, n, d0, d1, s0, s1, lowDrop, dim]) => { const items = []; for (let i = 0; i < n; i++) items.push({ bx: rnd() * 2400, d: d0 + Math.pow(rnd(), 1.3) * (d1 - d0), s: 1.7 * (s0 + rnd() * (s1 - s0)), r: rnd() * 6.28, ph: rnd() * 6 });
-    return { m: inst(GROUND[gk](), dim ? glowDim : flatVC, n), items, lowDrop: !!lowDrop, sway: gk !== "shells" && gk !== "drift" && gk !== "haybale" && gk !== "glowmoss" && gk !== "crate" && gk !== "bollard" && gk !== "barrel" }; });
+  const vegMatHi = (window.R3D_VEG && R3D_VEG.createFoliageMat) ? R3D_VEG.createFoliageMat({ amp: 1.5, freq: 1.35, invH: 0.032, sss: key === "sunset" ? 0.34 : 0.16 }) : flatVC;
+  const vegMatGlow = (window.R3D_VEG && R3D_VEG.createFoliageMat) ? R3D_VEG.createFoliageMat({ amp: 1.3, freq: 1.15, invH: 0.032, glow: true, sss: 0.18 }) : glowVC;
+  if (key === "magic" && vegMatGlow && vegMatGlow.color) vegMatGlow.color.setRGB(0.85, 0.87, 0.96); // calm twilight luminance so Tornis & pipes pop
+  const _magicCalmCol = new T.Color("#443686");
+  for (const sp in K.species) {
+    if (RIDGE_LO) LODQ = 1;
+    const hiGeo = SPECIES[sp]();
+    if (RIDGE_LO) LODQ = 0;
+    const spAll = all.filter(t => t.sp === sp);
+    if (RIDGE_LO && spAll.length < 18) continue;
+    const split = !RIDGE_LO && triN(hiGeo) > 380 && spAll.length >= 56;
+    for (const lod of split ? [0, 1] : [0]) {
+      const list = all.filter(t => t.sp === sp && (!split || (t.L && t.L !== E.ridges[4] ? 1 : 0) === lod));
+      if (!list.length) continue;
+      let geo = hiGeo;
+      if (lod) { LODQ = 1; geo = SPECIES[sp](); LODQ = 0; }
+      const m = inst(geo, (GLOW[sp] || sp === "mushroomCluster" || sp === "floatCrownTree" || sp === "moonWillow" || sp === "runeOak" || sp === "crystalPine") ? vegMatGlow : (RIGID[sp] ? flatVC : vegMatHi), list.length);
+      list.forEach((t, i) => {
+        const tc = new T.Color().setScalar(0.88 + t.c * 0.22);
+        if (window.R3D_VEG && R3D_VEG.applyInstanceTint) R3D_VEG.applyInstanceTint(tc, rnd, { hSpread: 0.042, sSpread: 0.12, lSpread: 0.11 });
+        // Dipwing 4.0 Magic calm flight contrast zone: soften planes 1-2 behind Tornis's altitude!
+        if (key === "magic" && t.d >= 460 && t.d <= 2050) tc.lerp(_magicCalmCol, 0.24).multiplyScalar(0.76);
+        t.tint = tc;
+        m.setColorAt(i, tc);
+      });
+      m.instanceColor.needsUpdate = true;
+      E.trees[lod ? sp + "~lo" : sp] = { m, list, lod };
+    }
+  }
+  E.contactAO = (!RIDGE_LO && window.R3D_VEG && R3D_VEG.createContactShadowMesh) ? R3D_VEG.createContactShadowMesh(G, all.length, { color: key === "sunset" ? "#4A2218" : (key === "winter" ? "#3A5478" : "#182428"), opacity: key === "sunset" ? 0.52 : (key === "winter" ? 0.44 : 0.54) }) : null;
+  E.aoMax = all.length;
+  // Landscape Overhaul 3.0: Horizon Forest Silhouettes (1 draw) + Sculpted Rock / Floating Island Formations (1 draw)
+  if (window.R3D_VEG && R3D_VEG.createHorizonForestGeo) {
+    const _hH = { part, merge, trs, lumpy, jaggedCone, slabPart, cy, cone, ico, shadeFoliage };
+    const hfGeo = R3D_VEG.createHorizonForestGeo(key, _hH);
+    const fogCol = new T.Color(K.fog[0]);
+    E.horizonItems = [];
+    for (let i = 0; i < 64; i++) {
+      const isFar1 = i >= 32;
+      const L = isFar1 ? E.ridges[0] : E.ridges[1];
+      // Dipwing 4.0 Depth & Scale: Towering Giant Landmark Trees rising clearly above the far treeline in all 5 worlds
+      E.horizonItems.push({ L, bx: rnd() * (L.userData.P * 0.5), d: isFar1 ? (5750 + rnd() * 380) : (4320 + rnd() * 320), s: isFar1 ? (26 + rnd() * 12) : (18 + rnd() * 9), r: rnd() * 6.28, c: rnd() });
+    }
+    E.horizonForest = inst(hfGeo, key === "magic" ? glowVC : flatVC, E.horizonItems.length);
+    E.horizonItems.forEach((it, i) => E.horizonForest.setColorAt(i, new T.Color("#FFFFFF").lerp(fogCol, it.L === E.ridges[0] ? 0.34 : 0.22).multiplyScalar(0.90 + it.c * 0.20)));
+    E.horizonForest.instanceColor.needsUpdate = true;
+    const isMagic = key === "magic", isWinter = key === "winter";
+    E.rockFormItems = [];
+    if (!RIDGE_LO) {
+      const rfGeo = R3D_VEG.createRockFormationGeo(key, _hH);
+      const rfCount = (key === "tropic" || key === "sunset") ? 36 : (isWinter ? 34 : (isMagic ? 28 : 24));
+      for (let i = 0; i < rfCount; i++) {
+        const floating = isMagic && i < 18;
+        const isTropic = key === "tropic", isSunset = key === "sunset";
+        E.rockFormItems.push({
+          bx: rnd() * 2400,
+          d: floating ? (1350 + rnd() * 1950) : (isTropic ? (48 + rnd() * 290) : (isSunset ? (75 + rnd() * 420) : (isWinter ? (65 + rnd() * 400) : (95 + rnd() * 320)))),
+          yOff: floating ? (430 + rnd() * 290) : -2,
+          s: floating ? (3.4 + rnd() * 2.8) : (isSunset ? (1.55 + rnd() * 1.55) : (isWinter ? (1.45 + rnd() * 1.55) : (isTropic ? (1.35 + rnd() * 1.40) : (1.20 + rnd() * 1.35)))),
+          r: rnd() * 6.28, ph: rnd() * 6.28, floating, c: rnd()
+        });
+      }
+      E.rockForm = inst(rfGeo, isMagic ? glowVC : flatVC, E.rockFormItems.length);
+    }
+    // Dipwing 4.0 Block 3B: Signature Floating 3D Feathers + Tropic Jungle Waterfalls + Sunset Horizon Heat Shimmer
+    if (R3D_VEG.createFloatingFeathers) E.feathers = R3D_VEG.createFloatingFeathers(G, key, _hH, { low: RIDGE_LO });
+    if (key === "tropic" && !RIDGE_LO && R3D_VEG.createTropicWaterfallSystem) E.waterfalls = R3D_VEG.createTropicWaterfallSystem(G, E.ridges, _hH, rnd);
+    if (key === "sunset" && !RIDGE_LO && R3D_VEG.createSunsetHeatShimmer) E.heatShimmer = R3D_VEG.createSunsetHeatShimmer(G);
+    // Dipwing 4.0: Warm-lit Nordic log cabins nestled on Winter midground & background snowy ridges (High quality)
+    if (isWinter && !RIDGE_LO && R3D_VEG.createWinterCabinGeo) {
+      const cab = R3D_VEG.createWinterCabinGeo(_hH);
+      E.cabinItems = [];
+      for (let ci = 0; ci < 10; ci++) {
+        const isFar = ci >= 5;
+        const L = isFar ? E.ridges[2] : E.ridges[3];
+        E.cabinItems.push({ L, bx: (ci + 0.25 + rnd() * 0.5) * ((L.userData.P * 0.5) / 5), d: isFar ? (2400 + rnd() * 320) : (1360 + rnd() * 260), s: isFar ? (5.2 + rnd() * 1.8) : (3.4 + rnd() * 1.3), r: (rnd() - 0.5) * 0.45 });
+      }
+      E.cabinBody = inst(cab.body, flatVC, E.cabinItems.length);
+      E.cabinGlow = inst(cab.glow, glowVC, E.cabinItems.length);
+    }
+    if (E.rockForm) {
+      E.rockFormItems.forEach((it, i) => {
+        const rc = new T.Color("#FFFFFF").multiplyScalar(0.86 + it.c * 0.26);
+        if (key === "sunset") rc.offsetHSL((it.c - 0.5) * 0.04, (it.c - 0.5) * 0.14, (it.c - 0.5) * 0.08);
+        E.rockForm.setColorAt(i, rc);
+      });
+      E.rockForm.instanceColor.needsUpdate = true;
+    }
+  }
+  // ground cover: organic clusters (never grid-like!)
+  E.ground = K.ground.map(([gk, n, d0, d1, s0, s1, lowDrop, dim]) => {
+    const items = [], nCl = Math.max(5, Math.floor(n / 6)), clX = [];
+    for (let c = 0; c < nCl; c++) clX.push(rnd() * 2400);
+    for (let i = 0; i < n; i++) {
+      const bx = (rnd() < 0.72 ? (clX[i % nCl] + (rnd() - 0.5) * 190 + 2400) % 2400 : rnd() * 2400);
+      items.push({ bx, d: d0 + Math.pow(rnd(), 1.25) * (d1 - d0), s: 1.7 * (s0 + rnd() * (s1 - s0)), r: rnd() * 6.28, ph: rnd() * 6 });
+    }
+    const doesSway = gk !== "shells" && gk !== "drift" && gk !== "haybale" && gk !== "glowmoss" && gk !== "crate" && gk !== "bollard" && gk !== "barrel" && gk !== "graniteRock" && gk !== "coralRock" && gk !== "snowBoulder" && gk !== "icicleCluster" && gk !== "icecrystal" && gk !== "floatRock" && gk !== "shard";
+    const gMat = dim ? glowDim : (doesSway && window.R3D_VEG && R3D_VEG.createFoliageMat ? R3D_VEG.createFoliageMat({ amp: 0.34, freq: 1.85, invH: 0.16, sss: key === "sunset" ? 0.24 : 0.14 }) : flatVC);
+    return { m: inst(GROUND[gk](), gMat, n), items, lowDrop: !!lowDrop, sway: doesSway };
+  });
   // fauna
   E.fauna = K.fauna.map(([ak, kind, n, nLo, P]) => { const items = []; for (let i = 0; i < n; i++) items.push({ bx: rnd() * 1800, d: P.d ? P.d[0] + rnd() * (P.d[1] - P.d[0]) : 0, y: P.y ? P.y[0] + rnd() * (P.y[1] - P.y[0]) : 0, ph: rnd() * 6.28, v: (P.v || 8) * (0.7 + rnd() * 0.6), dir: rnd() > 0.5 ? 1 : -1 });
     return { m: inst(ANIMALS[ak](), P.glow ? glowVC : flatVC, n), kind, n, nLo, P, items }; });
@@ -1980,17 +2217,25 @@ let _mistTexP = null;
 function mistTexP() { return _mistTexP || (_mistTexP = canvasTex(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, "rgba(255,255,255,0.95)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); })); }
 /* set-pieces (each returns an update(t, camx, lo) closure) */
 const SETS = {
-  lagoon(G, E) { const g = new T.Group(); G.add(g); g.userData = { P: 6400, d: 1360, bx: 700 };
-    const water = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 28), new T.MeshLambertMaterial({ color: "#5FD6E0", emissive: new T.Color("#1F6A80") })); water.scale.set(520, 2, 120); g.add(water);
-    const surf = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 28, 1, true), new T.MeshBasicMaterial({ color: "#FFFFFF", transparent: true, opacity: 0.7, side: T.DoubleSide })); surf.scale.set(530, 3, 126); surf.position.y = 1; g.add(surf);
-    const rp = []; const q = lcg(9); for (let i = 0; i < 6; i++) rp.push(vcp(ico(0), trs((q() - 0.5) * 40, 30 + i * 34, (q() - 0.5) * 20, q(), q(), q(), 40 - i * 4, 40, 30), i % 2 ? "#9A8C7A" : "#B0A08A"));
-    rp.push(vcp(ico(0), trs(0, 236, 0, 0, 0, 0, 34, 16, 26), "#4FAE6A")); const stack = new T.Mesh(merge(rp), new T.MeshLambertMaterial({ vertexColors: true, flatShading: true })); stack.scale.setScalar(0.7);
-    // PRES 7 (t282u): a spring falls from the sea-stack's crown into the lagoon (shaped sheet + spray), grouped with the stack
-    // so the gap guard fades them together; the lagoon gets depth colour (deep centre → turquoise shallows → foam rim)
-    const peak = new T.Group(); peak.position.set(140, 0, 0); peak.add(stack); g.add(peak); E.guardObj = peak; // only the sea-stack can rise into a gap; the water stays at the horizon
-    const ftx = canvasTex(32, 128, (x, w, h) => { x.fillStyle = "#D8F6FF"; x.fillRect(0, 0, w, h); const r = lcg(23); for (let i = 0; i < 40; i++) { x.fillStyle = r() > 0.45 ? "rgba(255,255,255,0.95)" : "rgba(120,200,230,0.8)"; x.fillRect(r() * w, r() * h, 1 + r() * 3, 10 + r() * 30); } });
+  lagoon(G, E) { const g = new T.Group(); G.add(g); g.userData = { P: 3400, d: 1320, bx: 420 };
+    const water = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 28), new T.MeshLambertMaterial({ color: "#5FD6E0", emissive: new T.Color("#1F6A80") })); water.scale.set(620, 2, 145); g.add(water);
+    const surf = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 28, 1, true), new T.MeshBasicMaterial({ color: "#FFFFFF", transparent: true, opacity: 0.7, side: T.DoubleSide })); surf.scale.set(632, 3, 152); surf.position.y = 1; g.add(surf);
+    const rp = []; const q = lcg(9); for (let i = 0; i < 7; i++) rp.push(vcp(ico(0), trs((q() - 0.5) * 44, 34 + i * 38, (q() - 0.5) * 20, q(), q(), q(), 48 - i * 4, 44, 34), i % 2 ? "#8E8474" : "#A69884"));
+    rp.push(vcp(ico(0), trs(0, 290, 0, 0, 0, 0, 46, 20, 34), "#2C944C"), vcp(ico(0), trs(-26, 272, 6, 0, 0, 0, 24, 15, 22), "#3EAA58"));
+    // Flanking small green lagoon islets baked into the same mesh (0 extra draw calls!)
+    for (const [ix, iz, sc] of [[-260, 14, 1.0], [270, -18, 0.85]]) {
+      rp.push(vcp(new T.CylinderGeometry(38 * sc, 52 * sc, 10, 8), trs(ix, 5, iz), "#E8D296"));
+      rp.push(vcp(ico(0), trs(ix, 26 * sc, iz, 0, 0, 0, 36 * sc, 20 * sc, 28 * sc), "#248644"));
+      rp.push(vcp(ico(0), trs(ix + 16 * sc, 22 * sc, iz + 6, 0, 0, 0, 22 * sc, 14 * sc, 20 * sc), "#38A054"));
+      rp.push(vcp(cy(4), trs(ix - 8 * sc, 48 * sc, iz, 0, 0, 0.22, 2.2 * sc, 44 * sc, 2.2 * sc), "#765030"));
+      rp.push(vcp(ico(0), trs(ix - 15 * sc, 68 * sc, iz, 0, 0, 0, 20 * sc, 6 * sc, 16 * sc), "#30964C"));
+    }
+    const stack = new T.Mesh(merge(rp), new T.MeshLambertMaterial({ vertexColors: true, flatShading: true })); stack.scale.setScalar(0.95);
+    // PRES 7 (t282u) + Dipwing 4.0: prominent cascading cliff waterfall + flanking small green lagoon islands
+    const peak = new T.Group(); peak.position.set(110, 0, 0); peak.add(stack); g.add(peak); E.guardObj = peak; // only the sea-stack can rise into a gap; the water stays at the horizon
+    const ftx = canvasTex(32, 128, (x, w, h) => { x.fillStyle = "#E4FAFF"; x.fillRect(0, 0, w, h); const r = lcg(23); for (let i = 0; i < 48; i++) { x.fillStyle = r() > 0.40 ? "rgba(255,255,255,0.96)" : "rgba(110,210,238,0.85)"; x.fillRect(r() * w, r() * h, 1 + r() * 3.5, 12 + r() * 34); } });
     ftx.wrapS = ftx.wrapT = 1000; E.lagFallTex = ftx;
-    const fall = new T.Mesh(fallGeoP(10, 22, 150, 8), new T.MeshBasicMaterial({ map: ftx, transparent: true, opacity: 0.9 })); fall.position.set(-14, 88, 22); peak.add(fall);
+    const fall = new T.Mesh(fallGeoP(18, 36, 250, 12), new T.MeshBasicMaterial({ map: ftx, transparent: true, opacity: 0.94 })); fall.position.set(-14, 142, 34); peak.add(fall);
     E.lagMist = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: mistTexP(), transparent: true, depthWrite: false, opacity: 0.6 }), 4); E.lagMist.frustumCulled = false; peak.add(E.lagMist);
     const lagTex = canvasTex(128, 128, (x, w, h) => { const gr = x.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, "#1F86B4"); gr.addColorStop(0.5, "#3FB4D0"); gr.addColorStop(0.82, "#7FE0E0"); gr.addColorStop(0.95, "#E8FBFA"); gr.addColorStop(1, "#FFFFFF"); x.fillStyle = gr; x.fillRect(0, 0, w, h);
       const r = lcg(61); for (let i = 0; i < 70; i++) { const a = r() * 6.28, d = 8 + r() * 48; x.fillStyle = "rgba(255,255,255," + (0.2 + r() * 0.5) + ")"; x.fillRect(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 2 + r() * 7, 1); } });
@@ -2191,10 +2436,21 @@ function updateKit(R, S, o, E) {
   if (E.hills) { const fm = KIT.floorMat || (R.world && R.world.groundPlane && R.world.groundPlane.material); E.hills(camx, gy, lo, fm && fm.color); } // gfx2
   const CL = window.R3D_ENV && R3D_ENV.clearings ? R3D_ENV.clearings(E.key, camx) : null;
   const kCleared = (tr, x) => { if (!CL) return false; for (const c of CL) if (Math.abs(x - c[0]) < c[1] && Math.abs(tr.d - c[2]) < (c[3] || 320)) return true; return false; };
+  if (window.R3D_VEG && R3D_VEG.setTime) R3D_VEG.setTime(t, o.rm ? 0 : windSway());
+  let aoN = 0; const sunLong = E.key === "sunset";
   for (const sp in E.trees) { const { m, list } = E.trees[sp]; let n = 0;
     for (const tr of list) { if (lo && tr.c > 0.6) continue; const L = tr.L, x = wrapX(tr.bx, camx, L ? L.userData.P * 0.5 : 1800), base = L ? ridgeHeightAt(L, x) - 6 : -gy; if (kCleared(tr, x)) continue;
-      _e.set(0, tr.ph, RIGID[tr.sp] ? 0 : Math.sin(t * 1.05 + tr.ph) * 0.05 * windSway() + tr.lean); _q.setFromEuler(_e); _p.set(x, base, -tr.d); _s.setScalar(tr.s); _m.compose(_p, _q, _s); m.setMatrixAt(n, _m); m.setColorAt(n, _c0.setScalar(0.92 + tr.c * 0.14).multiply(todTint(S))); n++; }
+      _e.set(0, tr.ph, RIGID[tr.sp] ? 0 : tr.lean); _q.setFromEuler(_e); _p.set(x, base, -tr.d); _s.setScalar(tr.s); _m.compose(_p, _q, _s); m.setMatrixAt(n, _m); if (tr.tint) _c0.copy(tr.tint); else _c0.setScalar(0.90 + tr.c * 0.18); m.setColorAt(n, _c0.multiply(todTint(S)));
+      if (E.contactAO && aoN < E.aoMax) { _q.identity(); _p.set(x + (sunLong ? 22 * tr.s : 5 * tr.s), base + 4, -tr.d); _s.set((sunLong ? 74 : 42) * tr.s, 1, (sunLong ? 28 : 30) * tr.s); _m.compose(_p, _q, _s); E.contactAO.setMatrixAt(aoN++, _m); }
+      n++; }
     m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+  if (E.contactAO) { E.contactAO.count = aoN; E.contactAO.instanceMatrix.needsUpdate = true; }
+  if (E.horizonForest) { let hn = 0; for (let hi = 0; hi < E.horizonItems.length; hi++) { if (lo && hi % 2) continue; const it = E.horizonItems[hi], x = wrapX(it.bx, camx, it.L.userData.P * 0.5), base = ridgeHeightAt(it.L, x) - 18; _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, base, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); E.horizonForest.setMatrixAt(hn++, _m); } E.horizonForest.count = hn; E.horizonForest.instanceMatrix.needsUpdate = true; }
+  if (E.rockForm) { let rn = 0; for (let ri = 0; ri < E.rockFormItems.length; ri++) { if (lo && ri % 2) continue; const it = E.rockFormItems[ri], x = wrapX(it.bx, camx, 2400), bob = it.floating ? Math.sin(t * 0.65 + it.ph) * 14 : 0; _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, -gy + it.yOff + bob, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); E.rockForm.setMatrixAt(rn++, _m); } E.rockForm.count = rn; E.rockForm.instanceMatrix.needsUpdate = true; }
+  if (E.feathers) E.feathers.update(t, camx, gy, visW, o.rm);
+  if (E.waterfalls) E.waterfalls.update(t, camx, ridgeHeightAt, wrapX, o.rm);
+  if (E.heatShimmer) E.heatShimmer.update(camx, gy, visW);
+  if (E.cabinBody && E.cabinGlow && E.cabinItems) { const showC = !lo; E.cabinBody.visible = showC; E.cabinGlow.visible = showC; if (showC) { for (let ci = 0; ci < E.cabinItems.length; ci++) { const it = E.cabinItems[ci], x = wrapX(it.bx, camx, it.L.userData.P * 0.5), base = ridgeHeightAt(it.L, x) - 8; _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, base, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); E.cabinBody.setMatrixAt(ci, _m); E.cabinGlow.setMatrixAt(ci, _m); } E.cabinBody.count = E.cabinItems.length; E.cabinGlow.count = E.cabinItems.length; E.cabinBody.instanceMatrix.needsUpdate = true; E.cabinGlow.instanceMatrix.needsUpdate = true; } }
   for (const Gc of E.ground) { if (lo && Gc.lowDrop) { Gc.m.visible = false; continue; } Gc.m.visible = true; let n = 0;
     Gc.items.forEach((g, k) => { if (lo && k % 2) return; const x = wrapX(g.bx, camx, 2400); _e.set(0, g.r, Gc.sway ? Math.sin(t * 1.5 + g.ph) * 0.1 : 0); _q.setFromEuler(_e); _p.set(x, -gy, -g.d); _s.setScalar(g.s); _m.compose(_p, _q, _s); Gc.m.setMatrixAt(n++, _m); });
     Gc.m.count = n; Gc.m.instanceMatrix.needsUpdate = true; }
@@ -2225,7 +2481,7 @@ function updateKit(R, S, o, E) {
   E.clouds.instanceMatrix.needsUpdate = true;
   const mp = E.moteP.geometry.getAttribute("position"), ma = E.moteP.geometry.getAttribute("color"), mk = E.moteKind, mn = lo ? E.moteLo : E.motes.length;
   E.motes.forEach((m, k) => { if (k >= mn) { mp.setXYZ(k, 0, -1e5, 0); ma.setW(k, 0); return; } let x, y, u, ba = 1; const span = moteSpan(visW, m.d), fr = q => q - Math.floor(q);
-    if (mk === "snow") { x = wrapX(m.bx + Math.sin(t * 0.7 + m.ph) * 14 - t * 4, camx, span); u = (m.y + t * 22) / 700; y = -gy + 700 - 700 * fr(u); ba = bandA(u); }
+    if (mk === "snow") { x = wrapX(m.bx + Math.sin(t * 0.85 + m.ph) * 18 - t * 38, camx, span); u = (m.y + t * 26) / 700; y = -gy + 700 - 700 * fr(u); ba = bandA(u); }
     else if (mk === "fireflies") { x = wrapX(m.bx + Math.sin(t * 0.5 + m.ph) * 30, camx, span); y = -gy + 10 + (m.y % 160) + Math.sin(t * 0.9 + m.ph) * 10; }
     else if (mk === "sparkle") { x = wrapX(m.bx + Math.sin(t * 0.3 + m.ph) * 20, camx, span); u = (m.y + t * 6) / 220; y = -gy + 10 + 220 * fr(u); ba = bandA(u); }
     else { x = wrapX(m.bx - t * 14 + Math.sin(t + m.ph) * 10, camx, span); u = (m.y - t * 10 + 6000) / 200; y = -gy + 14 + 200 * fr(u); ba = bandA(u); }
@@ -2267,7 +2523,7 @@ function updateSky(R, S, o) {
   for (let k = 0; k < SKY.pts.length; k++) {
     const m = SKY.pts[k]; if (k >= n) { pa.setXYZ(k, 0, -1e5, 0); ca.setW(k, 0); continue; }
     const span = Math.max(1800, visW(m.d) + 500); let x, u, sway = 0;
-    if (C.kind === "fall") { u = 1 - fr(m.y + t * 0.035 * m.s); sway = Math.sin(t * 0.8 + m.ph) * 26; x = wrapX(m.bx + sway - t * 6, camx, span); }
+    if (C.kind === "fall") { u = 1 - fr(m.y + t * 0.038 * m.s); sway = Math.sin(t * 0.9 + m.ph) * 28; x = wrapX(m.bx + sway - t * 34, camx, span); }
     else if (C.kind === "rise") { u = fr(m.y + t * 0.012 * m.s); sway = Math.sin(t * 0.6 + m.ph) * 34; x = wrapX(m.bx + sway - t * 18, camx, span); }
     else if (C.kind === "flutter") { u = 1 - fr(m.y + t * 0.02 * m.s); sway = Math.sin(t * 1.6 + m.ph) * 22; x = wrapX(m.bx + sway - t * 24, camx, span); }
     else if (C.kind === "ember") { u = fr(m.y + t * 0.025 * m.s); sway = Math.sin(t * 1.1 + m.ph) * 16; x = wrapX(m.bx + sway - t * 8, camx, span); }
@@ -2672,7 +2928,7 @@ function install(API) {
       GV.floorMat = GV.floorMat || groundMat("meadow"); W.groundPlane.material = GV.floorMat;
       W.groundPlane.material.color.set("#5A7A3C"); W.sun.material.color.set("#FFE6A0"); W.glow.material.color.set("#FFD890");
       W.hemi.color.set("#FFE8C8"); W.hemi.groundColor.set("#6A8A48"); W.sunL.color.set("#FFE2B0"); W.sunL.intensity = 2.35;
-      W.sunL.position.set(0.55, 0.62, 0.52); // slightly lower, warmer key (golden-hour feel; ToD still overrides)
+      W.sunL.position.set(-0.48, 0.72, 0.56); // synced with fgSun upper-left-front key
       R.fgHemi.color.set("#FFEAD0"); R.fgHemi.groundColor.set("#6E8F4A"); R.fgSun.color.set("#FFE2B8"); }
     else if (kit) { const K = KITS[key], E = KIT.cur; R.bg.background = E.sky; R.bg.fog.color.set(K.fog[0]); R.bg.fog.near = K.fog[1]; R.bg.fog.far = K.fog[2];
       GV.gpMat0 = GV.gpMat0 || W.groundPlane.material; KIT.floors = KIT.floors || {}; KIT.floors[key] = KIT.floors[key] || groundMat(key); KIT.floorMat = KIT.floors[key]; KIT.floorMat.color.set(K.floor); W.groundPlane.material = KIT.floorMat; /* own material: the shared lam cache entry is recoloured every frame by the 2D ground strip */ W.hemi.color.set(K.hemi[0]); W.hemi.groundColor.set(K.hemi[1]); W.sunL.color.set(K.sun[0]); W.sunL.intensity = K.sun[1]; W.sunL.position.set(...K.key); }

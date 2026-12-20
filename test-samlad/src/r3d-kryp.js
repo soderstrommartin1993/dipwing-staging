@@ -467,7 +467,35 @@ function install(API) {
     const bobY = P.bob && !rm ? Math.sin(t * 2.4) * P.bob : 0, sleepY = PET.sleep ? 9 : 0, wigR = PET.wig >= 0 ? Math.sin(PET.wig / 0.9 * Math.PI * 4) * 0.4 * (1 - PET.wig / 0.9) : 0, sleepR = PET.sleep ? -0.5 : 0;
     g.position.set(PET.pos[0] + (PET.wig >= 0 ? wigR * 6 : 0), -(PET.pos[1] + hopY + duckY + sleepY + bobY), -16);
     g.rotation.set(0, 0, (PET.sleep ? 0 : pitch) + spinR + wigR + sleepR); g.scale.setScalar(P.scale * (KP.demo && KP.demo.petScale || 1) * (PET.duck > 0 ? 1 - Math.min(PET.duck, 0.5) * 0.4 : 1) * (0.55 + 0.45 * PET.op)); // shrinks a little while fading ("tucks in")
-    const fmin = P.fmin == null ? 0.3 : P.fmin, flap = PET.sleep ? (P.model === "owlet" ? 0.9 : 0.18) : rm ? 0.8 : fmin + (1 - fmin) * Math.abs(Math.cos(t * P.flap * (PET.hop > 0 ? 1.5 : 1)));
+    // samlad.5: visual-only pet glint/lean when a gold coin or fartring approaches (approved pets only, 0 physics change)
+    let nearItem = null;
+    if (!rm && !menu && state === "playing" && S.bird) {
+      const bx = S.bird.x, by = S.bird.y;
+      let bestDist = 280;
+      const scan = list => {
+        if (!Array.isArray(list)) return;
+        for (let i = 0; i < list.length; i++) {
+          const it = list[i]; if (!it || it.collected || it.hit) continue;
+          const dx = (it.x || 0) - bx;
+          if (dx > 18 && dx < bestDist) { bestDist = dx; nearItem = it; }
+        }
+      };
+      if (window.PlacedCoins && PlacedCoins.list) scan(PlacedCoins.list);
+      if (window.Fartringar && Fartringar.list) scan(Fartringar.list);
+    }
+    PET.alertT = Math.max(0, Math.min(1, (PET.alertT || 0) + (nearItem ? rdt * 5 : -rdt * 4)));
+    if (PET.alertT > 0.02 && g) {
+      const dy = nearItem ? Math.max(-1, Math.min(1, ((nearItem.y || PET.pos[1]) - PET.pos[1]) / 120)) : 0;
+      g.rotation.z += -dy * 0.22 * PET.alertT;
+      if (PET.halo) {
+        PET.halo.visible = true;
+        PET.halo.material.opacity = Math.min(0.95, (0.45 + 0.45 * Math.abs(Math.sin(t * 10))) * PET.alertT * PET.op);
+        const hs = 2.6 + 0.7 * Math.sin(t * 10) * PET.alertT;
+        PET.halo.scale.set(hs, hs, 1);
+      }
+    }
+    KP.stats.petAlert = +(PET.alertT || 0).toFixed(2);
+    const fmin = P.fmin == null ? 0.3 : P.fmin, flap = PET.sleep ? (P.model === "owlet" ? 0.9 : 0.18) : rm ? 0.8 : fmin + (1 - fmin) * Math.abs(Math.cos(t * P.flap * ((PET.hop > 0 || PET.alertT > 0.3) ? 1.45 : 1)));
     if (PET.wings) { PET.wings.scale.set(1, flap, 1); PET.wings.material.opacity = PET.op * 0.92; }
     PET.body.material.opacity = PET.op;
     // Ugglunge blinks (the lids fade in for ~0.18 s every ~3.4 s; closed while asleep; never under reduced motion unless asleep)

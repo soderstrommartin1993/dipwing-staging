@@ -70,20 +70,42 @@ window.ECON = {
     }
   },
   missions: [
-    { id: "pass_20", event: "pass", target: 20, reward: 15, titleSv: "Passera 20 hinder", titleEn: "Pass 20 obstacles" },
-    { id: "collect_5", event: "collect", target: 5, reward: 15, titleSv: "Samla 5 ban-Coins", titleEn: "Collect 5 course Coins" },
-    { id: "clear_1", event: "clear", target: 1, reward: 15, titleSv: "Klara en bana", titleEn: "Clear a level" }
+    { id: "pass_20", event: "pass", target: 20, reward: 35, titleSv: "Passera 20 hinder", titleEn: "Pass 20 obstacles" },
+    { id: "collect_5", event: "collect", target: 5, reward: 45, titleSv: "Samla 5 ban-Coins", titleEn: "Collect 5 course Coins" },
+    { id: "clear_1", event: "clear", target: 1, reward: 70, titleSv: "Klara en bana", titleEn: "Clear a level" }
   ],
+  dailyCard: {
+    goalRewards: [35, 45, 70],
+    cardBonusCoins: 50,
+    maxDailyCoins: 200,
+    weeklyStampTarget: 5,
+    weeklyStampDays: 7,
+    weeklyStampFeathers: 8
+  },
   prestige: {
-    retroGoldMedal: 5, retroWorldClear: 20,
-    dailySeventhClaim: 5,
+    retroGoldMedal: 5, retroWorldClear: 15,
+    dailySeventhClaim: 4,
+    dailyCourseFeathers: 0,
+    worldBossClear: 15,
     achievementMin: 5, achievementMax: 20,
     signatureLevelClear: 10, allWorldGold: 20,
-    weeklyChallenge: [4, 4, 6], eventReward: 10,
+    weeklyChallenge: [2, 2, 2], weeklyChallengeBonus: 2, eventReward: 10,
     retroWorldEnds: [3, 5, 10, 20],
     worldGoldRanges: [[1, 3], [4, 5], [6, 10], [11, 20]],
     /* Signature level IDs were not enumerated in the approved ECONOMY_v2; keep empty until confirmed. */
     signatureLevels: []
+  },
+  atelierPrestige: {
+    costs: [15000, 20000, 25000],
+    boetEvery: 3,
+    palettes: [
+      { id: "guldglans", sv: "Guldglans", en: "Gold Sheen", col: "#F6C945", col2: "#FFF4C2" },
+      { id: "norrsken", sv: "Norrskensglans", en: "Aurora Sheen", col: "#5FFFD4", col2: "#8E7CFF" },
+      { id: "solglod", sv: "Solglöd", en: "Solar Glow", col: "#FF8A3D", col2: "#FFE08A" },
+      { id: "stjarnstoft", sv: "Stjärnstoft", en: "Stardust", col: "#C9B6FF", col2: "#FFF8E8" },
+      { id: "korallskimmer", sv: "Korallskimmer", en: "Coral Shimmer", col: "#FF6B7A", col2: "#FFD1B3" },
+      { id: "kristallbla", sv: "Kristallblå", en: "Crystal Blue", col: "#62C8FF", col2: "#E6FAFF" }
+    ]
   },
   ads: {
     defaultMode: "off", testMode: "stub", testLabelSv: "TESTLÄGE – ingen riktig reklam",
@@ -126,6 +148,7 @@ window.ECON = {
   COSMETICS: {
     scarf: [
       { id: "coral", cost: 0, def: true, col: "#FF6B4A" },
+      { id: "scarf_dawn", cost: 250, rarity: "common", col: "#FF9E6D", col2: "#FFE6A3" },
       { id: "scarf_gold", cost: 400, col: "#F2C14E" },
       { id: "scarf_stripe", cost: 700, col: "#FFF1DC", col2: "#3B4CC0" },
       { id: "scarf_bluegold", cost: 1100, col: "#2E6BD6", col2: "#F2D14B" }
@@ -137,6 +160,7 @@ window.ECON = {
     ],
     trail: [
       { id: "ribbon", cost: 0, def: true },
+      { id: "trail_breeze", cost: 290, rarity: "common", col: "#8BE4FF", dots: "#FFFFFF" },
       { id: "trail_leaf", cost: 1300, col: "#6DBE45", dots: "#B8F28A", rarity: "uncommon" },
       { id: "trail_snow", cost: 2600, col: "#BFE6FF", dots: "#FFFFFF", rarity: "rare" },
       /* stor omgång (Martin t226u): premium rainbow trail. Prestige like the crown – 0 cost, never for sale,

@@ -835,13 +835,17 @@ function install(API) {
   /* =====================================================================
      E. SHOP: shared offscreen renderer → cached snapshots + live turntable
      ===================================================================== */
-  const SH = SC.shop = { gl: null, cv: null, scene: null, cam: null, cache: new Map(), queue: [], live: null, liveObj: null, liveKey: null, idleSince: 0, renders: 0 };
+  const SH = SC.shop = { gl: null, cv: null, scene: null, cam: null, cache: new Map(), queue: [], roots: new Set(), live: null, liveObj: null, liveKey: null, idleSince: 0, renders: 0 };
   function shopGL() {
     if (SH.gl) return SH.gl;
     const cv = document.createElement("canvas"); cv.width = cv.height = 256;
     try { SH.gl = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: "low-power", stencil: false }); } catch (e) { SH.lost = (SH.lost || 0) + 1; if (SH.lost >= 3) SH.failed = true; return null; }
     SH.gl.setClearColor(0x000000, 0); SH.gl.outputColorSpace = T.SRGBColorSpace; SH.gl.toneMapping = T.NoToneMapping; SH.cv = cv;
-    SH.scene = new T.Scene(); SH.scene.add(new T.HemisphereLight(0xffffff, 0x556070, 1.55)); const d = new T.DirectionalLight(0xffffff, 2.1); d.position.set(-0.5, 1, 0.9); SH.scene.add(d); const rim = new T.DirectionalLight(0xffffff, 1.2); rim.position.set(0.7, 0.4, -1); SH.scene.add(rim);
+    SH.scene = new T.Scene();
+    SH.scene.add(new T.HemisphereLight(0xf6f9ff, 0x455070, 1.35));
+    const key = new T.DirectionalLight(0xfff6e8, 2.2); key.position.set(-0.65, 1.05, 1.1); SH.scene.add(key);
+    const fill = new T.DirectionalLight(0xc2dcff, 0.95); fill.position.set(0.95, -0.2, 0.75); SH.scene.add(fill);
+    const rim = new T.DirectionalLight(0xffffff, 1.45); rim.position.set(0.7, 0.65, -1.0); SH.scene.add(rim);
     SH.cam = new T.PerspectiveCamera(28, 1, 10, 2000);
     // stor omgång fb (t287u "2D-fåglar i butik"): the idle dispose below calls forceContextLoss(), which fires THIS event —
     // before, that set SH.failed = true for good, so every shop visit after the first fell back to the flat 2D sprites.
@@ -855,7 +859,7 @@ function install(API) {
   const ECONC = () => (window.ECON && window.ECON.COSMETICS) || {};
   const cosDef = (slot, id) => (ECONC()[slot] || []).find(d => d.id === id) || null;
   function buildPreview(spec) {
-    const I = window.IDENTITY, base = (I && I.BIRD_PAL[spec.bird]) || (I && I.BIRD_PAL.tornis) || ["#3B4CC0", "#232B7A", "#4F63E0", "#1C2266", "#FFF1DC", "#FF6B4A", "#FFB830"];
+    const I = window.IDENTITY, base = (Array.isArray(spec.pal) && spec.pal.length >= 6) ? spec.pal : ((I && I.BIRD_PAL[spec.bird]) || (I && I.BIRD_PAL.tornis) || ["#3B4CC0", "#232B7A", "#4F63E0", "#1C2266", "#FFF1DC", "#FF6B4A", "#FFB830"]);
     const pal = skinPal(base, spec.skin), plan = (ST.BIRD_PLAN && ST.BIRD_PLAN[spec.bird]) || "tornisA";
     const g = new T.Group(); const b = ST.makeSwift(pal, plan);
     const swiftPlan = plan === "tornisA" || plan === "glod" || plan === "frost";
@@ -880,7 +884,7 @@ function install(API) {
       for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + (i % 2) * 0.2, r = 22 + (i % 4) * 7; _o.position.set(Math.cos(a) * r - 4, Math.sin(a) * r * 0.75 + 3, -8 + (i % 3) * 6); _o.rotation.set(0, 0, 0); _o.scale.setScalar(1.4 + (i % 3) * 0.9); _o.updateMatrix(); gm.setMatrixAt(i, _o.matrix); gm.setColorAt(i, _c.set("rgb(" + (i % 3 === 2 ? d.feather : d.puff) + ")")); } ex.add(gm);
       const h = new T.Mesh(new T.PlaneGeometry(1, 1), basicAdd("rgb(" + (d.puff || "255,255,255") + ")", d.rarity === "mythic" || d.rarity === "legendary" ? 0.6 : 0.4)); h.material.userData.own = true; h.position.set(-3, 3, -20); h.scale.set(96, 80, 1); ex.add(h); }
     const shn = sheenOn(b, spec.skin); if (shn) shn.material.userData.own = true;
-    for (const hl of b.hulls) hl.visible = true;
+    for (const hl of b.hulls) hl.visible = false; // samlad.5: clean 3D studio portraits without thick black 2D-style ink outlines
     return g;
   }
   /* shop pose: wings raised at the top of the stroke (the hero silhouette), body turned 3/4 towards the camera */
@@ -889,7 +893,7 @@ function install(API) {
     const spc = !!(b.vis && b.p && b.p.perch); // species pass: non-swift species are shown perched (folded wings, profile) so the body, beak and tail read as that species instead of a generic flying swift
     if (spc && b.fw) foldWings(b, true);
     if (b.fw && ST.poseFeather) ST.poseFeather(b.fw, spc ? { phi: 0, w: 0, dive: 1, dead: 0, amp: 0.4, rm: true, t: 2, glideOsc: 0, profile: Object.assign({}, ST.FLIGHT_BASE[b.plan] || ST.FLIGHT_BASE.tornisA, { dive: SC.foldP.elev, diveFold: 1 }) } : { phi, w: 1, dive: 0, dead: 0, amp: 1, rm: false, t: 2, glideOsc: 0, profile: ST.FLIGHT_BASE[b.plan] || ST.FLIGHT_BASE.tornisA });
-    b.rig.position.set(0, 0, 0); b.rig.rotation.set(spc ? 0 : 0.22, spc ? -0.1 : -0.28, spc ? 0.12 + (b.p.perch.pitch || 0.6) * 0.5 : 0.1);
+    b.rig.position.set(0, 0, 0); b.rig.rotation.set(spc ? 0.12 : 0.22, spc ? -0.34 : -0.32, spc ? 0.10 + (b.p.perch.pitch || 0.6) * 0.45 : 0.1);
     const vs = b.vis ? Math.min(1.18, Math.max(0.7, b.vis.s)) : 1; b.rig.scale.setScalar(vs); // species pass: size reads in the shop too (clamped to the card)
     const sc = b.root.getObjectByName("scarfTails"); if (sc && ST.poseScarfTails) ST.poseScarfTails(sc, 2.0 + phi, 0, false, null);
   }
@@ -899,31 +903,34 @@ function install(API) {
     gl.setPixelRatio(1); gl.setSize(px, px, false);
     const b = obj.userData.bird; if (b) { b.root.rotation.y = -0.25 + (t == null ? 0 : Math.sin(t * 0.8) * 0.6); b.root.rotation.x = 0.08; }
     const spc = !!obj.userData.species;
-    obj.position.set(wide ? 24 : spc ? 14 : 0, spc ? -6 : -10, 0);
-    SH.cam.position.set(0, 6, wide ? 175 : spc ? 156 : 128); SH.cam.lookAt(0, 0, 0); SH.cam.aspect = 1; SH.cam.updateProjectionMatrix();
+    obj.position.set(wide ? 24 : spc ? 2 : 0, spc ? -3 : -10, 0);
+    SH.cam.position.set(0, 5, wide ? 175 : spc ? 104 : 128); SH.cam.lookAt(0, 0, 0); SH.cam.aspect = 1; SH.cam.updateProjectionMatrix();
     gl.clear(); gl.render(SH.scene, SH.cam); SH.renders++;
     return SH.cv;
   }
-  function specKey(spec) { return [spec.kind, spec.bird, spec.skin, spec.scarf, spec.hat, spec.trail, spec.effect].join("|"); }
-  function swapIn(el, url, size) { const img = new Image(); img.alt = ""; img.className = "s3d-img"; img.width = size; img.height = size; img.src = url; img.decoding = "async"; el.innerHTML = ""; el.appendChild(img); el.classList.add("s3d-on"); }
+  function specKey(spec) { return [spec.kind, spec.bird, spec.skin, spec.scarf, spec.hat, spec.trail, spec.effect, Array.isArray(spec.pal) ? spec.pal.join(",") : ""].join("|"); }
+  function swapIn(el, url, size, key) { const img = new Image(); img.alt = ""; img.className = "s3d-img"; img.width = size; img.height = size; img.src = url; img.decoding = "async"; el.innerHTML = ""; el.appendChild(img); el.classList.remove("s3d-wait"); el.classList.add("s3d-on"); if (key) el.dataset.s3dDone = key; }
   SC.decorate = function (root, opts) {
-    if (SH.failed) return; SH.idleSince = 0; SH.rm = !!(opts && opts.rm); SH.root = root;
+    if (SH.failed || !root) return; SH.idleSince = 0; SH.rm = !!(opts && opts.rm); SH.root = root; SH.roots.add(root);
     const els = root.querySelectorAll("[data-s3d]"); if (!SH.live || !SH.live.el.isConnected || root.contains(SH.live.el)) SH.live = null;
+    const queued = new Set(SH.queue.map(q => q.el));
     for (const el of els) { let spec; try { spec = JSON.parse(el.dataset.s3d); } catch (e) { continue; }
-      const size = Math.min(160, Math.max(36, +spec.size || 72)), key = specKey(spec);
+      const size = Math.min(240, Math.max(36, +spec.size || 72)), key = specKey(spec);
       if (el.dataset.live === "1" && !SH.rm && !lowTier()) { SH.live = { el, spec, key, size: Math.max(size, 120) }; continue; }
-      if (SH.cache.has(key)) swapIn(el, SH.cache.get(key), size); else SH.queue.push({ el, spec, key, size }); }
+      if (el.classList.contains("s3d-on") && el.dataset.s3dDone === key) continue;
+      if (SH.cache.has(key)) swapIn(el, SH.cache.get(key), size, key); else if (!queued.has(el)) { const job = { el, spec, key, size }; if (size >= 92 || el.closest(".dwp-hero-art, .sp2-hero-bird, .shop-shelf-art")) SH.queue.unshift(job); else SH.queue.push(job); queued.add(el); } } /* UI 2.0: hero/season/shelf 3D previews render first */
     SC.stats.shopQueued = SH.queue.length;
   };
   H.post = function (S, o) {
-    const open = SH.root && SH.root.isConnected && SH.root.getClientRects().length > 0; // closed overlay ⇒ display:none ⇒ no rects
+    let open = false;
+    for (const rt of SH.roots) { if (!rt || !rt.isConnected) { SH.roots.delete(rt); continue; } if (rt.getClientRects().length > 0) open = true; }
     if (!open) { SH.queue.length = 0; SH.live = null; if (SH.gl && (SH.idleSince = SH.idleSince || T0()) && T0() - SH.idleSince > 3) disposeShopGL(); return; }
     SH.idleSince = 0;
-    let budget = lowTier() ? 1 : 3;
+    let budget = lowTier() ? 2 : 6;
     while (budget-- > 0 && SH.queue.length) { const j = SH.queue.shift(); if (!document.contains(j.el)) continue;
-      if (SH.cache.has(j.key)) { swapIn(j.el, SH.cache.get(j.key), j.size); continue; }
-      let url = null; const obj = buildPreview(j.spec); try { const cv = renderPreview(obj, 192, null, obj.userData.wide); if (cv) url = cv.toDataURL("image/png"); } finally { disposeObj(obj); }
-      if (url) { SH.cache.set(j.key, url); swapIn(j.el, url, j.size); SC.stats.shopSnapshots = (SC.stats.shopSnapshots || 0) + 1; } }
+      if (SH.cache.has(j.key)) { swapIn(j.el, SH.cache.get(j.key), j.size, j.key); continue; }
+      let url = null; const obj = buildPreview(j.spec); try { const cv = renderPreview(obj, 256, null, obj.userData.wide); if (cv) url = cv.toDataURL("image/png"); } finally { disposeObj(obj); }
+      if (url) { SH.cache.set(j.key, url); swapIn(j.el, url, j.size, j.key); SC.stats.shopSnapshots = (SC.stats.shopSnapshots || 0) + 1; } }
     const L2 = SH.live; if (L2 && document.contains(L2.el)) {
       if (SH.liveKey !== L2.key) { if (SH.liveObj) disposeObj(SH.liveObj); SH.liveObj = buildPreview(L2.spec); SH.liveKey = L2.key;
         L2.el.innerHTML = ""; const c = document.createElement("canvas"); c.className = "s3d-live"; c.width = c.height = 240; c.style.width = c.style.height = L2.size + "px"; L2.el.appendChild(c); L2.el.classList.add("s3d-on"); L2.cv = c; }

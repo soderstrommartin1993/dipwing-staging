@@ -1876,7 +1876,7 @@ const Director = {
     // Gate A: rampen ökar farten mitt i nivån — räkna med MAXIMAL
     // effektiv fart så reaktionstiden håller hela vägen till målet.
     const speed = cfg.speed * (1 + (cfg.ramp || 0));
-    let spacing = cfg.spacing;
+    let spacing = Math.round(cfg.spacing * 1.12); // samlad.5: luftigare röravstånd för rytm & fartringar
     if (cfg.spacingVar) spacing += R.range(-cfg.spacingVar, cfg.spacingVar);
     const minGap = (OBSTACLES[fam].timing || (lastFam && OBSTACLES[lastFam] && OBSTACLES[lastFam].timing))
       ? this.MIN_REACT_TIMING : this.MIN_REACT;

@@ -1129,18 +1129,32 @@ const api = {
     saveDoc(d);
     return true;
   },
-  dailyState(today) { // {lastClaim, claimedTotal, canClaim, trackPos, clockSkew}
+  _maxSeenDay(d, candidate) {
+    const MAX_KEY = "pfb_max_seen_day_v1";
+    let stored = null;
+    try { stored = dateStr(SafeStorage.get(MAX_KEY)); } catch (e) {}
+    const vals = [d && d.daily && dateStr(d.daily.maxSeenDay), d && d.daily && dateStr(d.daily.lastSeen), d && d.daily && dateStr(d.daily.lastClaim), stored, dateStr(candidate)].filter(Boolean).sort();
+    const best = vals.length ? vals[vals.length - 1] : null;
+    if (best) {
+      if (d && d.daily) {
+        if (!d.daily.maxSeenDay || best > d.daily.maxSeenDay) d.daily.maxSeenDay = best;
+        if (!d.daily.lastSeen || best > d.daily.lastSeen) d.daily.lastSeen = best;
+      }
+      if (!stored || best > stored) { try { SafeStorage.set(MAX_KEY, best); } catch (e) {} }
+    }
+    return best;
+  },
+  dailyState(today) { // {lastClaim, claimedTotal, canClaim, trackPos, clockSkew, maxSeenDay}
     const t = dateStr(today) || utcDateStr();
     const d = readDoc();
-    // Gate C: spåra senast sedda dag — upptäcker tillbakavriden klocka.
-    if (t && (!d.daily.lastSeen || t > d.daily.lastSeen)) {
-      d.daily.lastSeen = t;
-      saveDoc(d);
-    }
-    const skew = !!(t && d.daily.lastSeen && t < d.daily.lastSeen);
+    // Gate C + samlad.5: spåra högsta sedda UTC-datum (maxSeenDay) — bakåtställd klocka kan aldrig låsa upp omspelade dagliga belöningar.
+    const prevMax = this._maxSeenDay(d, null);
+    const skew = !!(t && prevMax && t < prevMax);
+    const maxSeenDay = this._maxSeenDay(d, skew ? null : t);
+    if (maxSeenDay && (d.daily.maxSeenDay !== prevMax || d.daily.lastSeen !== prevMax)) saveDoc(d);
     return { lastClaim: d.daily.lastClaim, claimedTotal: d.daily.claimedTotal,
       canClaim: !skew && d.daily.lastClaim !== t, trackPos: d.daily.claimedTotal % 7,
-      today: t, clockSkew: skew };
+      today: t, clockSkew: skew, maxSeenDay: maxSeenDay || t };
   },
   dailyAdState(today) {
     const t = dateStr(today) || utcDateStr(), d = peekDoc();
@@ -1154,7 +1168,8 @@ const api = {
     try {
       _cache.raw = null; _cache.doc = null;
       const d = readDoc();
-      if (d.daily.lastSeen && t < d.daily.lastSeen) return { ok: false, reason: "clock", day: t };
+      const maxSeen = this._maxSeenDay(d, null);
+      if (maxSeen && t < maxSeen) return { ok: false, reason: "clock", clockSkew: true, day: t, maxSeenDay: maxSeen };
       if (d.daily.lastClaim === t) return { ok: false, already: true, day: t };
       const amount = money0(reward), nextIndex = Math.min(100000, d.daily.claimedTotal + 1);
       if (amount > 0) {
@@ -1162,7 +1177,7 @@ const api = {
         if (!coin.ok) return { ok: false, reason: coin.reason || "ledger" };
       }
       d.daily.lastClaim = t;
-      d.daily.lastSeen = (!d.daily.lastSeen || t > d.daily.lastSeen) ? t : d.daily.lastSeen;
+      this._maxSeenDay(d, t);
       d.daily.claimedTotal = nextIndex;
       d.grants["daily-track:" + t] = { reward: amount, claimIndex: nextIndex, at: Date.now() };
       let prestige = 0;

@@ -30,7 +30,7 @@ const PAL = {
   meadow: { layout: "meadow", tree: "round", sky: ["#4fa8f5", "#bfe6ff"], fog: "#c6e6ff", ground: "#6dbe45", dirt: "#8a5a2b",
     hill: ["#4fa64a", "#3f8f3f"], mount: "#7d95c8", snow: true, canopy: ["#3f8f2f", "#5cb845"], trunk: "#6b4423", cloud: "#ffffff",
     sun: "#fff2b0", sunPos: [0.78, 0.13], sunR: 300, light: "#fff4dc", hemi: ["#e4f3ff", "#5a8a3a"], stars: false },
-  tropic: { layout: "meadow", tree: "round", sky: ["#38b6e8", "#ffe7b8"], fog: "#ffe2c4", ground: "#7ccf5a", dirt: "#c28a4a",
+  tropic: { layout: "meadow", tree: "palm", sky: ["#38b6e8", "#ffe7b8"], fog: "#ffe2c4", ground: "#7ccf5a", dirt: "#c28a4a",
     hill: ["#3fae6a", "#2f9358"], mount: "#6aa3b8", snow: false, canopy: ["#2fa36b", "#57c27f"], trunk: "#7a5230", cloud: "#ffffff",
     sun: "#fff0a0", sunPos: [0.8, 0.12], sunR: 320, light: "#fff1d0", hemi: ["#fff3dc", "#4a8a4a"], stars: false },
   winter: { layout: "meadow", tree: "pine", sky: ["#7fb8ea", "#eaf6ff"], fog: "#e6f2ff", ground: "#f4fbff", dirt: "#9bb3c9",
@@ -130,7 +130,7 @@ const BIRD_SPECS = { // per-bird proportions (only colours differ today; the hoo
   tornis: {}, glod: { bodyLen: 1.25 * r_, bodyH: 1.10 * r_, bodyW: 1.05 * r_, headR: 0.86 * r_, wingSpan: 2.1 * r_, tailLen: 0.95 * r_, headY: 0.04 * r_ },
   frost: { bodyLen: 1.45 * r_, bodyH: 0.88 * r_, bodyW: 0.85 * r_, headR: 0.68 * r_, wingSpan: 3.0 * r_, tailLen: 2.0 * r_ },
   guld: {}, natt: {}, lagoon: {}, ang: {}, neon: {}, kosmos: {}, sunny: {},
-  atelier: {}, solglimt: {}, havsbris: {}, ember: {}, lonn: {}, polar: {},
+  atelier: {}, stjarnseglare: { bodyLen: 1.38 * r_, bodyH: 0.96 * r_, bodyW: 0.92 * r_, headR: 0.76 * r_, wingSpan: 2.9 * r_, tailLen: 1.85 * r_, headY: 0.03 * r_ }, solglimt: {}, havsbris: {}, ember: {}, lonn: {}, polar: {},
   rodhake: { bodyLen: 1.22 * r_, bodyH: 1.12 * r_, bodyW: 1.06 * r_, headR: 0.84 * r_, wingSpan: 2.05 * r_, tailLen: 0.9 * r_, headY: 0.05 * r_ },
   kungsfiskare: { bodyLen: 1.2 * r_, bodyH: 1.05 * r_, bodyW: 1.0 * r_, headR: 0.82 * r_, beakLen: 0.85 * r_, wingSpan: 2.0 * r_, tailLen: 0.8 * r_ },
   lunnefagel: { bodyLen: 1.18 * r_, bodyH: 1.14 * r_, bodyW: 1.1 * r_, headR: 0.84 * r_, wingSpan: 2.1 * r_, tailLen: 0.75 * r_, headY: 0.04 * r_ },
@@ -533,7 +533,7 @@ function buildWorld() {
   const bg = R.bg, rnd = lcg(0xD1F3), W = {};
   bg.fog = new T.Fog(0xffffff, 900, 11000);
   W.hemi = new T.HemisphereLight(0xffffff, 0x444444, 1.6); bg.add(W.hemi);
-  W.sunL = new T.DirectionalLight(0xffffff, 1.8); W.sunL.position.set(0.5, 0.6, -0.4); bg.add(W.sunL);
+  W.sunL = new T.DirectionalLight(0xffffff, 1.85); W.sunL.position.set(-0.48, 0.78, 0.62); bg.add(W.sunL);
   W.groundPlane = new T.Mesh(new T.PlaneGeometry(1, 1), lam("#6dbe45")); W.groundPlane.rotation.x = -Math.PI / 2; bg.add(W.groundPlane);
   W.sun = new T.Mesh(GEO.sph, basic("#ffffff", { fog: false })); bg.add(W.sun);
   W.glow = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: glowTex(), transparent: true, depthWrite: false, fog: false, blending: T.AdditiveBlending }));
@@ -699,6 +699,19 @@ function newGate() {
   }
   e.pulseGlyph = { group: pulseGlyph, back: pulseBack, arrows: pulseArrows };
   g.add(pulseGlyph);
+  // samlad.5: world-unique 3D pipe collar details (shared GEO/materials, 0 hitbox changes)
+  const wTop = new T.Group(), wBot = new T.Group();
+  const wRingGeo = GEO.cyl6, wPipGeo = GEO.sphLo;
+  const wRingT = new T.Mesh(wRingGeo, lam("#4FA84E")), wRingB = new T.Mesh(wRingGeo, lam("#4FA84E"));
+  wTop.add(wRingT); wBot.add(wRingB);
+  const wPipsT = [], wPipsB = [];
+  for (let i = 0; i < 3; i++) {
+    const pt = new T.Mesh(wPipGeo, lam("#FFE066")), pb = new T.Mesh(wPipGeo, lam("#FFE066"));
+    wTop.add(pt); wBot.add(pb); wPipsT.push(pt); wPipsB.push(pb);
+  }
+  wTop.visible = false; wBot.visible = false;
+  g.add(wTop, wBot);
+  e.wDecor = { top: wTop, bot: wBot, ringT: wRingT, ringB: wRingB, pipsT: wPipsT, pipsB: wPipsB };
   R.fg.add(g); R.gates.push(e);
   return e;
 }
@@ -739,12 +752,12 @@ function skinTex(skin) {
    the pipe material only (Tornis keeps his light rig): a view-space edge falloff (normal·view → soft cylindrical AO toward the
    silhouette, so no light can bloom on the edge), plus the aDark mouth occlusion from the collar lathe. Matte Lambert: no plastic gloss. */
 function pipeShade(m) {
-  // Audit 1.0 (Del 2): cylindrical specular band + deeper edge AO + crisp dark throat shadow (zero extra draw calls)
-  m.customProgramCacheKey = () => "audit1-pipe";
+  // Graphics Overhaul 2.0 (Fas 5): cylindrical bevel specular, subtle vertical material grain, soft rim light & deep throat AO (0 extra draw calls, 0 hitbox change)
+  m.customProgramCacheKey = () => "gfx2-pipe";
   m.onBeforeCompile = sh => {
-    sh.vertexShader = "attribute float aDark;\nvarying float vDark;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vDark = aDark;");
-    sh.fragmentShader = "varying float vDark;\n" + sh.fragmentShader.replace("#include <opaque_fragment>",
-      "vec3 nrm = normalize(normal);\n  float gfxE = 1.0 - clamp(abs(nrm.z), 0.0, 1.0);\n  float spec = pow(max(dot(nrm, normalize(vec3(-0.34, 0.28, 0.90))), 0.0), 16.0) * 0.20 * (1.0 - vDark);\n  outgoingLight = (outgoingLight * (1.0 - 0.56 * gfxE * gfxE) + vec3(spec)) * (1.0 - 0.86 * vDark);\n  #include <opaque_fragment>");
+    sh.vertexShader = "attribute float aDark;\nvarying float vDark;\nvarying vec3 vPipeP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vDark = aDark;\n  vPipeP = position;");
+    sh.fragmentShader = "varying float vDark;\nvarying vec3 vPipeP;\n" + sh.fragmentShader.replace("#include <opaque_fragment>",
+      "vec3 nrm = normalize(normal);\n  float gfxE = 1.0 - clamp(abs(nrm.z), 0.0, 1.0);\n  float grain = 0.96 + 0.08 * sin(vPipeP.x * 19.0 + sin(vPipeP.y * 0.08) * 2.2) * cos(vPipeP.y * 0.055);\n  float spec = pow(max(dot(nrm, normalize(vec3(-0.38, 0.30, 0.87))), 0.0), 16.0) * 0.30 * (1.0 - vDark);\n  float rim = pow(gfxE, 2.2) * (0.12 + 0.16 * max(0.0, -nrm.x * 0.5 + 0.5)) * (1.0 - vDark);\n  outgoingLight = (outgoingLight * grain * (1.0 - 0.44 * gfxE * gfxE) + vec3(spec) + vec3(rim * 0.98, rim * 0.99, rim)) * (1.0 - 0.86 * vDark);\n  outgoingLight = outgoingLight / (vec3(1.0) + outgoingLight * 0.06);\n  #include <opaque_fragment>");
   };
 }
 /* gfx2: soft edge glow for night worlds. Back faces of a 6 px wider pipe drawn additively; the falloff is driven by the OBJECT-SPACE x of the
@@ -755,7 +768,7 @@ function edgeGlowMat(hex) {
   const k = "G" + hex; let m = MATS.get(k);
   if (!m) { m = new T.MeshLambertMaterial({ color: 0x000000, emissive: new T.Color(hex), side: T.BackSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending });
     m.customProgramCacheKey = () => "gfx2-glow";
-    m.onBeforeCompile = sh => { sh.vertexShader = "varying float vGX;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vGX = position.x;"); sh.fragmentShader = "varying float vGX;\n" + sh.fragmentShader.replace("#include <opaque_fragment>", "float gT = clamp((0.5 - abs(vGX)) / 0.07, 0.0, 1.0), gG = gT * gT * (3.0 - 2.0 * gT);\n  outgoingLight *= 0.5 * gG * gG;\n  diffuseColor.a = 1.0;\n  #include <opaque_fragment>"); };
+    m.onBeforeCompile = sh => { sh.vertexShader = "varying float vGX;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vGX = position.x;"); sh.fragmentShader = "varying float vGX;\n" + sh.fragmentShader.replace("#include <opaque_fragment>", "float gT = clamp((0.5 - abs(vGX)) / 0.07, 0.0, 1.0), gG = gT * gT * (3.0 - 2.0 * gT);\n  outgoingLight *= 0.64 * gG * gG;\n  diffuseColor.a = 1.0;\n  #include <opaque_fragment>"); };
     MATS.set(k, m); }
   return m;
 }
@@ -920,6 +933,7 @@ function updateGates(S, o) {
     for (const m of e.inner) m.visible = false; for (const m of e.hull) m.visible = false;
     for (const m of e.lamps) m.visible = false; for (const m of e.posts) m.visible = false; e.air.visible = false;
     if (e.pulseGlyph) e.pulseGlyph.group.visible = false;
+    if (e.wDecor) { e.wDecor.top.visible = false; e.wDecor.bot.visible = false; }
     for (const m of e.gloss) m.visible = false; for (const m of e.hull) m.material = rimMat; for (const m of e.halo) m.visible = false;
     const skin = evSkin || (window.PIPE_SKINS && PIPE_SKINS.variant(ob, S)) || "wood"; // world skin by default; event skin only during an event course
     const spal = evSkin ? pal : (window.PIPE_SKINS && PIPE_SKINS.palOf(skin, S)) || pal;
@@ -945,8 +959,8 @@ function updateGates(S, o) {
       }
       // gap lanterns on the band fronts (projected centre = the 2D lantern position)
       const lz = 33;
-      if (top > 0) { const l = e.lamps[0]; l.visible = true; l.material = lampMat; l.scale.setScalar(2.6); l.position.set(x + w / 2 - KX * lz, -(top - 11) + K * lz, lz); }
-      if (bot < gy) { const l = e.lamps[1]; l.visible = true; l.material = lampMat; l.scale.setScalar(2.6); l.position.set(x + w / 2 - KX * lz, -(bot + 11) + K * lz, lz); }
+      if (top > 0) { const l = e.lamps[0]; l.visible = true; l.material = lampMat; l.scale.setScalar(3.2); l.position.set(x + w / 2 - KX * lz, -(top - 11) + K * lz, lz); }
+      if (bot < gy) { const l = e.lamps[1]; l.visible = true; l.material = lampMat; l.scale.setScalar(3.2); l.position.set(x + w / 2 - KX * lz, -(bot + 11) + K * lz, lz); }
       if ((ob.fam === "narrow" || (ob.fam === "choice" && !ob.single)) && ob.gapY2 != null) { // stor polish: Vägval reuses the two-opening body
         const top2 = ob.gapY2 - (ob.gap2 || ob.gap) / 2, bot2 = ob.gapY2 + (ob.gap2 || ob.gap) / 2;
         for (const i of [4, 5, 6]) e.inner[i].material = (i === 5 ? gateMat : bandMat);
@@ -955,6 +969,49 @@ function updateGates(S, o) {
         if (bot2 < gy) placeRimmed(e, 6, x - 6, x + w + 6, bot2, bot2 + 22, 32, hi);
         if (bot2 + 12 < gy + 40) placeRimmed(e, 3, x, x + w, bot2 + 12, gy + 40, 26, hi);
         if (hi) placeRound(e.halo[1], x - hw, x + w + hw, bot2 + 12, gy + 40, 26.6);
+      }
+      // samlad.5: world-unique 3D pipe collar details (meadow flowers/moss, tropic liana, sunset copper, winter snow/icicles, magic runes)
+      if (e.wDecor) {
+        const wk = String(S.worldKey || o.worldKey || "meadow").toLowerCase();
+        const wd = e.wDecor, cx = x + w / 2, rw = w + 16, rz = 34;
+        const WSTYLE = {
+          meadow: { kind: "moss-flowers", ring: "#5BC458", pips: ["#FFE57A", "#FFF4D2", "#FF9EC7"], ry: 5.4, py: 4.8, pz: 35.5, emissive: false, pipGlow: true },
+          tropic: { kind: "liana-rings",  ring: "#34A853", pips: ["#B6FF7A", "#FFE066", "#7BF592"], ry: 5.6, py: 4.5, pz: 35.5, emissive: false, pipGlow: true },
+          sunset: { kind: "copper-bands", ring: "#FFB65C", pips: ["#FFF0B8", "#FFD07A", "#FFF0B8"], ry: 5.4, py: 4.2, pz: 35.8, emissive: true,  pipGlow: true },
+          winter: { kind: "snow-icicles", ring: "#7CE0FF", pips: ["#E8FAFF", "#A8EEFF", "#E8FAFF"], ry: 5.6, py: 5.2, pz: 35.8, emissive: true,  pipGlow: true },
+          magic:  { kind: "arcane-runes", ring: "#C48AFF", pips: ["#6CF7FF", "#F5C2FF", "#6CF7FF"], ry: 5.4, py: 4.5, pz: 35.8, emissive: true,  pipGlow: true }
+        };
+        const st = WSTYLE[wk] || WSTYLE.meadow;
+        const rMat = st.emissive ? basic(st.ring) : lam(st.ring);
+        if (top > 12) {
+          wd.top.visible = true;
+          wd.ringT.material = rMat;
+          wd.ringT.position.set(cx - KX * rz, -(top - 6) + K * rz, rz * 0.52);
+          wd.ringT.scale.set(rw * 0.56, st.ry, 35);
+          wd.ringT.rotation.z = wk === "tropic" ? 0.05 : 0;
+          for (let i = 0; i < 3; i++) {
+            const p = wd.pipsT[i], fx = (i - 1) * (w * 0.31);
+            p.material = (st.emissive || st.pipGlow) ? basic(st.pips[i]) : lam(st.pips[i]);
+            const dropY = wk === "winter" ? 2.8 : (wk === "meadow" ? -2.0 : 0);
+            p.position.set(cx + fx - KX * st.pz, -(top - 8 + dropY) + K * st.pz, st.pz);
+            p.scale.set(wk === "winter" ? 2.8 : st.py, wk === "winter" ? 5.6 : st.py, 2.8);
+          }
+        }
+        if (bot < gy - 12) {
+          wd.bot.visible = true;
+          wd.ringB.material = rMat;
+          wd.ringB.position.set(cx - KX * rz, -(bot + 6) + K * rz, rz * 0.52);
+          wd.ringB.scale.set(rw * 0.56, st.ry, 35);
+          wd.ringB.rotation.z = wk === "tropic" ? -0.05 : 0;
+          for (let i = 0; i < 3; i++) {
+            const p = wd.pipsB[i], fx = (i - 1) * (w * 0.31);
+            p.material = (st.emissive || st.pipGlow) ? basic(st.pips[i]) : lam(st.pips[i]);
+            const offY = wk === "meadow" ? -2.0 : 0;
+            p.position.set(cx + fx - KX * st.pz, -(bot + 8 + offY) + K * st.pz, st.pz);
+            p.scale.set(st.py, st.py, 2.8);
+          }
+        }
+        R.debug.pipeWorldDetail = { world: wk, kind: st.kind, active: used.length };
       }
       if (hi) { const c = placeSkinDecor(FX, { nIce, nMoss, nNode, nShard, nNub }, ob, skin, x, w, top, bot, gy, S, dO);
         nIce = c.nIce; nMoss = c.nMoss; nNode = c.nNode; nShard = c.nShard; nNub = c.nNub; }
@@ -1062,8 +1119,67 @@ function updateBird(S, o) {
   equip(bird, "tail", B.trail ? "trail:" + B.trail.col + ":" + (B.trail.dots || "") : null, () => buildTrail(B.trail.col, B.trail.dots));
   const t = S.time || 0, rm = o.rm;
   const root = bird.root;
-  root.position.set(B.x, -B.y, 0); root.scale.setScalar(B.scale);
-  root.rotation.set(0, 0, -B.rot);
+  // samlad.5: Tornis 3D visual reactions (100% render-only, 0 physics changes)
+  if (!R.birdFx) {
+    const puffs = [];
+    for (let i = 0; i < 5; i++) {
+      const m = new T.Mesh(GEO.sphLo, basic("#FFF5E0", { transparent: true, opacity: 0.85 }));
+      m.visible = false; R.fg.add(m);
+      puffs.push({ m, x: 0, y: 0, vx: 0, vy: 0, life: 0 });
+    }
+    R.birdFx = { rollT: 0, puffT: 0, gustT: 0, lastBoost: 0, lastClear: false, nearCd: 0, prevT: t, puffs };
+  }
+  const bfx = R.birdFx;
+  const fdt = Math.max(0.001, Math.min(0.05, t - (bfx.prevT || t))); bfx.prevT = t;
+  const boostNow = (window.Fartringar && Fartringar.boostT) ? Fartringar.boostT : 0;
+  const isClearNow = S.state === "clear";
+  if (!rm && ((boostNow > bfx.lastBoost + 0.05) || (isClearNow && !bfx.lastClear))) bfx.rollT = 0.65;
+  bfx.lastBoost = boostNow; bfx.lastClear = isClearNow;
+  if (bfx.nearCd > 0) bfx.nearCd = Math.max(0, bfx.nearCd - fdt);
+  // Near-miss detection (cosmetic feather puff when grazing within 18 px of a pipe lip while alive)
+  if (!rm && !B.dead && !B.menu && S.state === "playing" && bfx.nearCd <= 0 && S.pipes) {
+    for (let i = 0; i < S.pipes.length; i++) {
+      const ob = S.pipes[i];
+      if (!ob || !PAIR[ob.fam]) continue;
+      if (B.x >= ob.x - 4 && B.x <= ob.x + (ob.w || 78) + 4) {
+        const topE = ob.gapY - ob.gap / 2, botE = ob.gapY + ob.gap / 2;
+        if ((B.y - topE < 22 && B.y > topE) || (botE - B.y < 22 && B.y < botE)) {
+          bfx.nearCd = 0.75; bfx.puffT = 0.45;
+          for (let k = 0; k < bfx.puffs.length; k++) {
+            const pf = bfx.puffs[k];
+            pf.x = B.x - 6; pf.y = B.y + (k - 2) * 3;
+            pf.vx = -65 - k * 14; pf.vy = (k - 2) * 28;
+            pf.life = 0.42; pf.m.visible = true;
+          }
+          break;
+        }
+      }
+    }
+  }
+  // Wind gust tremor detection
+  let inGust = false;
+  if (!rm && !B.dead && !B.menu && S.pipes) {
+    for (let i = 0; i < S.pipes.length; i++) {
+      const ob = S.pipes[i];
+      if (ob && (ob.fam === "wind" || ob.fam === "gust") && B.x >= ob.x - 10 && B.x <= ob.x + (ob.w || 80) + 10) { inGust = true; break; }
+    }
+  }
+  if (inGust) bfx.gustT = 0.22; else if (bfx.gustT > 0) bfx.gustT = Math.max(0, bfx.gustT - fdt);
+  if (bfx.rollT > 0) bfx.rollT = Math.max(0, bfx.rollT - fdt);
+  for (let k = 0; k < bfx.puffs.length; k++) {
+    const pf = bfx.puffs[k];
+    if (pf.life > 0) {
+      pf.life -= fdt; pf.x += pf.vx * fdt; pf.y += pf.vy * fdt;
+      const a = Math.max(0, pf.life / 0.42);
+      pf.m.visible = a > 0.02; pf.m.position.set(pf.x, -pf.y, 12);
+      pf.m.scale.setScalar(2.4 + (1 - a) * 2.2); pf.m.material.opacity = a * 0.85;
+    } else pf.m.visible = false;
+  }
+  const rollSpin = bfx.rollT > 0 ? ((0.65 - bfx.rollT) / 0.65) * Math.PI * 2 : 0;
+  const gustShakeY = bfx.gustT > 0 ? Math.sin(t * 52) * 2.2 : 0;
+  const gustShakeR = bfx.gustT > 0 ? Math.sin(t * 46) * 0.09 : 0;
+  root.position.set(B.x, -(B.y + gustShakeY), 0); root.scale.setScalar(B.scale);
+  root.rotation.set(rollSpin, 0, -B.rot + gustShakeR);
   // slight yaw/bank so the near flank and the top of the wings read as 3D
   bird.rig.rotation.set(B.menu && !rm ? 0.28 + Math.sin(t * 0.6) * 0.1 : 0.26, B.menu && !rm ? -0.35 + Math.sin(t * 0.5) * 0.25 : -0.32, 0);
   // wings: wingDeg (identity.wingAngle: −28 at the flap peak, +8 diving, ±3 gliding) → elevation about the body axis
@@ -1944,6 +2060,7 @@ function frame(S, o) {
   H.updateBird(S, o);
   updateCreepInstances(o.creeps, o.rm);
   updateCoinInstances(o.coins, S.time || 0, o.rm);
+  updateRingInstances(o.rings, S.time || 0, o.rm);
   updateTrailRibbon(S, o);
   R.rmFx = !!o.rm; R.fxBird = o.bird; updateFeatherFx(S);
   try { updateImpact(S, o); } catch (e) { R.impError = String(e && e.message || e); }
@@ -2065,6 +2182,73 @@ function updateCoinInstances(list, t, rm) {
     C.rim.instanceMatrix.needsUpdate = C.face.instanceMatrix.needsUpdate = true;
     if (C.rim.instanceColor) C.rim.instanceColor.needsUpdate = true;
     if (C.face.instanceColor) C.face.instanceColor.needsUpdate = true;
+  }
+}
+/* samlad.5: 3D Speed Rings (procedural Torus BufferGeometry, zero external geometry needed) */
+const RING_MAX = 12;
+function makeTorusGeo(R0, r0, segR, segT) {
+  const pos = [], nrm = [], idx = [];
+  for (let j = 0; j <= segR; j++) {
+    const v = (j / segR) * Math.PI * 2, cv = Math.cos(v), sv = Math.sin(v);
+    for (let i = 0; i <= segT; i++) {
+      const u = (i / segT) * Math.PI * 2, cu = Math.cos(u), su = Math.sin(u);
+      const x = (R0 + r0 * cv) * cu, y = (R0 + r0 * cv) * su, z = r0 * sv;
+      pos.push(x, y, z);
+      const cx = R0 * cu, cy = R0 * su;
+      const nx = x - cx, ny = y - cy, nz = z;
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      nrm.push(nx / nl, ny / nl, nz / nl);
+    }
+  }
+  const stride = segT + 1;
+  for (let j = 0; j < segR; j++) {
+    for (let i = 0; i < segT; i++) {
+      const a = j * stride + i, b = (j + 1) * stride + i;
+      idx.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new T.Float32BufferAttribute(nrm, 3));
+  g.setIndex(idx);
+  return g;
+}
+function initRings3D() {
+  if (R.rings3d || !R.fg) return;
+  const outerGeo = makeTorusGeo(1.0, 0.16, 12, 24);
+  const innerGeo = makeTorusGeo(0.82, 0.08, 8, 20);
+  const outerMat = new T.MeshBasicMaterial({ color: 0x38e8ff });
+  const innerMat = new T.MeshBasicMaterial({ color: 0xffe066 });
+  const outer = new T.InstancedMesh(outerGeo, outerMat, RING_MAX); outer.frustumCulled = false; outer.count = 0; R.fg.add(outer);
+  const inner = new T.InstancedMesh(innerGeo, innerMat, RING_MAX); inner.frustumCulled = false; inner.count = 0; R.fg.add(inner);
+  R.rings3d = { outer, inner };
+}
+function updateRingInstances(list, t, rm) {
+  if (!R.fg) return;
+  if (!R.rings3d) initRings3D();
+  const G = R.rings3d;
+  if (!list || !list.length) { G.outer.count = G.inner.count = 0; G.outer.visible = G.inner.visible = false; return; }
+  let n = 0;
+  for (let i = 0; i < list.length && n < RING_MAX; i++) {
+    const r = list[i]; if (!r) continue;
+    const sc = r.hit ? (1 + r.hitT * 2.1) : (1 + (rm ? 0 : Math.sin(t * 4.5 + (r.ph || 0)) * 0.05));
+    const rad = (r.r || 28) * sc;
+    const wob = rm ? 0 : Math.sin(t * 2.4 + (r.ph || 0)) * 0.12;
+    _co.position.set(r.x, -r.y, 18);
+    _co.rotation.set(0.16, 1.02 + wob, rm ? 0 : t * 1.4);
+    _co.scale.set(rad, rad, rad);
+    _co.updateMatrix();
+    G.outer.setMatrixAt(n, _co.matrix);
+    _co.rotation.set(0.16, 1.02 + wob, rm ? 0 : -t * 2.2);
+    _co.updateMatrix();
+    G.inner.setMatrixAt(n, _co.matrix);
+    n++;
+  }
+  G.outer.count = G.inner.count = n;
+  G.outer.visible = G.inner.visible = n > 0;
+  if (n > 0) {
+    G.outer.instanceMatrix.needsUpdate = true;
+    G.inner.instanceMatrix.needsUpdate = true;
   }
 }
 function perf() {

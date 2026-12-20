@@ -67,7 +67,12 @@ const DECOR = Object.freeze([
   { id: "ljusslinga", sv: "Ljusslinga", en: "String lights", r: 0, price: 300, src: "shop" },
   { id: "sjoglas", sv: "Sjöglas", en: "Sea glass", r: 1, price: 700, src: "shop" },
   { id: "lykta2", sv: "Lykta 2", en: "Lantern 2", r: 2, price: 1500, src: "shop" },
-  { id: "svampstol3", sv: "Svampstol 3", en: "Mushroom stool 3", r: 3, price: 3000, src: "shop" }
+  { id: "svampstol3", sv: "Svampstol 3", en: "Mushroom stool 3", r: 3, price: 3000, src: "shop" },
+  { id: "prestige_statue_1", sv: "Guldvinge-staty I", en: "Goldwing Statue I", r: 4, price: 0, src: "prestige" },
+  { id: "prestige_banner_1", sv: "Ateljé-banner I", en: "Atelier Banner I", r: 4, price: 0, src: "prestige" },
+  { id: "prestige_statue_2", sv: "Guldvinge-staty II", en: "Goldwing Statue II", r: 5, price: 0, src: "prestige" },
+  { id: "prestige_banner_2", sv: "Ateljé-banner II", en: "Atelier Banner II", r: 5, price: 0, src: "prestige" },
+  { id: "boet_grundartrofe", sv: "3D-Grundartrofé", en: "3D Founder Trophy", r: 5, price: 0, src: "supporter" }
 ].map(Object.freeze));
 const DECOR_BY_ID = Object.freeze(Object.fromEntries(DECOR.map(x => [x.id, x])));
 
@@ -647,6 +652,15 @@ Object.assign(api, { breed });
 const decor = {
   catalog: () => DECOR,
   state() { if (!ENABLED) return null; const d = load(); tick(); return decorView(d); },
+  unlockGrant(id) {
+    return mutate(d => {
+      const it = DECOR_BY_ID[id]; if (!it || (it.src !== "prestige" && it.src !== "supporter")) return { ok: false, reason: "missing" };
+      if (!d.decorOwned || typeof d.decorOwned !== "object") d.decorOwned = {};
+      if (d.decorOwned[id]) return { ok: true, already: true };
+      d.decorOwned[id] = 1;
+      return { ok: true, id };
+    });
+  },
   unlock(id) {
     return mutate(d => {
       const it = DECOR_BY_ID[id]; if (!it) return { ok: false, reason: "missing" };

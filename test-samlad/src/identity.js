@@ -53,6 +53,7 @@ const BIRD_PAL = {
   sunny:  ["#FFD45E", "#F59A2E", "#FFB830", "#C85A1A", "#FFF3D0", "#FF6B4A", "#5B3A1A"],
   /* Monetisation birds (kronor / säsongsspår) — same geometry, unique palettes. */
   atelier: ["#F4C4A8", "#C4785A", "#E8A888", "#8A4A38", "#FFF6EC", "#5B3A6A", "#FFB830"],
+  stjarnseglare: ["#162259", "#0B1133", "#273C8C", "#D4A437", "#FFF7DC", "#F5C84B", "#FFE999"],
   solglimt: ["#FFD56A", "#E89A20", "#FFE08A", "#C86A10", "#FFF8E0", "#FF6B4A", "#FFE38A"],
   havsbris: ["#3A8EC8", "#1A4A7A", "#5EB0E0", "#123858", "#E8F6FF", "#FFB830", "#8DF2DC"],
   ember:   ["#D4562A", "#7A2010", "#F07838", "#4A1208", "#FFE8D0", "#FFE38A", "#FF6B4A"],

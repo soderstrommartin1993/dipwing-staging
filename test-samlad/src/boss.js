@@ -345,6 +345,9 @@ const Boss = {
     window.DipwingBossView = this.makeView();
     if (this.exitButton) this.exitButton.hidden = false;
     this.closeMap();
+    try { if (window.AudioFX) { AudioFX.setBossMode(true); AudioFX.play("bossEnter"); } } catch (e) {}
+    try { if (window.GapsHaptics) GapsHaptics.play("bossEnter"); } catch (e) {}
+    try { if (window.FeelJuice) FeelJuice.bossEnter(); } catch (e) {}
     return true;
   },
   startPhase(checkpoint) {
@@ -417,6 +420,8 @@ const Boss = {
   flap() {
     if (!this.active || this.finished || this.breakT > 0) return;
     Sim.bossFlap(this.sim); try { AudioFX.flap(); } catch (e) {}
+    try { if (window.GapsHaptics) GapsHaptics.play("flap"); } catch (e) {}
+    try { if (window.FeelJuice) FeelJuice.flap(); } catch (e) {}
     const S = Bridge.S; S.bird.flapAt = S.time;
   },
   collectWeakPoints(t) {
@@ -429,6 +434,7 @@ const Boss = {
       if (dx * dx + dy * dy <= 26 * 26) {
         ring.collected = true; this.collected.push({ phase: this.phase, order: ring.order, at: t });
         try { AudioFX.play("bossHit"); if (window.GapsHaptics) GapsHaptics.play("bossHit"); } catch (e) {}
+        try { if (window.FeelJuice) FeelJuice.bossHit(x, ring.y); } catch (e) {}
         if (this.phase === 3) {
           const expected = BossData.weakPoints.phase3Sequence;
           if (ring.order === expected[this.secretSequenceIndex]) this.secretSequenceIndex++;
@@ -466,9 +472,18 @@ const Boss = {
       lastDeaths: this.deaths.slice(), completedAt: new Date().toISOString()
     });
     writeBossSave(save);
+    if (window.Vingtrad && Vingtrad.recordBossDefeat) Vingtrad.recordBossDefeat('boss:' + (BossData && BossData.id || 'w1'));
+    try {
+      const fBoss = Number((window.ECON && ECON.prestige && ECON.prestige.worldBossClear) || 15);
+      if (fBoss > 0 && window.SaveV2 && typeof SaveV2.grantPrestige === "function") {
+        SaveV2.grantPrestige(fBoss, "world-boss:" + BOSS_ID, "achievement");
+      }
+    } catch (e) {}
     if (Stars) { Stars.recordBoss("w1", 1); Stars.completeWorld("w1", Object.keys(Data.LEVELS).filter(id => Data.LEVELS[id].world === 1).slice(0, 6)); }
     idSave.boss = save; safeSet(STORE_KEY, JSON.stringify(idSave));
     try { AudioFX.setBossMode(false); AudioFX.play("bossDefeat"); } catch (e) {}
+    try { if (window.GapsHaptics) GapsHaptics.play("reward"); } catch (e) {}
+    try { if (window.FeelJuice) FeelJuice.reward(); } catch (e) {}
     this.checkpointNotice = txt("Ålmor är besegrad!", "Ålmor is defeated!"); this.checkpointT = 99;
     window.DipwingBossView = this.makeView();
     this.showResult(save);

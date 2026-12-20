@@ -24,6 +24,7 @@ let boostDur = 0.85;
 let boostSpeedMul = 1.14;
 let ringsHit = 0;
 let ringScore = 0;
+let ringChain = 0;
 let shieldCharges = 0;
 let cleanPassedSinceShield = 0;
 let ringsSinceShield = 0;
@@ -37,7 +38,7 @@ function vtStats(S) {
   } catch (e) {}
   return {
     active: false, ringScoreMul: 1, ringBoostDurMul: 1, ringBoostSpeedMul: 1,
-    ringBoostDisabled: false, ringCoinBonus: 0, shieldChargeEvery: 0, shieldRingEvery: 0
+    ringBoostDisabled: false, ringCoinBonus: 0, shieldChargeEvery: 0, shieldRingEvery: 0, speedChain: false
   };
 }
 
@@ -49,6 +50,7 @@ function reset(seed) {
   boostSpeedMul = 1.14;
   ringsHit = 0;
   ringScore = 0;
+  ringChain = 0;
   shieldCharges = 0;
   cleanPassedSinceShield = 0;
   ringsSinceShield = 0;
@@ -58,6 +60,7 @@ function reset(seed) {
 function clearForContinue() {
   list = [];
   boostT = 0;
+  ringChain = 0;
 }
 
 function onObstaclePassed(S) {
@@ -153,6 +156,10 @@ function update(dt, S, speed) {
       continue;
     }
     if (r.x < -80) { list.splice(i, 1); continue; }
+    if (!r.missed && r.x < bx - r.r - br - 16) {
+      r.missed = true;
+      ringChain = 0;
+    }
 
     // Träffkontroll: fågeln flyger rakt igenom ringen
     const dx = bx - r.x, dy = by - r.y;
@@ -161,8 +168,12 @@ function update(dt, S, speed) {
       r.hit = true;
       r.hitT = 0.001;
       ringsHit++;
-      const pts = Math.round(50 * st.ringScoreMul);
+      if (st.speedChain) ringChain++;
+      else ringChain = 0;
+      const chainMul = st.speedChain ? (ringChain <= 1 ? 1 : Math.min(2.5, 1 + (ringChain - 1) * 0.5)) : 1;
+      const pts = Math.round(50 * st.ringScoreMul * chainMul);
       ringScore += pts;
+      S.bonusScore = (S.bonusScore || 0) + pts;
       if (!st.ringBoostDisabled) {
         boostDur = 0.85 * st.ringBoostDurMul;
         boostT = boostDur;
@@ -184,17 +195,15 @@ function update(dt, S, speed) {
         } catch (e) {}
         try {
           if (window.AudioFX) {
-            if (typeof AudioFX.play === "function") AudioFX.play("speedRing");
-            else {
-              AudioFX.tone(660, 0.09, "triangle", 0.13, 990);
-              AudioFX.tone(990, 0.13, "sine", 0.10, 1320, 0.05);
-            }
+            if (AudioFX.play) AudioFX.play("speedRing");
+            else { AudioFX.tone(660, 0.09, "triangle", 0.13, 990); AudioFX.tone(990, 0.13, "sine", 0.10, 1320, 0.05); }
           }
         } catch (e) {}
         try { if (window.GapsHaptics) GapsHaptics.play("speedRing"); } catch (e) {}
-        try { if (window.FeelJuice) FeelJuice.speedRing(r.x, r.y); } catch (e) {}
+        try { if (window.FeelJuice && FeelJuice.speedRing) FeelJuice.speedRing(r.x, r.y); } catch (e) {}
         const isEn = document.documentElement.lang === "en";
-        const label = (isEn ? "+Boost! +" : "+Fart! +") + pts;
+        const chainTag = chainMul > 1 ? (" ×" + (chainMul % 1 === 0 ? chainMul : chainMul.toFixed(1))) : "";
+        const label = (isEn ? "+Boost!" : "+Fart!") + chainTag + " +" + pts;
         S.popups.push({ x: r.x + 10, y: r.y - 26, t: 0, txt: label, near: true });
         for (let k = 0; k < 12; k++) {
           const a = (k / 12) * Math.PI * 2;
@@ -247,6 +256,41 @@ function draw2d(ctx, S, is3d) {
     ctx.stroke();
     ctx.restore();
   }
+  if (S.windCutterT > 0 && S.bird) {
+    ctx.save();
+    const wa = Math.min(1, S.windCutterT / 0.45);
+    ctx.strokeStyle = "rgba(103,232,249," + (0.68 * wa).toFixed(2) + ")";
+    ctx.lineWidth = 2.2;
+    for (let i = 0; i < 3; i++) {
+      const oy = (i - 1) * 9;
+      const len = 34 + (i === 1 ? 16 : 0) + Math.sin(now * 14 + i) * 5;
+      ctx.beginPath();
+      ctx.moveTo(S.bird.x - 12, S.bird.y + oy);
+      ctx.quadraticCurveTo(S.bird.x - 12 - len * 0.5, S.bird.y + oy + Math.sin(now * 10 + i) * 3, S.bird.x - 12 - len, S.bird.y + oy);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  if (S.phoenixGraceT > 0 && S.bird) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,152,48," + Math.min(0.95, S.phoenixGraceT * 1.4).toFixed(2) + ")";
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(S.bird.x, S.bird.y, 23 + Math.sin(now * 18) * 2.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (S.petDart && S.petDart.t < S.petDart.dur) {
+    const d = S.petDart, u = Math.min(1, d.t / d.dur);
+    const px = d.x + (d.tx - d.x) * u, py = d.y + (d.ty - d.y) * u - Math.sin(u * Math.PI) * 22;
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,224,112," + (1 - u * 0.7).toFixed(2) + ")";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.quadraticCurveTo((d.x + d.tx) * 0.5, Math.min(d.y, d.ty) - 26, px, py); ctx.stroke();
+    ctx.fillStyle = "#ffe57a";
+    ctx.beginPath(); ctx.arc(px, py, 5 * (1 - u * 0.4), 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
   if (is3d) return;
 
   // 2D-fallback för fartringar (?render=2d)
@@ -279,6 +323,8 @@ window.Fartringar = {
   get boostSpeedMul() { return boostT > 0 ? boostSpeedMul : 1; },
   get ringsHit() { return ringsHit; },
   get ringScore() { return ringScore; },
+  get ringChain() { return ringChain; },
+  get ringChainMul() { return ringChain <= 1 ? 1 : Math.min(2.5, 1 + (ringChain - 1) * 0.5); },
   get shieldCharges() { return shieldCharges; },
   reset,
   clearForContinue,

@@ -80,7 +80,7 @@ window.ECON = {
     maxDailyCoins: 200,
     weeklyStampTarget: 5,
     weeklyStampDays: 7,
-    weeklyStampFeathers: 8
+    weeklyStampFeathers: 10
   },
   prestige: {
     retroGoldMedal: 5, retroWorldClear: 15,
@@ -90,8 +90,8 @@ window.ECON = {
     achievementMin: 5, achievementMax: 20,
     signatureLevelClear: 10, allWorldGold: 20,
     weeklyChallenge: [2, 2, 2], weeklyChallengeBonus: 2, eventReward: 10,
-    retroWorldEnds: [3, 5, 10, 20],
-    worldGoldRanges: [[1, 3], [4, 5], [6, 10], [11, 20]],
+    retroWorldEnds: [40, 80, 120, 160, 200],
+    worldGoldRanges: [[1, 40], [41, 80], [81, 120], [121, 160], [161, 200]],
     /* Signature level IDs were not enumerated in the approved ECONOMY_v2; keep empty until confirmed. */
     signatureLevels: []
   },

@@ -310,13 +310,27 @@ const Boss = {
     note.textContent = txt("Äldre banor som fortfarande finns i spelet behåller sin spelbarhet, sina rekord och medaljer via dessa ID:n. Nya signaturbanor visas som Kommer snart.",
       "Existing flights remain playable with their records and medals mapped to these IDs. New signature flights are marked Coming soon.");
   },
+  vtBossStats() {
+    try {
+      const S = Bridge && Bridge.S;
+      const rm = (S && S.runMode) || "adventure";
+      const hc = !!(S && S.hardcore);
+      if (window.Vingtrad && typeof Vingtrad.isActiveForMode === "function" && typeof Vingtrad.getStats === "function" && Vingtrad.isActiveForMode(rm, hc)) {
+        const st = Vingtrad.getStats(rm, hc);
+        if (st && st.active) return st;
+      }
+    } catch (e) {}
+    return { active: false, bossDmgMul: 1, bossPhaseMul: 1 };
+  },
   validateAll(seed) {
     // 7a (REVIEW_7 B1): the runtime validates the boss script in its native data format before the fight starts.
     const errors = [];
-    for (let ph = 1; ph <= 3; ph++) {
-      const attacks = Data.makeTimeline(ph, seed);
-      for (const e of Data.validateTimeline(attacks, Sim)) errors.push(`fas ${ph}: ${e}`);
-      for (const e of Data.validateWeakPoints(ph, attacks)) errors.push(`fas ${ph}: ${e}`);
+    const maxPh = BossData.phases ? BossData.phases.length : 3;
+    const tier = this.currentStarTier || 1;
+    for (let ph = 1; ph <= maxPh; ph++) {
+      const attacks = Data.makeTimeline(ph, seed, false, BOSS_ID, tier);
+      for (const e of Data.validateTimeline(attacks, Sim, BOSS_ID, tier)) errors.push(`fas ${ph}: ${e}`);
+      for (const e of Data.validateWeakPoints(ph, attacks, BOSS_ID, tier)) errors.push(`fas ${ph}: ${e}`);
     }
     return errors;
   },
@@ -354,13 +368,19 @@ const Boss = {
     this.acc = 0; this.phaseT = 0; this.breakT = 0;
     this.sim = Sim.createBossState((this.seed ^ (this.phase * 0x45d9f3b)) >>> 0, this.phase,
       { x: 480 * 0.32, y: 330, floorY: 708 });
-    this.attacks = Data.makeTimeline(this.phase, this.seed);
-    this.rings = Data.makeWeakPoints(this.phase);
+    const tier = this.currentStarTier || 1;
+    this.attacks = Data.makeTimeline(this.phase, this.seed, false, BOSS_ID, tier);
+    this.rings = Data.makeWeakPoints(this.phase, BOSS_ID, tier);
     this.warningPlayed = new Set();
     this.checkpointNotice = checkpoint ? txt("Checkpoint: fas ", "Checkpoint: phase ") + this.phase : "";
     this.checkpointT = checkpoint ? 1.5 : 0;
     this.phaseEnd = Math.max(BossData.phases[this.phase - 1].duration,
       ...this.attacks.map(a => a.impactAt + a.duration + 0.55));
+    const vtB = this.vtBossStats();
+    if (vtB.active && vtB.bossPhaseMul > 1) {
+      const pSpeed = 1 + Math.min(0.35, (vtB.bossPhaseMul - 1) * 0.5);
+      this.phaseEnd = Math.max(8.5, Number((this.phaseEnd / pSpeed).toFixed(2)));
+    }
     this.phaseEnd = Math.min(18, this.phaseEnd);
   },
   activeHazards(t) {
@@ -384,7 +404,8 @@ const Boss = {
     if (this.checkpointT > 0) this.checkpointT = Math.max(0, this.checkpointT - d);
     if (this.breakT > 0) {
       this.breakT = Math.max(0, this.breakT - d);
-      if (this.breakT === 0) { this.phase++; if (this.phase > 3) this.win(); else this.startPhase(false); }
+      const maxPh = BossData.phases ? BossData.phases.length : 3;
+      if (this.breakT === 0) { this.phase++; if (this.phase > maxPh) this.win(); else this.startPhase(false); }
       return;
     }
     this.acc = Math.min(this.acc + d, Sim.PHYS.STEP * Sim.PHYS.MAX_STEPS);
@@ -432,7 +453,14 @@ const Boss = {
       if (t > ring.expireAt) { ring.missed = true; continue; }
       const b = this.sim.bird, dx = b.x - x, dy = b.y - ring.y;
       if (dx * dx + dy * dy <= 26 * 26) {
-        ring.collected = true; this.collected.push({ phase: this.phase, order: ring.order, at: t });
+        ring.collected = true;
+        const vtB = this.vtBossStats();
+        const dmgMul = (vtB.active && vtB.bossDmgMul > 1) ? vtB.bossDmgMul : 1;
+        if (dmgMul > 1) {
+          const shave = Math.min(2.2, (dmgMul - 1) * 1.4);
+          this.phaseEnd = Math.max(t + 0.55, Number((this.phaseEnd - shave).toFixed(2)));
+        }
+        this.collected.push({ phase: this.phase, order: ring.order, at: t, dmgMul });
         try { AudioFX.play("bossHit"); if (window.GapsHaptics) GapsHaptics.play("bossHit"); } catch (e) {}
         try { if (window.FeelJuice) FeelJuice.bossHit(x, ring.y); } catch (e) {}
         if (this.phase === 3) {

@@ -143,25 +143,18 @@ const PRODUCTS = Object.freeze([
   { id: "pack_supporter", priceSek: 149, type: "non-consumable", group: "pack", featuredSupporter: true,
     titleGrant: "grundare", frameGrant: "frame_grundare", boetGrant: "boet_grundartrofe",
     items: [itemRef("bird", "stjarnseglare"), itemRef("trail", "trail_stjarnstoft"), itemRef("scarf", "scarf_grundare")] },
-  { id: "pack_flock", priceSek: 69, type: "non-consumable", group: "pack",
-    items: [itemRef("bird", "solglimt"), itemRef("bird", "havsbris"), itemRef("scarf", "scarf_royal")] },
   { id: "season_sommarvind", priceSek: 49, type: "non-consumable", group: "season", season: "sommarvind", tier: "standard", items: [] },
   { id: "season_sommarvind_deluxe", priceSek: 99, type: "non-consumable", group: "season", season: "sommarvind", tier: "deluxe",
-    frameGrant: "frame_deluxe_sommar", items: [itemRef("effect", "fx_deluxe_sommar")] },
+    frameGrant: "frame_deluxe_sommar", deluxeVariant: "ember_solguld", boetTrophy: "trophy_sommarvind",
+    items: [itemRef("effect", "fx_deluxe_sommar")] },
   { id: "season_hostdager", priceSek: 49, type: "non-consumable", group: "season", season: "hostdager", tier: "standard", items: [] },
   { id: "season_hostdager_deluxe", priceSek: 99, type: "non-consumable", group: "season", season: "hostdager", tier: "deluxe",
-    frameGrant: "frame_deluxe_host", items: [itemRef("effect", "fx_deluxe_host")] },
+    frameGrant: "frame_deluxe_host", deluxeVariant: "lonn_koppar", boetTrophy: "trophy_hostdager",
+    items: [itemRef("effect", "fx_deluxe_host")] },
   { id: "season_vinterljus", priceSek: 49, type: "non-consumable", group: "season", season: "vinterljus", tier: "standard", items: [] },
   { id: "season_vinterljus_deluxe", priceSek: 99, type: "non-consumable", group: "season", season: "vinterljus", tier: "deluxe",
-    frameGrant: "frame_deluxe_vinter", items: [itemRef("effect", "fx_deluxe_vinter")] },
-  { id: "item_scarf_royal", priceSek: 19, type: "non-consumable", group: "item", items: [itemRef("scarf", "scarf_royal")] },
-  { id: "item_scarf_midnight", priceSek: 19, type: "non-consumable", group: "item", items: [itemRef("scarf", "scarf_midnight")] },
-  { id: "item_hat_cap", priceSek: 19, type: "non-consumable", group: "item", items: [itemRef("hat", "hat_cap")] },
-  { id: "item_trail_spark", priceSek: 29, type: "non-consumable", group: "item", items: [itemRef("trail", "trail_spark")] },
-  { id: "item_trail_petal", priceSek: 29, type: "non-consumable", group: "item", items: [itemRef("trail", "trail_petal")] },
-  { id: "item_fx_sparkle", priceSek: 29, type: "non-consumable", group: "item", items: [itemRef("effect", "fx_sparkle")] },
-  { id: "item_fx_goldburst", priceSek: 29, type: "non-consumable", group: "item", items: [itemRef("effect", "fx_goldburst")] },
-  { id: "item_theme_atelier", priceSek: 39, type: "non-consumable", group: "item", items: [itemRef("theme", "theme_atelier")] },
+    frameGrant: "frame_deluxe_vinter", deluxeVariant: "polar_norrsken", boetTrophy: "trophy_vinterljus",
+    items: [itemRef("effect", "fx_deluxe_vinter")] },
   /* Balanced Guldfjäder packs (Brawl Stars Gems-modell, 0% P2W, aldrig för continue) */
   { id: "pack_feathers_100", priceSek: 29, type: "consumable", group: "currency", sellsCurrency: true, currency: "feathers", amount: 100, tierArt: 1, items: [{ kind: "feathers", type: "feathers", amount: 100 }] },
   { id: "pack_feathers_260", priceSek: 69, type: "consumable", group: "currency", sellsCurrency: true, currency: "feathers", amount: 260, tierArt: 2, items: [{ kind: "feathers", type: "feathers", amount: 260 }] },
@@ -230,12 +223,12 @@ const SEASONS = Object.freeze([
     ]) }
 ]);
 
-/* Unified Daily 3-Goal Card (35/45/70 C + 50 C 3/3 bonus = 200 C/day + 1 stamp toward 5/7 -> +15 F).
-   Weekly 3-Goal Challenge: +5 F per goal + +5 F at 3/3 = +20 F/week. */
+/* Unified Daily 3-Goal Card (35/45/70 C + 50 C 3/3 bonus = 200 C/day + 1 stamp toward 5/7 -> +10 F).
+   Weekly 3-Goal Challenge: +2 F per goal + +2 F at 3/3 = +8 F/week. */
 const DAILY_SLOT_COINS = Object.freeze([35, 45, 70]);
 const DAILY_CARD_BONUS_COINS = 50;
 const WEEKLY_STAMP_TARGET = 5;
-const WEEKLY_STAMP_FEATHERS = 8;
+const WEEKLY_STAMP_FEATHERS = 10;
 const WEEKLY_CARD_BONUS_FEATHERS = 2;
 const DAILY_POOL = Object.freeze([
   { id: "d_clear_1", event: "clear", target: 1, coins: 35, titleKey: "quest_d_clear_1" },
@@ -556,8 +549,17 @@ function prestigeTierReward(t) {
   return { type: "coins", amount: XP.prestigeCoins, bonusTitle: hasTitle ? ("season_prestige_" + n) : null };
 }
 function addSeasonXp(amount, sid) {
-  const n = Math.max(0, Math.floor(Number(amount) || 0));
+  let n = Math.max(0, Math.floor(Number(amount) || 0));
   if (!n) return { ok: false, added: 0, capped: false };
+  try {
+    const stRun = window.S;
+    const rm = (stRun && stRun.runMode) ? stRun.runMode : "adventure";
+    const hc = !!(stRun && stRun.hardcore);
+    if (window.Vingtrad && typeof Vingtrad.isActiveForMode === "function" && typeof Vingtrad.getStats === "function" && Vingtrad.isActiveForMode(rm, hc)) {
+      const vt = Vingtrad.getStats(rm, hc);
+      if (vt && vt.active && vt.xpMul > 1) n = Math.max(n, Math.round(n * vt.xpMul));
+    }
+  } catch (e) {}
   const seasonId = sid || currentSeason().id;
   const d = load();
   if (!d.seasons[seasonId]) d.seasons[seasonId] = emptySeason(seasonId);

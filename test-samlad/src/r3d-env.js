@@ -752,7 +752,7 @@ function buildMeadow(R) {
   W.smoke = inst(new T.PlaneGeometry(1, 1), M.smoke, 16, G); W.smokeItems = [];
   W.fish = inst(fishGeo(), M.vc, 4, G); W.fishItems = [];
   W.winItems = [];
-  for (const m of [W.farmA.m, W.farmB.m, W.village.m, W.pasture.m, W.fish, W.smoke]) guardAdd(m);
+  for (const m of [W.fish, W.smoke]) guardAdd(m);
   ENV.built.meadow = true;
 }
 
@@ -908,7 +908,7 @@ function buildWinter(R) {
   W.peaks = { m: inst(farPeakGeo(), M.vc, 6, G), items: [] };
   W.windows = inst(winQuad(), M.win.clone(), 28, G); ENV.winMats = ENV.winMats || []; ENV.winMats.push(W.windows.material);
   W.smoke = inst(new T.PlaneGeometry(1, 1), M.smoke, 14, G); W.smokeItems = []; W.winItems = [];
-  for (const m of [W.cabins.m, W.iceblocks.m, W.herd.m, W.smoke]) guardAdd(m);
+  for (const m of [W.herd.m, W.smoke]) guardAdd(m);
   ENV.built.winter = true;
 }
 function restampWinter(level, seed) {

@@ -158,7 +158,12 @@ body.id-v1 #menuOv #menuCard.dw2 .dw2-wides.dwa-split{display:grid;grid-template
       if (on) { const p = document.createElement("span"); p.className = "dwa-pill"; p.textContent = T("atelier_equipped"); name.appendChild(p); }
       else if (lock) { const p = document.createElement("span"); p.className = "dwa-lock"; p.textContent = T("atelier_locked"); name.appendChild(p); }
       const desc = document.createElement("p"); desc.className = "dwa-desc";
-      desc.textContent = lock && id ? T(recEarn(id)) : T(recDesc(id));
+      if (lock && id && window.PetEquip && typeof PetEquip.albumProgress === "function") {
+        const prog = PetEquip.albumProgress(id);
+        desc.textContent = prog ? (document.documentElement.lang === "en" ? prog.textEn : prog.textSv) : T(recEarn(id));
+      } else {
+        desc.textContent = lock && id ? T(recEarn(id)) : T(recDesc(id));
+      }
       meta.appendChild(name); meta.appendChild(desc);
       const actions = document.createElement("div"); actions.className = "dwa-actions";
       if (!lock) {

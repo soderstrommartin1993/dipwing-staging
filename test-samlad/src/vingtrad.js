@@ -1,8 +1,8 @@
 /* ============================================================
    DIPWING — src/vingtrad.js · Vingträdet (samlad.5 Fas 2)
-   Path of Exile-inspirerat passivt färdighetsträd (63 noder):
+   Path of Exile-inspirerat passivt färdighetsträd (67 noder):
    - 3 sammankopplade startklasser i ring: Stormseglaren, Skattjägaren, Väktaren
-   - 3 startnoder + 39 transportnoder + 15 Notables + 6 Keystones = 63 noder
+   - 3 startnoder + 39 transportnoder + 19 Notables + 6 Keystones = 67 noder
    - 1 färdighetspoäng per spelarnivå + bonuspoäng för första besegrade boss (nivå 20/40)
    - Respec: gratis första gången, därefter rimlig Coin-kostnad (100 % earn-only)
    - Automatiskt avstängt i Hardcore, Daglig bana & Duo (0 effekt)
@@ -90,6 +90,27 @@ const NODES = Object.freeze([
     { coinPct: 3, windRecoveryPct: 4 },
     { name: "Kompassens Bro", desc: "Binder samman Skattjägaren och Väktaren. +3 % Coins, +4 % vindåterhämtning." },
     { name: "Compass Bridge", desc: "Links Treasure Hunter and Warden. +3% Coins, +4% gust recovery." }),
+
+  /* ===== 4 NYA SIGNATUR-NOTABLES (SPE-114: Vindskärare, Fartkedja, Husdjurssynergi, Fenixfjäder) ===== */
+  mk("s_windcutter", "storm", "notable", -48, 592, "wind",
+    { windCutter: 1 },
+    { name: "Vindskärare", desc: "3 near-miss i rad ger 2,5 s mjukare glidflykt med lugnare fallfart och vindspår." },
+    { name: "Wind Cutter", desc: "3 near-misses in a row grant 2.5 s of smoother glide with gentler fall speed and wind trails." }),
+
+  mk("s_speedchain", "storm", "notable", -12, 592, "ring",
+    { speedChain: 1 },
+    { name: "Fartkedja", desc: "Fartringar i rad bygger poängmultiplikator (×1,5 → ×2 → ×2,5). En missad ring nollställer kedjan." },
+    { name: "Speed Chain", desc: "Consecutive speed rings build a score multiplier (×1.5 → ×2 → ×2.5). Missing a ring resets the chain." }),
+
+  mk("t_petsynergy", "treasure", "notable", 72, 592, "paw",
+    { petSynergy: 1 },
+    { name: "Husdjurssynergi", desc: "Ditt aktiva husdjur flyger ut var 10:e sekund och fångar närmaste missade mynt eller kryp." },
+    { name: "Pet Synergy", desc: "Your active pet swoops out every 10 seconds to grab the nearest missed coin or critter." }),
+
+  mk("g_phoenix", "guardian", "notable", 192, 592, "phoenix",
+    { phoenixFeather: 1 },
+    { name: "Fenixfjäder", desc: "1 gång per runda överlever du en rörkrasch: röret sprängs med eldvåg och 0,65 s skydd, mot halverad streak." },
+    { name: "Phoenix Feather", desc: "Once per run, survive a pipe crash: the pipe shatters in a fiery burst with 0.65 s grace, halving your streak." }),
 
   mk("b_gs", "bridge", "travel", 270, 152, "compass",
     { windRecoveryPct: 4, nearMissPct: 4 },
@@ -405,7 +426,12 @@ const EDGES = Object.freeze([
   ["g_t11", "g_k1"], ["g_t11", "g_k2"],
   ["g_t8", "g_t9"], ["g_t9", "g_n4"], ["g_n4", "g_t10"], ["g_t10", "g_n5"], ["g_n5", "g_k2"],
   ["g_t1", "g_t4"], ["g_t4", "g_t8"], ["g_n1", "g_n3"], ["g_n3", "g_n4"],
-  ["g_t9", "g_t12"], ["g_t12", "s_t2"] // yttre hybridbro Väktare <-> Storm
+  ["g_t9", "g_t12"], ["g_t12", "s_t2"], // yttre hybridbro Väktare <-> Storm
+  // Kopplingar till de 4 nya Signatur-Notables
+  ["s_t6", "s_windcutter"], ["s_t11", "s_windcutter"],
+  ["s_t7", "s_speedchain"], ["s_t11", "s_speedchain"],
+  ["t_t6", "t_petsynergy"], ["t_t11", "t_petsynergy"],
+  ["g_t6", "g_phoenix"], ["g_t11", "g_phoenix"]
 ]);
 
 const NODE_MAP = Object.create(null);
@@ -451,9 +477,19 @@ function persist() {
 }
 
 /* ---------- Spelarnivå & Färdighetspoäng ---------- */
+const MAX_POINTS = 34;
+const MAX_KEYSTONES = 2;
+
+function levelToSkillPoints(unlockedLevel) {
+  const u = Math.max(1, Math.min(200, Math.floor(Number(unlockedLevel) || 1)));
+  // Snabb start dag 1: bana 1–5 ger 1 p/bana (5 p => första Notable efter ~5 banor),
+  // därefter 19 p jämnt spridda över bana 6–200 => max 24 banpoäng + 10 bosspoäng = 34 poäng.
+  if (u <= 5) return u;
+  return 5 + Math.min(19, Math.floor(((u - 5) * 19) / 195));
+}
+
 function getPlayerLevel() {
   let lvl = 1;
-  // 1) Säsongsnivå / XP-nivå från MONET / MenuV2
   try {
     if (window.MONET && MONET.currentSeason && MONET.seasonState && MONET.tierOf) {
       const s = MONET.currentSeason(), st = MONET.seasonState(s.id);
@@ -461,11 +497,10 @@ function getPlayerLevel() {
       lvl = Math.max(lvl, tier + 1);
     }
   } catch (e) {}
-  // 2) Kampanjframsteg (klarade nivåer / upplåst nivå)
   try {
     if (window.DipwingStars && DipwingStars.totalStars) {
       const stars = DipwingStars.totalStars() | 0;
-      lvl = Math.max(lvl, 1 + Math.floor(stars / 4));
+      lvl = Math.max(lvl, 1 + Math.floor(stars / 8));
     }
   } catch (e) {}
   try {
@@ -473,17 +508,17 @@ function getPlayerLevel() {
     if (raw) {
       const d = JSON.parse(raw);
       const unl = (d && d.progress && d.progress.unlocked) || (d && d.unlocked) || 1;
-      lvl = Math.max(lvl, Math.min(66, unl | 0));
+      lvl = Math.max(lvl, Math.min(200, unl | 0));
     }
   } catch (e) {}
-  return Math.max(1, Math.min(66, lvl | 0));
+  return Math.max(1, Math.min(200, lvl | 0));
 }
 
 function getTestBonusPoints() {
   try {
     const q = new URLSearchParams(location.search);
     const vp = q.get("vtpts");
-    if (vp != null && /^d+$/.test(vp)) return Math.min(66, Number(vp));
+    if (vp != null && /^\d+$/.test(vp)) return Math.min(MAX_POINTS, Number(vp));
     if (q.get("showall") === "1" || (window.GAME_BUILD && GAME_BUILD.testUnlockAll)) return 18;
   } catch (e) {}
   return 0;
@@ -521,9 +556,15 @@ function recordBossDefeat(bossKey) {
 
 function getTotalPoints() {
   syncBossBonuses();
-  const base = getPlayerLevel() + Math.min(10, state.bossBonuses.length);
+  const base = levelToSkillPoints(getPlayerLevel()) + Math.min(10, state.bossBonuses.length);
   const testPts = getTestBonusPoints();
-  return Math.min(NODES.length, Math.max(base, testPts));
+  return Math.min(MAX_POINTS, Math.max(base, testPts));
+}
+
+function getAllocatedKeystones() {
+  let c = 0;
+  for (const id of state.allocated) if (NODE_MAP[id] && NODE_MAP[id].tier === "keystone") c++;
+  return c;
 }
 
 function getSpentPoints() { return state.allocated.length; }
@@ -536,6 +577,7 @@ function canAllocate(id) {
   if (!NODE_MAP[id]) return { ok: false, reason: "invalid" };
   if (isAllocated(id)) return { ok: false, reason: "owned" };
   if (getAvailablePoints() <= 0) return { ok: false, reason: "nopoints" };
+  if (NODE_MAP[id].tier === "keystone" && getAllocatedKeystones() >= MAX_KEYSTONES) return { ok: false, reason: "max_keystones" };
   // Första noden kan vara vilken som helst av de 3 startklasserna!
   if (state.allocated.length === 0) {
     return ORIGIN_IDS.includes(id) ? { ok: true } : { ok: false, reason: "origin" };
@@ -610,7 +652,11 @@ const NEUTRAL_STATS = Object.freeze({
   bossDmgMul: 1,
   bossPhaseMul: 1,
   shieldChargeEvery: 0, // 0 = ingen sköld; >0 = ladda 1 sköld per N felfria hinder (aldrig passiv odödlighet)
-  shieldRingEvery: 0    // 0 = ingen; 4 = ladda 1 sköld per 4 fartringar (Sköldsmide)
+  shieldRingEvery: 0,   // 0 = ingen; 4 = ladda 1 sköld per 4 fartringar (Sköldsmide)
+  phoenixFeather: false,
+  windCutter: false,
+  speedChain: false,
+  petSynergy: false
 });
 
 function computeStats(runMode, isHardcore, overrideAllocated) {
@@ -624,6 +670,7 @@ function computeStats(runMode, isHardcore, overrideAllocated) {
   let windRecoveryPct = 0, bossDmgPct = 0, bossPhasePct = 0;
   let shieldChargeEvery = 0;
   let ksKnifeEdge = false, ksEyeOfStorm = false, ksGreedCompass = false, ksMidasWind = false, ksShieldForge = false, ksGiantSlayer = false;
+  let phoenixFeather = false, windCutter = false, speedChain = false, petSynergy = false;
 
   for (const id of alloc) {
     const n = NODE_MAP[id];
@@ -650,6 +697,10 @@ function computeStats(runMode, isHardcore, overrideAllocated) {
     if (f.ksMidasWind) ksMidasWind = true;
     if (f.ksShieldForge) ksShieldForge = true;
     if (f.ksGiantSlayer) ksGiantSlayer = true;
+    if (f.phoenixFeather) phoenixFeather = true;
+    if (f.windCutter) windCutter = true;
+    if (f.speedChain) speedChain = true;
+    if (f.petSynergy) petSynergy = true;
   }
 
   // Avvägningar & hårda balanstak (aldrig passiv odödlighet eller sönderbruten ekonomi)
@@ -679,7 +730,11 @@ function computeStats(runMode, isHardcore, overrideAllocated) {
     bossDmgMul: 1 + Math.min(0.85, bossDmgPct / 100),
     bossPhaseMul: 1 + Math.min(0.75, bossPhasePct / 100),
     shieldChargeEvery: shieldChargeEvery,
-    shieldRingEvery: (ksShieldForge && !ksGreedCompass) ? 4 : 0
+    shieldRingEvery: (ksShieldForge && !ksGreedCompass) ? 4 : 0,
+    phoenixFeather,
+    windCutter,
+    speedChain,
+    petSynergy
   });
 }
 
@@ -692,6 +747,7 @@ const api = {
   getPlayerLevel,
   getTotalPoints,
   getSpentPoints,
+  MAX_POINTS, MAX_KEYSTONES, levelToSkillPoints, getAllocatedKeystones,
   getAvailablePoints,
   isAllocated,
   canAllocate,

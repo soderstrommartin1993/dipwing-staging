@@ -4,7 +4,14 @@
 (function () {
   "use strict";
   var dots = [], sparks = [], rngState = 1, schedule = [], spawned = 0, chirpCooldown = 0;
-  var runCollected = 0, runGolden = 0, runSpecies = Object.create(null);
+  var runCollected = 0, runGolden = 0, runSpecies = Object.create(null), creepFrac = 0;
+  function activeCreepMul(S) {
+    try {
+      if (!S || !window.Vingtrad || !Vingtrad.getStats) return 1;
+      var vt = Vingtrad.getStats(S.runMode, S.hardcore);
+      return (vt && vt.active && vt.creepMul > 1) ? vt.creepMul : 1;
+    } catch (e) { return 1; }
+  }
   var STORE_KEY = "pfb_creeps_collection_v1";
   var SPECIES = {
     meadow: { id: "gnat", world: "meadow", sv: "Knott", en: "Gnats", worldSv: "Sommaräng", worldEn: "Summer Meadow", descSv: "Dansar i ljumma sommarsvärmar över ängen.", descEn: "Dances in warm summer swarms across the meadow.", color: ["#d8fff0", "#a8f5dc", "#fff2b0"], accent: "#7be8b5" },
@@ -95,7 +102,7 @@
   }
   function reset(seed, cfg) {
     dots = []; sparks = []; rngState = (Number(seed) >>> 0) || 1; spawned = 0; chirpCooldown = 0;
-    runCollected = 0; runGolden = 0; runSpecies = Object.create(null);
+    runCollected = 0; runGolden = 0; runSpecies = Object.create(null); creepFrac = 0;
     var c = cfg && cfg.creep;
     schedule = c && Array.isArray(c.swarmGates) ? c.swarmGates.slice(0, 10).map(Number).filter(function (n) { return n > 0 && Number.isFinite(n); }) : [];
     refreshRunCounter();
@@ -188,9 +195,14 @@
       } else if (d.x < -40) dots.splice(i, 1);
     }
     if (eaten && !S.simMode) {
-      runCollected += eaten; runGolden += goldenEaten;
+      var cMul = activeCreepMul(S), extra = 0;
+      if (cMul > 1) { creepFrac += eaten * (cMul - 1); extra = Math.floor(creepFrac + 1e-9); creepFrac -= extra; }
+      var counted = eaten + extra;
+      var firstSp = Object.keys(speciesEaten)[0];
+      if (extra > 0 && firstSp) speciesEaten[firstSp] = (speciesEaten[firstSp] || 0) + extra;
+      runCollected += counted; runGolden += goldenEaten;
       Object.keys(speciesEaten).forEach(function (id) { runSpecies[id] = (runSpecies[id] || 0) + speciesEaten[id]; });
-      var store = collectionRead(); store.total += eaten; store.goldenTotal += goldenEaten;
+      var store = collectionRead(); store.total += counted; store.goldenTotal += goldenEaten;
       Object.keys(speciesEaten).forEach(function (id) { store.bySpecies[id] = (store.bySpecies[id] || 0) + speciesEaten[id]; });
       Object.keys(goldSpecies).forEach(function (id) { store.goldenBySpecies[id] = (store.goldenBySpecies[id] || 0) + goldSpecies[id]; });
       collectionWrite(store); refreshRunCounter();
@@ -220,5 +232,35 @@
   function collection() { return collectionRead(); }
   function visuals() { return dots.slice(0, 30).map(function (d) { return { x: d.x, y: d.y, r: d.r, color: d.color, age: d.age, ph: d.phase, variant: d.variant | 0, dir: d.vx || 0, golden: !!d.golden }; }); }
   function inspect() { return { activeDots: dots.length, scheduledGates: schedule.slice(), swarmCount: spawned, maxDots: 30, runCollected: runCollected, runGolden: runGolden, runSpecies: Object.assign({}, runSpecies) }; }
-  window.Creeps = Object.freeze({ reset: reset, onSpawn: onSpawn, update: update, draw: draw, visuals: visuals, inspect: inspect, collection: collection, species: SPECIES, milestones: milestones, claimMilestone: claimMilestone, unclaimedMilestoneCount: unclaimedMilestoneCount });
+  function petCollectNearest(S, maxDist) {
+    if (!dots.length || !S || !S.bird) return null;
+    var bx = S.bird.x, by = S.bird.y, lim = maxDist || 260, bestIdx = -1, bestD = lim * lim;
+    for (var i = 0; i < dots.length; i++) {
+      var d = dots[i];
+      if (d.x < 12 || d.x > S.W - 12) continue;
+      var dx = d.x - bx, dy = d.y - by, d2 = dx * dx + dy * dy;
+      if (d2 <= bestD) { bestD = d2; bestIdx = i; }
+    }
+    if (bestIdx < 0) return null;
+    var target = dots[bestIdx];
+    dots.splice(bestIdx, 1);
+    sparks.push({ x: target.x, y: target.y, t: 0, gold: !!target.golden });
+    if (!S.simMode) {
+      var pMul = activeCreepMul(S), pExtra = 0;
+      if (pMul > 1) { creepFrac += (pMul - 1); pExtra = Math.floor(creepFrac + 1e-9); creepFrac -= pExtra; }
+      var pCnt = 1 + pExtra;
+      runCollected += pCnt;
+      if (target.golden) runGolden += 1;
+      runSpecies[target.species] = (runSpecies[target.species] || 0) + pCnt;
+      var store = collectionRead();
+      store.total += pCnt;
+      if (target.golden) store.goldenTotal += 1;
+      store.bySpecies[target.species] = (store.bySpecies[target.species] || 0) + pCnt;
+      if (target.golden) store.goldenBySpecies[target.species] = (store.goldenBySpecies[target.species] || 0) + 1;
+      collectionWrite(store); refreshRunCounter();
+      if (window.AudioFX) { try { AudioFX.play("chirp"); } catch (e) {} }
+    }
+    return { kind: "creep", x: target.x, y: target.y, golden: !!target.golden };
+  }
+  window.Creeps = Object.freeze({ reset: reset, onSpawn: onSpawn, update: update, draw: draw, visuals: visuals, inspect: inspect, collection: collection, species: SPECIES, milestones: milestones, claimMilestone: claimMilestone, unclaimedMilestoneCount: unclaimedMilestoneCount, petCollectNearest: petCollectNearest });
 })();

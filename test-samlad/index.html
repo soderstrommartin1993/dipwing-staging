@@ -203,6 +203,15 @@
     cursor:pointer;box-shadow:0 3px 0 #2b2118;font-family:inherit;
   }
   #pauseBtn:active{transform:translateY(2px);box-shadow:none;}
+  button.feel-press,.btn.feel-press,.iconbtn.feel-press,.wbtn.feel-press,.chip.feel-press,.pill.feel-press{
+    transform:translateY(2px) scale(.97);
+    filter:brightness(1.06);
+  }
+  @media (prefers-reduced-motion:reduce){
+    button.feel-press,.btn.feel-press,.iconbtn.feel-press,.wbtn.feel-press,.chip.feel-press,.pill.feel-press{
+      transform:none;filter:none;
+    }
+  }
   /* tutorial finger */
   #tutorial{
     position:absolute;left:0;right:0;bottom:11%;display:flex;flex-direction:column;align-items:center;gap:8px;
@@ -2083,5 +2092,6 @@ body.dwp #levelsOv .level-world-tab.locked{background:linear-gradient(170deg,#1e
 <script src="src/v2final-data.js"></script>
 <script src="src/star-system.js"></script>
 <script src="src/game.js"></script>
+<script src="src/feel-juice.js"></script>
 </body>
 </html>

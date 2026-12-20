@@ -935,7 +935,7 @@ const PlacedCoins = {
   },
   /* feedback1: distinct pickup for rare coins (gold: rising 3-note chime, sparkle burst, "Guldmynt!" popup; silver: 2 notes) */
   rareFx(c) {
-    try { const g = c.tier === "gold"; AudioFX.tone(g ? 1568 : 1318, 0.09, "triangle", g ? 0.12 : 0.09); AudioFX.tone(g ? 2093 : 1760, 0.12, "sine", g ? 0.1 : 0.07, null, 0.07); if (g) AudioFX.tone(2637, 0.2, "sine", 0.09, null, 0.15); } catch (e) {}
+    try { AudioFX.play(c.tier === "gold" ? "goldCoin" : "silverCoin"); if (window.GapsHaptics) GapsHaptics.play(c.tier === "gold" ? "goldCoin" : "silverCoin"); } catch (e) {}
     try { if (window.FeedbackFX && FeedbackFX.smallSparkle) { FeedbackFX.smallSparkle(c.x - 8, c.y - 6); if (c.tier === "gold") { FeedbackFX.smallSparkle(c.x + 9, c.y + 4); FeedbackFX.smallSparkle(c.x, c.y - 14); } } } catch (e) {}
     if (c.tier === "gold") try { S.popups.push({ x: c.x, y: c.y - 34, t: 0, txt: document.documentElement.lang === "en" ? "Gold coin!" : "Guldmynt!", feather: false }); } catch (e) {}
   },
@@ -1044,7 +1044,8 @@ const AUDIO_CUES = ["flap", "score", "near", "hit", "fall", "swoosh", "click", "
   /* v2 cues (glide-v1 only; legacy/v1-draft stay silent for these) */
   "clickDeny", "countdown", "levelStart", "warnRock", "warnLaser", "warnSaw", "wind", "record", "victory",
   "gameOver", "dailyStart", "levelUp", "motif", "bossAttack", "bossProjectile", "bossHit", "bossDefeat",
-  "ambWind", "ambBirds", "ambWater", "wxRain", "wxThunder"];
+  "ambWind", "ambBirds", "ambWater", "wxRain", "wxThunder",
+  "silverCoin", "goldCoin", "speedRing", "bossEnter"];
 const SOUND_PACKS = {
   /* v0.2 sounds, byte-for-byte same parameters (gain now goes through the SFX bus, master 1.0 for this pack) */
   legacy: {
@@ -1098,9 +1099,11 @@ function pickSoundPack() {
   return id;
 }
 /* voice policy (glide): per-cue cooldown (ms) + max simultaneous; global cap for non-stingers */
-const GLIDE_VOICE = { flap: [30, 3], score: [25, 3], feather: [30, 3], coin: [30, 3], near: [150, 1], click: [40, 2], clickDeny: [80, 1],
+const GLIDE_VOICE = { flap: [30, 3], score: [25, 3], feather: [30, 3], coin: [30, 3], silverCoin: [40, 2], goldCoin: [50, 2],
+  speedRing: [80, 2], near: [150, 1], click: [40, 2], clickDeny: [80, 1],
   swoosh: [120, 1], countdown: [150, 1], warnRock: [250, 1], warnLaser: [250, 1], warnSaw: [250, 1], wind: [300, 1],
-  chirp: [200, 1], hit: [200, 1], fall: [200, 1], levelStart: [200, 1] };
+  chirp: [200, 1], hit: [200, 1], fall: [200, 1], levelStart: [200, 1], bossEnter: [400, 1], bossAttack: [180, 1],
+  bossProjectile: [80, 2], bossHit: [70, 2] };
 const GLIDE_MAX_VOICES = 12, MUSIC_XF = 1.2, NEAR_PX = 8;
 const AudioFX = {
   ctx: null, muted: store.muted, volume: 1, musicVol: 0.5, masterVol: 1, packId: pickSoundPack(), defaultPack: DEFAULT_PACK, paused: false,
@@ -1178,10 +1181,21 @@ const AudioFX = {
   gamePause() { this.pause("game"); },
   gameResume() { this.resume("game"); this._mx.gate = 0; }, // music held until the resume countdown ends
   _applyPause() {
-    const p = this._why.game || this._why.hidden;
-    this.paused = p;
-    if (p) { this._killVoices(); if (this.ctx && this.ctx.state === "running") { try { this.ctx.suspend(); } catch (e) {} } }
-    else if (this._gesture && this.ctx && this.ctx.state !== "running") { try { this.ctx.resume(); } catch (e) {} }
+    const hidden = !!this._why.hidden, game = !!this._why.game;
+    this.paused = hidden || game;
+    if (hidden) {
+      this._killVoices();
+      if (this.ctx && this.ctx.state === "running") { try { this.ctx.suspend(); } catch (e) {} }
+    } else if (game) {
+      /* In-game pause: keep the context alive, kill SFX, duck music instead of a hard cut. */
+      this._killVoices();
+      if (this._mus && this.ctx) {
+        try { this._mus.gain.setTargetAtTime(this._musGain() * 0.28, this.ctx.currentTime, 0.08); } catch (e) {}
+      }
+      if (this._gesture && this.ctx && this.ctx.state !== "running") { try { this.ctx.resume(); } catch (e) {} }
+    } else if (this._gesture && this.ctx && this.ctx.state !== "running") {
+      try { this.ctx.resume(); } catch (e) {}
+    }
     this.syncMusic();
   },
   out() { return this._sfx || (this.ctx && this.ctx.destination); },
@@ -1254,7 +1268,7 @@ const AudioFX = {
   },
   semis(base, n) { return base * Math.pow(2, n / 12); },
   /* ---- music ---- */
-  _musicOk() { return this._gesture && !!this.ctx && !this.silent() && !this.paused && this.musicVol > 0 && !(typeof document !== "undefined" && document.hidden); },
+  _musicOk() { return this._gesture && !!this.ctx && !this.silent() && !this._why.hidden && this.musicVol > 0 && !(typeof document !== "undefined" && document.hidden); },
   syncMusic() {
     if (this.isGlide()) { if (this._musTimer) { clearInterval(this._musTimer); this._musTimer = null; } return this._applyTheme(); }
     const m = this.pack.music;
@@ -1307,7 +1321,11 @@ const AudioFX = {
   },
   _applyTheme() {
     const mx = this._mx;
-    if (!this.isGlide() || !this._musicOk() || !mx.want) { if (mx.node) this._stopTheme(this.paused ? 0.02 : 0.6); return; }
+    if (!this.isGlide() || !this._musicOk() || !mx.want) {
+      if (this._why.game && !this._why.hidden && mx.node) return; // pause ducks; keep the loop running
+      if (mx.node) this._stopTheme(this.paused ? 0.02 : 0.6);
+      return;
+    }
     if (mx.want === mx.cur && mx.node) return;
     const id = mx.want;
     if (mx.cache.has(id)) return this._startTheme(id, mx.cache.get(id));
@@ -1353,7 +1371,11 @@ const AudioFX = {
     // resume countdown: music held (gate 0) until play continues
     const gate = (st === "countdown" && mx.gate === 0) ? 0 : 1;
     if (gate === 1) mx.gate = 1;
-    if (this._mus) { const tg = this._musGain() * gate; if (Math.abs(this._mus.gain.value - tg) > 0.002) this._mus.gain.setTargetAtTime(tg, now, gate ? 0.25 : 0.02); }
+    if (this._mus) {
+      const duck = this._why.game ? 0.28 : ((st === "dying" || st === "gameover") ? 0.42 : 1);
+      const tg = this._musGain() * gate * duck;
+      if (Math.abs(this._mus.gain.value - tg) > 0.002) this._mus.gain.setTargetAtTime(tg, now, gate && duck === 1 ? 0.25 : 0.08);
+    }
     if (st !== "playing") return;
     // rising-edge warnings for obstacles ahead (one cue per edge, never repeated per frame)
     const bx = S.bird.x;
@@ -1367,7 +1389,7 @@ const AudioFX = {
         const ph = window.OBSTACLES.laser.phase(ob);
         if (ph === "warn" && ob._aph !== "warn") this.play("warnLaser");
         ob._aph = ph;
-      } else if (ob.fam === "wind" && !ob._aw && bx > ob.x) { ob._aw = 1; this.play("wind"); }
+      } else if (ob.fam === "wind" && !ob._aw && bx > ob.x) { ob._aw = 1; this.play("wind"); this.play("speedRing"); try { if (window.GapsHaptics) GapsHaptics.play("speedRing"); } catch (e) {} try { if (window.FeelJuice) FeelJuice.speedRing(ob.x + ob.w * 0.5, ob.gapY); } catch (e) {} }
     }
     this._ambTick(now, st);
     this._pulseTick(now, st);
@@ -8116,6 +8138,7 @@ function flap() {
   if (S.runMode === "daily") Daily.onFlap(); // idea 5 / E2: flap logged against the physics-step index
   AudioFX.flap();
   try { if (window.GapsHaptics) GapsHaptics.play("flap"); } catch (e) {}
+  try { if (window.FeelJuice) FeelJuice.flap(); } catch (e) {}
   puff(S.bird.x - 14, S.bird.y + 8, 4);
 }
 function onPress() {
@@ -13859,6 +13882,7 @@ else document.addEventListener("DOMContentLoaded", boot);
 // E1 (production lock): the full writable surface exists only in dev and dist-test. tools/build.mjs strips this
 // block from dist/ and the Perchance package, which get the minimal frozen object below instead.
 // This is hygiene, NOT anti-cheat: SaveV2 etc. still live in the same JS heap.
+try { window.AudioFX = AudioFX; window.S = S; } catch (e) {}
 if (!window.__dipwing) window.__dipwing = Object.freeze({ prod: true, version: window.GAME_VERSION,
   verifyReceipt: rc => { try { return Daily.verify(rc); } catch (e) { return { ok: false, why: "error" }; } } });
 

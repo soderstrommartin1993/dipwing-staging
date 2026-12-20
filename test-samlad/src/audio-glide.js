@@ -3,7 +3,9 @@
    Pure WebAudio synthesis — no samples, no copied material. Every voice is built from
    oscillators / periodic waves / a seeded noise buffer, so the SAME code renders live
    (AudioContext) and offline (OfflineAudioContext: music loops + the spectral test).
-   Signature motif: D–A–G–E (scale degrees 0,7,5,2 from D5 = 587.33 Hz).
+   Menu signature motif: D–A–G–E (scale degrees 0,7,5,2 from D5 = 587.33 Hz).
+   Each of the five worlds (Sommaräng, Tropik, Solnedgång, Vinter, Magi) has its own
+   root, scale, motif, rhythm and timbre; env variants stay inside that world identity.
    Phone-speaker rule: every cue and music layer keeps substantial energy in 600–4000 Hz
    (asserted by tests/suites/24-audio-spectral.mjs). Bass lines are doubled with
    harmonics so they still read on a small speaker.
@@ -11,9 +13,12 @@
    ============================================================ */
 (function () {
 "use strict";
-const ROOT = 587.33;                       // D5
-const MOTIF = [0, 7, 5, 2];                // D A G E
+const ROOT = 587.33;                       // D5 — menu / shared SFX reference
+const MOTIF = [0, 7, 5, 2];                // D A G E — menu signature
 const hz = (semi, base) => (base || ROOT) * Math.pow(2, semi / 12);
+const themeRoot = (th) => (th && th.rootHz) || ROOT;
+const themeMotif = (th) => (th && th.motifNotes) || MOTIF;
+const hzT = (th, semi) => themeRoot(th) * Math.pow(2, semi / 12);
 const SCALES = {
   pentaMaj: [0, 2, 4, 7, 9], pentaMin: [0, 3, 5, 7, 10], major: [0, 2, 4, 5, 7, 9, 11],
   mixo: [0, 2, 4, 5, 7, 9, 10], dorian: [0, 2, 3, 5, 7, 9, 10], lydian: [0, 2, 4, 6, 7, 9, 11],
@@ -140,32 +145,42 @@ const INST = {
    prog: chord roots (semitones from D) per 2-bar cycle; 4 cycles = one seamless loop.
    base layer = pad + bass + motif lead; drive layer = ostinato + percussion. */
 const THEMES = {
-  menu:     { sv: "Huvudmeny", en: "Main menu", mood: "warm, inbjudande", bpm: 84, scale: "pentaMaj", prog: [0, -5, -3, -7], lead: "kalimba", arp: "harp", bass: "bass", pad: "pad", style: "arp8", dens: 0.55, perc: ["shaker"], bassStyle: "pedal", motif: [0, 2] },
-  "meadow-classic":   { sv: "Sommaräng", en: "Summer meadow", mood: "ljus, kalimba", bpm: 96, scale: "pentaMaj", prog: [0, 5, -3, 7], lead: "kalimba", arp: "kalimba", bass: "bass", pad: "pad", style: "sparse", dens: 0.5, perc: ["shaker"], bassStyle: "pedal", motif: [0, 2] },
-  "forest-deep":      { sv: "Djup skog", en: "Deep forest", mood: "träig, marimba", bpm: 94, scale: "dorian", prog: [0, -2, -4, -2], lead: "flute", arp: "marimba", bass: "bass", pad: "pad", style: "arp8", dens: 0.7, perc: ["wood"], bassStyle: "syncop", motif: [0, 3] },
-  "valley-highlands": { sv: "Högdal", en: "Highland valley", mood: "vid, horn", bpm: 96, scale: "mixo", prog: [0, -2, 5, 0], lead: "horn", arp: "harp", bass: "bass", pad: "pad", style: "arp8", dens: 0.6, perc: ["tom"], bassStyle: "pedal", motif: [0, 2] },
-  "tropic-classic":   { sv: "Tropik", en: "Tropics", mood: "studsig", bpm: 100, scale: "pentaMaj", prog: [0, 5, 7, 5], lead: "steelpan", arp: "marimba", bass: "bass", pad: "pad", style: "syncop", dens: 0.6, perc: ["shaker", "wood"], bassStyle: "syncop", motif: [0, 2] },
-  "lagoon-paradise":  { sv: "Lagun", en: "Lagoon", mood: "steelpan, gungande", bpm: 100, scale: "major", prog: [0, 7, -3, 5], lead: "steelpan", arp: "steelpan", bass: "bass", pad: "pad", style: "syncop", dens: 0.65, perc: ["shaker"], bassStyle: "syncop", motif: [0, 2] },
-  "sunset-classic":   { sv: "Solnedgång", en: "Sunset", mood: "gyllene pluck", bpm: 98, scale: "mixo", prog: [0, -2, -5, -7], lead: "lead", arp: "pluck", bass: "bass", pad: "pad", style: "arp8", dens: 0.75, perc: ["shaker"], bassStyle: "pedal", motif: [0, 2] },
-  "city-neon":        { sv: "Neonstad", en: "Neon city", mood: "synthwave", bpm: 104, scale: "pentaMin", prog: [0, -4, -7, -2], lead: "synth", arp: "synth", bass: "bassSaw", pad: "darkPad", style: "arp16", dens: 1, perc: ["hat", "clap"], bassStyle: "pulse8", motif: [0, 2] },
-  "winter-classic":   { sv: "Vinter", en: "Winter", mood: "klockor", bpm: 92, scale: "pentaMaj", prog: [0, -5, -3, -5], lead: "bells", arp: "glass", bass: "bass", pad: "pad", style: "sparse", dens: 0.45, perc: ["tick"], bassStyle: "pedal", motif: [0, 2] },
-  "glacier-aurora":   { sv: "Glaciär", en: "Glacier", mood: "kristallklockor", bpm: 92, scale: "lydian", prog: [0, 2, -5, -1], lead: "glass", arp: "bells", bass: "bass", pad: "pad", style: "sparse", dens: 0.5, perc: ["tick"], bassStyle: "pedal", motif: [0, 2] },
-  rimewake:           { sv: "Rimewake", en: "Rimewake", mood: "mörk dorisk", bpm: 90, scale: "dorian", prog: [0, -2, -5, -4], lead: "horn", arp: "glass", bass: "bass", pad: "darkPad", style: "arp8", dens: 0.55, perc: ["tom", "tick"], bassStyle: "pedal", motif: [0, 2] },
-  "magic-classic":    { sv: "Magi", en: "Magic", mood: "glittrig", bpm: 96, scale: "lydian", prog: [0, 2, 4, 2], lead: "harp", arp: "glass", bass: "bass", pad: "pad", style: "arp8", dens: 0.6, perc: ["shaker"], bassStyle: "pedal", motif: [0, 2] },
-  "space-deep":       { sv: "Rymd", en: "Deep space", mood: "FM-arpeggio", bpm: 94, scale: "minor", prog: [0, -4, -2, -7], lead: "fm", arp: "fm", bass: "bassSaw", pad: "darkPad", style: "arp16", dens: 0.8, perc: ["tick", "hat"], bassStyle: "pedal", motif: [0, 2] },
-  "arcane-nebula":    { sv: "Nebulosa", en: "Nebula", mood: "lydisk harpa", bpm: 94, scale: "lydian", prog: [0, 2, -1, 2], lead: "harp", arp: "harp", bass: "bass", pad: "pad", style: "arp8", dens: 0.85, perc: ["shaker"], bassStyle: "pedal", motif: [0, 2] },
-  endless:  { sv: "Endless", en: "Endless", mood: "drivande", bpm: 112, scale: "mixo", prog: [0, -2, 5, -5], lead: "lead", arp: "pluck", bass: "bassSaw", pad: "pad", style: "arp16", dens: 1, perc: ["hat", "snare", "kick"], bassStyle: "pulse8", motif: [0, 1, 2, 3] },
-  boss:     { sv: "Bosskamp (förhandsvisning)", en: "Boss fight (preview)", mood: "moll, hotfull", bpm: 128, scale: "phryg", prog: [0, 1, -2, 1], lead: "saw", arp: "saw", bass: "bassSaw", pad: "darkPad", style: "boss", dens: 1, perc: ["kick", "snare", "hat"], bassStyle: "pulse8", motif: [0, 2], preview: true },
+  menu:     { sv: "Huvudmeny", en: "Main menu", mood: "warm, inbjudande", bpm: 84, scale: "pentaMaj", prog: [0, -5, -3, -7], lead: "kalimba", arp: "harp", bass: "bass", pad: "pad", style: "arp8", dens: 0.55, perc: ["shaker"], bassStyle: "pedal", motif: [0, 2], rootHz: 587.33, motifNotes: [0, 7, 5, 2] },
+  /* Sommaräng — C5, major pentatonic, skipping kalimba/flute, unhurried meadow pulse */
+  "meadow-classic":   { sv: "Sommaräng", en: "Summer meadow", mood: "ljus äng, kalimba", bpm: 94, scale: "pentaMaj", prog: [0, 4, 7, 5], lead: "kalimba", arp: "flute", bass: "bass", pad: "pad", style: "sparse", dens: 0.48, perc: ["shaker"], bassStyle: "pedal", motif: [0, 2], rootHz: 523.25, motifNotes: [0, 4, 7, 9] },
+  "forest-deep":      { sv: "Djup skog", en: "Deep forest", mood: "samma ängsmotiv, träig marimba", bpm: 90, scale: "pentaMaj", prog: [0, 5, 4, 7], lead: "flute", arp: "marimba", bass: "bass", pad: "pad", style: "arp8", dens: 0.62, perc: ["wood"], bassStyle: "syncop", motif: [0, 3], rootHz: 523.25, motifNotes: [0, 4, 7, 9] },
+  "valley-highlands": { sv: "Högdal", en: "Highland valley", mood: "vid horn över ängen", bpm: 92, scale: "mixo", prog: [0, 5, 7, 4], lead: "horn", arp: "kalimba", bass: "bass", pad: "pad", style: "arp8", dens: 0.58, perc: ["tom"], bassStyle: "pedal", motif: [0, 2], rootHz: 523.25, motifNotes: [0, 4, 7, 9] },
+  /* Tropik — E5, mixolydian, steelpan + wood, syncopated 108 */
+  "tropic-classic":   { sv: "Tropik", en: "Tropics", mood: "studsig steelpan", bpm: 108, scale: "mixo", prog: [0, 5, 7, 4], lead: "steelpan", arp: "marimba", bass: "bass", pad: "pad", style: "syncop", dens: 0.7, perc: ["shaker", "wood"], bassStyle: "syncop", motif: [0, 2], rootHz: 659.25, motifNotes: [0, 2, 5, 7] },
+  "lagoon-paradise":  { sv: "Lagun", en: "Lagoon", mood: "gungande lagun, samma tropikmotiv", bpm: 108, scale: "mixo", prog: [0, 7, 5, 4], lead: "steelpan", arp: "steelpan", bass: "bass", pad: "pad", style: "syncop", dens: 0.68, perc: ["shaker", "wood"], bassStyle: "syncop", motif: [0, 2], rootHz: 659.25, motifNotes: [0, 2, 5, 7] },
+  /* Solnedgång — F5, mixolydian gold, slower dusk 86; neon keeps the world root */
+  "sunset-classic":   { sv: "Solnedgång", en: "Sunset", mood: "gyllene pluck, långsam skymning", bpm: 86, scale: "mixo", prog: [0, 4, -3, 5], lead: "lead", arp: "pluck", bass: "bass", pad: "pad", style: "arp8", dens: 0.62, perc: ["shaker"], bassStyle: "pedal", motif: [0, 2], rootHz: 698.46, motifNotes: [0, 4, 2, 7] },
+  "city-neon":        { sv: "Neonstad", en: "Neon city", mood: "hamn-neon, samma solnedgångsrot", bpm: 102, scale: "pentaMin", prog: [0, -2, 5, 3], lead: "synth", arp: "synth", bass: "bassSaw", pad: "darkPad", style: "arp16", dens: 0.92, perc: ["hat", "clap"], bassStyle: "pulse8", motif: [0, 2], rootHz: 698.46, motifNotes: [0, 3, 7, 10] },
+  /* Vinter — G5, lydian bells, sparse 72 */
+  "winter-classic":   { sv: "Vinter", en: "Winter", mood: "glesa klockor", bpm: 74, scale: "lydian", prog: [0, 2, 7, 5], lead: "bells", arp: "glass", bass: "bass", pad: "pad", style: "sparse", dens: 0.38, perc: ["tick"], bassStyle: "pedal", motif: [0, 2], rootHz: 783.99, motifNotes: [0, 7, 11, 12] },
+  "glacier-aurora":   { sv: "Glaciär", en: "Glacier", mood: "kristall över samma vintermotiv", bpm: 72, scale: "lydian", prog: [0, 2, 5, 7], lead: "glass", arp: "bells", bass: "bass", pad: "pad", style: "sparse", dens: 0.42, perc: ["tick"], bassStyle: "pedal", motif: [0, 2], rootHz: 783.99, motifNotes: [0, 7, 11, 12] },
+  rimewake:           { sv: "Rimewake", en: "Rimewake", mood: "mörkare vinter, dorisk färg", bpm: 70, scale: "dorian", prog: [0, -2, 5, 3], lead: "horn", arp: "glass", bass: "bass", pad: "darkPad", style: "arp8", dens: 0.48, perc: ["tom", "tick"], bassStyle: "pedal", motif: [0, 2], rootHz: 783.99, motifNotes: [0, 7, 10, 12] },
+  /* Magi — Eb5, lydian raised-fourth, harp/glass/FM 100 */
+  "magic-classic":    { sv: "Magi", en: "Magic", mood: "lydisk harpa, höjd kvart", bpm: 100, scale: "lydian", prog: [0, 2, 6, 4], lead: "harp", arp: "glass", bass: "bass", pad: "pad", style: "arp8", dens: 0.64, perc: ["shaker"], bassStyle: "pedal", motif: [0, 2], rootHz: 622.25, motifNotes: [0, 6, 7, 11] },
+  "space-deep":       { sv: "Rymd", en: "Deep space", mood: "FM över samma magimotiv", bpm: 100, scale: "lydian", prog: [0, 6, 2, 7], lead: "fm", arp: "fm", bass: "bassSaw", pad: "darkPad", style: "arp16", dens: 0.78, perc: ["tick", "hat"], bassStyle: "pedal", motif: [0, 2], rootHz: 622.25, motifNotes: [0, 6, 7, 11] },
+  "arcane-nebula":    { sv: "Nebulosa", en: "Nebula", mood: "lydisk harpa, nebulosa", bpm: 98, scale: "lydian", prog: [0, 2, 6, 7], lead: "harp", arp: "harp", bass: "bass", pad: "pad", style: "arp8", dens: 0.8, perc: ["shaker"], bassStyle: "pedal", motif: [0, 2], rootHz: 622.25, motifNotes: [0, 6, 7, 11] },
+  endless:  { sv: "Endless", en: "Endless", mood: "drivande", bpm: 112, scale: "mixo", prog: [0, -2, 5, -5], lead: "lead", arp: "pluck", bass: "bassSaw", pad: "pad", style: "arp16", dens: 1, perc: ["hat", "snare", "kick"], bassStyle: "pulse8", motif: [0, 1, 2, 3], rootHz: 587.33, motifNotes: [0, 7, 5, 2] },
+  boss:     { sv: "Bosskamp", en: "Boss fight", mood: "moll, hotfull", bpm: 128, scale: "phryg", prog: [0, 1, -2, 1], lead: "saw", arp: "saw", bass: "bassSaw", pad: "darkPad", style: "boss", dens: 1, perc: ["kick", "snare", "hat"], bassStyle: "pulse8", motif: [0, 2], preview: false, rootHz: 554.37, motifNotes: [0, 1, 7, 6] },
   /* Seasonal event music (t272u): original WebAudio themes, table-driven, mid-rich. */
   "event-jul": { sv: "Jul", en: "Christmas", mood: "klockor och bjällror, varm dur", bpm: 90, scale: "major", prog: [5, 0, 9, 7], lead: "bells", arp: "glass", bass: "bass", pad: "pad", style: "sparse", dens: 0.55, perc: ["sleigh", "tick"], bassStyle: "pedal", motif: [0, 4] },
   "event-halloween": { sv: "Halloween", en: "Halloween", mood: "lekfullt kuslig, orgel och theremin", bpm: 84, scale: "phryg", prog: [0, -3, 4, -7], lead: "organ", arp: "theremin", bass: "bassSaw", pad: "darkPad", style: "sparse", dens: 0.45, perc: ["tick"], bassStyle: "pedal", motif: [0, 3] }
 };
 const THEME_ORDER = ["menu", "meadow-classic", "forest-deep", "valley-highlands", "lagoon-paradise", "sunset-classic", "city-neon", "glacier-aurora", "rimewake", "space-deep", "arcane-nebula", "endless", "boss", "tropic-classic", "winter-classic", "magic-classic", "event-jul", "event-halloween"];
 const GROUP_FALLBACK = { meadow: "meadow-classic", tropic: "lagoon-paradise", sunset: "sunset-classic", winter: "glacier-aurora", magic: "arcane-nebula" };
+const WORLD_THEME = { meadow: "meadow-classic", tropic: "tropic-classic", sunset: "sunset-classic", winter: "winter-classic", magic: "magic-classic" };
 function themeForEnv(envId) {
   if (envId && THEMES[envId]) return envId;
   const g = String(envId || "").split("-")[0];
-  return GROUP_FALLBACK[g] || "meadow-classic";
+  return GROUP_FALLBACK[g] || WORLD_THEME[g] || "meadow-classic";
+}
+function themeForWorld(worldKey) {
+  const g = String(worldKey || "").split("-")[0];
+  return WORLD_THEME[g] || GROUP_FALLBACK[g] || "meadow-classic";
 }
 /* Seasonal event music table (t272u). Add a row to enable sommar / påsk later.
    Activation: debug (?event= / pfb_fx_event) → monet event id / equipped theme → calendar range. */
@@ -240,41 +255,43 @@ function scheduleTheme(ctx, out, id, layer, t0) {
   const th = THEMES[id]; if (!th) throw new Error("theme " + id);
   const sc = SCALES[th.scale], e8 = 30 / th.bpm, rnd = mulberry(strSeed(id + ":" + layer));
   const I = (n) => INST[n];
+  const H = (semi) => hzT(th, semi);
+  const motifNotes = themeMotif(th);
   for (let cy = 0; cy < CYCLES; cy++) {
     const r = th.prog[cy % th.prog.length], rn = ((r + 7) % 12 + 12) % 12 - 7, tc = t0 + cy * STEPS * e8;
     const third = sc.indexOf(3) >= 0 && sc.indexOf(4) < 0 ? 3 : 4;
     if (layer === "base") {
-      // pad chord (root, third/fifth) around D4–A5 — mid band
-      const padF = [hz(rn - 12), hz(rn - 5), hz(rn + third)];
+      // pad chord (root, third/fifth) in the world root's mid band
+      const padF = [H(rn - 12), H(rn - 5), H(rn + third)];
       padF.forEach((f, i) => I(th.pad)(ctx, out, tc, f, STEPS * e8 + 0.02, i ? 0.045 : 0.03));
-      // bass (D3–D4 fundamentals; harmonics carry it on phones)
-      const bf = hz(rn - 24);
+      // bass fundamentals; harmonics carry the line on phones
+      const bf = H(rn - 24);
       const pat = th.bassStyle === "pulse8" ? [0, 2, 4, 6, 8, 10, 12, 14] : th.bassStyle === "syncop" ? [0, 3, 6, 8, 11, 14] : [0, 8];
       for (const s of pat) I(th.bass)(ctx, out, tc + s * e8, (th.bassStyle === "pulse8" && s % 4 === 2) ? bf * 2 : bf, (th.bassStyle === "pedal" ? 8 : 2) * e8, th.bassStyle === "pulse8" ? 0.1 : th.bassStyle === "pedal" ? 0.085 : 0.11);
-      // signature motif on selected cycles (lead instrument), answer phrase otherwise
+      // world signature motif on selected cycles (lead instrument), answer phrase otherwise
       if (th.motif.indexOf(cy) >= 0) {
-        MOTIF.forEach((m, i) => I(th.lead)(ctx, out, tc + i * 2 * e8, hz(m), 2 * e8 * 0.95, 0.14));
-        I(th.lead)(ctx, out, tc + 8 * e8, hz(MOTIF[3] - 3 + (id === "boss" ? -1 : 0)), 3 * e8, 0.09);
+        motifNotes.forEach((m, i) => I(th.lead)(ctx, out, tc + i * 2 * e8, H(m), 2 * e8 * 0.95, 0.14));
+        I(th.lead)(ctx, out, tc + 8 * e8, H(motifNotes[3] - 3 + (id === "boss" ? -1 : 0)), 3 * e8, 0.09);
       } else {
-        for (let k = 0; k < 3; k++) { const d = Math.floor(rnd() * 5); I(th.lead)(ctx, out, tc + (2 + k * 4) * e8, hz(rn + deg(sc, d)), 3 * e8, 0.08); }
+        for (let k = 0; k < 3; k++) { const d = Math.floor(rnd() * 5); I(th.lead)(ctx, out, tc + (2 + k * 4) * e8, H(rn + deg(sc, d)), 3 * e8, 0.08); }
       }
     } else { // drive
       const chord = [0, third, 7, 12].map(x => x + rn);
       for (let s = 0; s < STEPS; s++) {
         const ts = tc + s * e8;
         if (th.style === "sparse") {
-          if (s % 2 === 0 && rnd() < th.dens) I(th.arp)(ctx, out, ts, hz(chord[Math.floor(rnd() * 4)] + (rnd() < 0.3 ? 12 : 0)), e8 * 2, 0.08);
+          if (s % 2 === 0 && rnd() < th.dens) I(th.arp)(ctx, out, ts, H(chord[Math.floor(rnd() * 4)] + (rnd() < 0.3 ? 12 : 0)), e8 * 2, 0.08);
         } else if (th.style === "syncop") {
-          if ([0, 3, 6, 8, 10, 11, 14].indexOf(s) >= 0 || rnd() < th.dens * 0.2) I(th.arp)(ctx, out, ts, hz(chord[(s * 3) % 4] + (s % 8 === 6 ? 12 : 0)), e8, 0.08);
+          if ([0, 3, 6, 8, 10, 11, 14].indexOf(s) >= 0 || rnd() < th.dens * 0.2) I(th.arp)(ctx, out, ts, H(chord[(s * 3) % 4] + (s % 8 === 6 ? 12 : 0)), e8, 0.08);
         } else if (th.style === "arp8") {
-          if (rnd() < th.dens || s % 4 === 0) { const up = [0, 1, 2, 3, 2, 1, 0, 2]; I(th.arp)(ctx, out, ts, hz(chord[up[s % 8]]), e8, 0.07); }
+          if (rnd() < th.dens || s % 4 === 0) { const up = [0, 1, 2, 3, 2, 1, 0, 2]; I(th.arp)(ctx, out, ts, H(chord[up[s % 8]]), e8, 0.07); }
         } else { // arp16 / boss: two sixteenths per step
           for (let h = 0; h < 2; h++) {
             const idx = (s * 2 + h) % 8, seq = th.style === "boss" ? [0, 0, 3, 0, 1, 0, 2, 1] : [0, 1, 2, 3, 2, 1, 2, 3];
             const semi = th.style === "boss" ? [0, 1, 7, 12][seq[idx]] + rn : chord[seq[idx]];
-            if (rnd() < th.dens || h === 0) I(th.arp)(ctx, out, ts + h * e8 / 2, hz(semi), e8 / 2, th.style === "boss" ? 0.06 : 0.055);
+            if (rnd() < th.dens || h === 0) I(th.arp)(ctx, out, ts + h * e8 / 2, H(semi), e8 / 2, th.style === "boss" ? 0.06 : 0.055);
           }
-          if (th.style === "boss" && (s === 0 || s === 6 || s === 12)) for (const x of [0, 3, 6]) I("saw")(ctx, out, ts, hz(rn + x), e8 * 1.2, 0.045); // stabs (minor + tritone)
+          if (th.style === "boss" && (s === 0 || s === 6 || s === 12)) for (const x of [0, 3, 6]) I("saw")(ctx, out, ts, H(rn + x), e8 * 1.2, 0.045); // stabs (minor + tritone)
         }
         // percussion
         for (const p of th.perc) {
@@ -321,11 +338,13 @@ async function renderTheme(id, layer, sr, mkBuffer) {
    play(name)(ctx, out, t, opts) → end time. Gains are pre-mixed so peaks stay < ~0.5. */
 const PASS_SCALE = [0, 2, 4, 7, 9, 12, 14];
 const CUES = {
-  /* Soft feathery whoosh with slight pitch variation (not a beep). */
+  /* Soft feathery whoosh with organic pitch/timbre variation (not a beep). */
   flap: (c, o, t) => {
-    const det = ((Math.random() * 3 - 1.5) / 12);
-    noise(c, o, t, { dur: 0.07, g: 0.11, bp: 900, q: 0.7, sweep: 2100, a: 0.006 });
-    return tone(c, o, t, { f: hz(det, 700), dur: 0.05, g: 0.045, a: 0.003, type: "triangle", slide: hz(det, 820), lp: 2400 });
+    const det = (Math.random() * 4 - 2);
+    const bp = 820 + Math.random() * 280;
+    noise(c, o, t, { dur: 0.075, g: 0.1, bp, q: 0.65, sweep: bp + 1100 + Math.random() * 400, a: 0.005 });
+    tone(c, o, t, { f: hz(det, 680 + Math.random() * 40), dur: 0.055, g: 0.04, a: 0.003, type: "triangle", slide: hz(det, 800), lp: 2300 });
+    return noise(c, o, t + 0.012, { dur: 0.04, g: 0.035, bp: 2400, q: 1.1, sweep: 1600, a: 0.002 });
   },
   /* Soft chime; rising pentatonic on streaks; short so repeats stay pleasant. */
   score: (c, o, t, op) => {
@@ -335,12 +354,29 @@ const CUES = {
   },
   /* Bright sparkle, alternating notes, combo ladder (opts.n). */
   coin: (c, o, t, op) => {
-    const ladder = [0, 4, 7, 11, 12, 16];
+    const ladder = [0, 4, 7, 11, 12, 16, 19];
     const n = ((op && op.n) | 0) % ladder.length;
     const alt = n % 2 ? 4 : 0;
     const f = hz(ladder[n] + alt, 1046.5);
-    tone(c, o, t, { f, dur: 0.08, g: 0.1, a: 0.002, type: "sine" });
-    return tone(c, o, t + 0.05, { f: f * (n % 2 ? 1.25 : 1.5), dur: 0.1, g: 0.07, a: 0.002, type: "sine" });
+    tone(c, o, t, { f, dur: 0.07, g: 0.095, a: 0.002, type: "sine" });
+    tone(c, o, t + 0.045, { f: f * (n % 2 ? 1.25 : 1.5), dur: 0.11, g: 0.07, a: 0.002, type: "sine" });
+    return tone(c, o, t + 0.02, { f: f * 2, dur: 0.06, g: 0.03, a: 0.002, type: "triangle", lp: 4200 });
+  },
+  silverCoin: (c, o, t) => {
+    tone(c, o, t, { f: 1318, dur: 0.09, g: 0.09, a: 0.002, type: "triangle" });
+    return tone(c, o, t + 0.07, { f: 1760, dur: 0.14, g: 0.07, a: 0.002, type: "sine" });
+  },
+  goldCoin: (c, o, t) => {
+    tone(c, o, t, { f: 1568, dur: 0.09, g: 0.1, a: 0.002, type: "triangle" });
+    tone(c, o, t + 0.07, { f: 2093, dur: 0.12, g: 0.08, a: 0.002, type: "sine" });
+    return bell(c, o, t + 0.14, { f: 2637, dur: 0.28, g: 0.055, ratios: [1, 2.0, 2.76], amps: [1, 0.35, 0.18] });
+  },
+  /* Energetic whoosh + harmonic boost chime. Used for speed-ring style pickups and wind boosts. */
+  speedRing: (c, o, t) => {
+    noise(c, o, t, { dur: 0.16, g: 0.1, bp: 700, q: 0.9, sweep: 2800, a: 0.012 });
+    tone(c, o, t + 0.04, { f: hz(7, 880), dur: 0.12, g: 0.08, a: 0.003, type: "triangle", slide: hz(12, 880) });
+    tone(c, o, t + 0.09, { f: hz(12, 880), dur: 0.16, g: 0.07, a: 0.003, type: "sine" });
+    return tone(c, o, t + 0.14, { f: hz(19, 880), dur: 0.18, g: 0.05, a: 0.003, type: "sine" });
   },
   /* Richer Guldfjäder shimmer: short glass arpeggio. */
   feather: (c, o, t) => {
@@ -349,14 +385,18 @@ const CUES = {
     return bell(c, o, t + 0.09, { f: hz(12, 1568), dur: 0.28, g: 0.05, ratios: [1, 2.0, 2.76], amps: [1, 0.35, 0.18] });
   },
   near: (c, o, t) => { noise(c, o, t, { dur: 0.09, g: 0.07, bp: 1850, q: 1.4, sweep: 2600 }); return tone(c, o, t, { f: 1760, dur: 0.11, g: 0.07, a: 0.002, slide: 1480, type: "triangle" }); },
-  /* Thud + feather puff — quieter body so mid puff carries ≥40% of 600–4000 Hz; no harsh snap. */
+  /* Punchy thud + feather puff — mid body carries the hit on phones; no harsh snap or clip. */
   hit: (c, o, t) => {
-    tone(c, o, t, { f: 160, dur: 0.18, g: 0.06, a: 0.003, slide: 110, parts: [0.4, 0.8, 1, 0.7, 0.4] });
-    noise(c, o, t, { dur: 0.16, g: 0.16, bp: 1200, q: 0.8, sweep: 900, a: 0.004 });
-    return noise(c, o, t + 0.02, { dur: 0.14, g: 0.14, bp: 1900, q: 0.9, sweep: 1400 }); /* feather puff */
+    tone(c, o, t, { f: 180, dur: 0.16, g: 0.055, a: 0.003, slide: 105, parts: [0.35, 0.75, 1, 0.7, 0.4] });
+    noise(c, o, t, { dur: 0.14, g: 0.15, bp: 1250, q: 0.75, sweep: 880, a: 0.003 });
+    noise(c, o, t + 0.018, { dur: 0.13, g: 0.13, bp: 1950, q: 0.85, sweep: 1350 });
+    return tone(c, o, t + 0.01, { f: 740, dur: 0.08, g: 0.04, a: 0.002, type: "triangle", slide: 420, lp: 2200 });
   },
   fall: (c, o, t) => { tone(c, o, t, { f: 880, dur: 0.42, g: 0.1, a: 0.004, slide: 330, parts: [1, 0.45, 0.25] }); return noise(c, o, t + 0.3, { dur: 0.14, g: 0.12, bp: 900, q: 0.8 }); },
-  click: (c, o, t) => tone(c, o, t, { f: 988, dur: 0.045, g: 0.07, a: 0.001, type: "triangle", slide: 780, lp: 2600 }),
+  click: (c, o, t) => {
+    tone(c, o, t, { f: 988, dur: 0.042, g: 0.065, a: 0.001, type: "triangle", slide: 780, lp: 2600 });
+    return noise(c, o, t, { dur: 0.018, g: 0.025, bp: 2200, q: 1.4, a: 0.001 });
+  },
   clickDeny: (c, o, t) => { tone(c, o, t, { f: 830, dur: 0.08, g: 0.08, a: 0.002, parts: [1, 0.7, 0.5, 0.3] }); return tone(c, o, t + 0.09, { f: 698, dur: 0.11, g: 0.08, a: 0.002, parts: [1, 0.7, 0.5, 0.3] }); },
   swoosh: (c, o, t) => noise(c, o, t, { dur: 0.18, g: 0.08, bp: 700, q: 1.1, sweep: 2600, a: 0.04 }),
   chirp: (c, o, t) => { tone(c, o, t, { f: 2200, dur: 0.07, g: 0.06, a: 0.002, slide: 2900 }); return tone(c, o, t + 0.09, { f: 2400, dur: 0.08, g: 0.05, a: 0.002, slide: 3100 }); },
@@ -367,22 +407,27 @@ const CUES = {
   warnSaw: (c, o, t) => tone(c, o, t, { f: 980, dur: 0.22, g: 0.05, a: 0.01, type: "sawtooth", lp: 2600, slide: 1240 }),
   wind: (c, o, t, op) => noise(c, o, t, { dur: op && op.soft ? 0.35 : 0.5, g: op && op.soft ? 0.05 : 0.08, bp: 900, q: 0.9, sweep: 1500, a: 0.12 }),
   // stingers (one at a time; ducks music)
-  fanfare: (c, o, t) => { [0, 4, 7, 12].forEach((s, i) => INST.pluck(c, o, t + i * 0.08, hz(s), 0.32, 0.1)); INST.horn(c, o, t + 0.28, hz(7), 0.4, 0.05); return INST.kalimba(c, o, t + 0.34, hz(16), 0.55, 0.09) + 0.5; },
+  fanfare: (c, o, t) => { [0, 4, 7, 12].forEach((s, i) => INST.pluck(c, o, t + i * 0.08, hz(s), 0.32, 0.1)); INST.horn(c, o, t + 0.28, hz(7), 0.4, 0.05); INST.kalimba(c, o, t + 0.34, hz(16), 0.55, 0.09); return bell(c, o, t + 0.48, { f: hz(19), dur: 0.7, g: 0.06 }) + 0.2; },
   levelUp: (c, o, t) => { [0, 7, 12].forEach((s, i) => INST.kalimba(c, o, t + i * 0.08, hz(s), 0.3, 0.09)); return t + 0.8; },
   medal: (c, o, t) => { bell(c, o, t, { f: hz(12), dur: 1.0, g: 0.1 }); return bell(c, o, t + 0.12, { f: hz(19), dur: 0.9, g: 0.07 }); },
   record: (c, o, t) => { MOTIF.forEach((m, i) => INST.kalimba(c, o, t + i * 0.1, hz(m), 0.25, 0.1)); return bell(c, o, t + 0.42, { f: hz(12), dur: 1.0, g: 0.08 }); },
-  milestone: (c, o, t) => { INST.pluck(c, o, t, hz(7), 0.2, 0.1); return INST.pluck(c, o, t + 0.1, hz(12), 0.3, 0.1) + 0.2; },
+  milestone: (c, o, t) => { INST.pluck(c, o, t, hz(7), 0.2, 0.1); INST.pluck(c, o, t + 0.1, hz(12), 0.3, 0.1); return INST.glass(c, o, t + 0.2, hz(16), 0.35, 0.05) + 0.15; },
   worldComplete: (c, o, t) => { MOTIF.forEach((m, i) => INST.horn(c, o, t + i * 0.18, hz(m), 0.3, 0.08)); [0, 4, 7].forEach(s => INST.pad(c, o, t + 0.72, hz(s), 1.4, 0.04)); return bell(c, o, t + 0.72, { f: hz(12), dur: 1.4, g: 0.08 }); },
-  unlock: (c, o, t) => { [0, 4, 7, 12, 16].forEach((s, i) => INST.glass(c, o, t + i * 0.065, hz(s), 0.35, 0.055)); INST.kalimba(c, o, t + 0.36, hz(19), 0.45, 0.07); return t + 1.05; },
+  unlock: (c, o, t) => { [0, 4, 7, 12, 16].forEach((s, i) => INST.glass(c, o, t + i * 0.065, hz(s), 0.35, 0.055)); INST.kalimba(c, o, t + 0.36, hz(19), 0.45, 0.07); return bell(c, o, t + 0.5, { f: hz(24), dur: 0.7, g: 0.05 }); },
   dailyStart: (c, o, t) => { INST.kalimba(c, o, t, hz(0), 0.2, 0.09); return INST.kalimba(c, o, t + 0.12, hz(9), 0.3, 0.09) + 0.3; },
   victory: (c, o, t) => { [0, 7, 5, 2, 4, 12].forEach((m, i) => INST.lead(c, o, t + i * 0.15, hz(m), i === 5 ? 0.7 : 0.16, 0.1)); [0, 4, 7].forEach(s => INST.pad(c, o, t + 0.75, hz(s), 1.2, 0.04)); return t + 2.0; },
   gameOver: (c, o, t) => { [7, 5, 3, 2].forEach((m, i) => INST.lead(c, o, t + i * 0.22, hz(m), i === 3 ? 0.9 : 0.22, 0.1)); [0, 3, 7].forEach(s => INST.pad(c, o, t + 0.66, hz(s), 1.3, 0.035)); return t + 2.0; },
   motif: (c, o, t) => { MOTIF.forEach((m, i) => INST.kalimba(c, o, t + i * 0.16, hz(m), 0.3, 0.1)); return t + 1.1; },
-  // boss preview (sound test only — no boss gameplay exists yet)
-  bossAttack: (c, o, t) => { tone(c, o, t, { f: 660, dur: 0.45, g: 0.1, a: 0.01, parts: [0.4, 0.8, 1, 0.7, 0.5, 0.3], slide: 330, lp: 3000, det: 14 }); return noise(c, o, t, { dur: 0.4, g: 0.09, bp: 1200, q: 0.8, sweep: 650 }); },
+  bossEnter: (c, o, t) => {
+    INST.darkPad(c, o, t, hz(-12), 1.1, 0.05);
+    tone(c, o, t, { f: 196, dur: 0.7, g: 0.07, a: 0.04, slide: 147, parts: [0.4, 0.8, 1, 0.6, 0.35], lp: 1800 });
+    INST.horn(c, o, t + 0.28, hz(0), 0.45, 0.07);
+    return INST.horn(c, o, t + 0.52, hz(7), 0.55, 0.08);
+  },
+  bossAttack: (c, o, t) => { tone(c, o, t, { f: 660, dur: 0.42, g: 0.095, a: 0.012, parts: [0.4, 0.8, 1, 0.7, 0.5, 0.3], slide: 330, lp: 3000, det: 14 }); noise(c, o, t, { dur: 0.18, g: 0.05, bp: 1800, q: 1.1, sweep: 900, a: 0.02 }); return noise(c, o, t + 0.16, { dur: 0.28, g: 0.08, bp: 1100, q: 0.8, sweep: 620 }); },
   bossProjectile: (c, o, t) => { tone(c, o, t, { f: 1500, dur: 0.3, g: 0.07, a: 0.004, slide: 700, type: "triangle" }); return noise(c, o, t, { dur: 0.25, g: 0.04, bp: 2500, q: 2, sweep: 1200 }); },
-  bossHit: (c, o, t) => { bell(c, o, t, { f: 620, dur: 0.5, g: 0.1, ratios: [1, 2.66, 3.5, 5.1], amps: [1, 0.6, 0.4, 0.25] }); return noise(c, o, t, { dur: 0.08, g: 0.14, bp: 1600, q: 0.9 }); },
-  bossDefeat: (c, o, t) => { tone(c, o, t, { f: 300, dur: 0.7, g: 0.1, slide: 110, parts: [0.3, 0.6, 1, 0.8, 0.5, 0.3] }); noise(c, o, t, { dur: 0.6, g: 0.12, bp: 1300, q: 0.7, sweep: 500 }); MOTIF.forEach((m, i) => INST.horn(c, o, t + 0.7 + i * 0.16, hz(m), 0.3, 0.08)); return t + 2.0; },
+  bossHit: (c, o, t) => { bell(c, o, t, { f: 620, dur: 0.42, g: 0.1, ratios: [1, 2.66, 3.5, 5.1], amps: [1, 0.6, 0.4, 0.25] }); noise(c, o, t, { dur: 0.07, g: 0.13, bp: 1600, q: 0.9 }); return tone(c, o, t, { f: 240, dur: 0.12, g: 0.05, a: 0.002, slide: 140, parts: [0.4, 0.8, 1, 0.5] }); },
+  bossDefeat: (c, o, t) => { tone(c, o, t, { f: 300, dur: 0.7, g: 0.09, slide: 110, parts: [0.3, 0.6, 1, 0.8, 0.5, 0.3] }); noise(c, o, t, { dur: 0.55, g: 0.11, bp: 1300, q: 0.7, sweep: 500 }); MOTIF.forEach((m, i) => INST.horn(c, o, t + 0.7 + i * 0.16, hz(m), 0.3, 0.08)); [0, 4, 7].forEach(s => INST.pad(c, o, t + 1.3, hz(s), 0.9, 0.035)); return bell(c, o, t + 1.35, { f: hz(12), dur: 1.1, g: 0.07 }); },
   /* Short ambient / weather previews (also used by the sound test). Mid-rich, quiet. */
   ambWind: (c, o, t) => { noise(c, o, t, { dur: 1.6, g: 0.09, bp: 1200, q: 0.8, sweep: 1800, a: 0.2, sus: 0.7 }); return tone(c, o, t, { f: 880, dur: 1.6, g: 0.03, a: 0.3, type: "sine", lp: 2400, sus: 0.8, rel: 0.3 }); },
   ambBirds: (c, o, t) => { tone(c, o, t, { f: 2100, dur: 0.07, g: 0.06, a: 0.003, slide: 2600, type: "sine" }); return tone(c, o, t + 0.1, { f: 2500, dur: 0.08, g: 0.05, a: 0.003, slide: 3100, type: "sine" }); },
@@ -392,6 +437,7 @@ const CUES = {
 };
 const CUE_INFO = {
   flap: { sv: "Flax", cat: "spel" }, score: { sv: "Passage (+1)", cat: "spel" }, feather: { sv: "Guldfjäder", cat: "spel" }, coin: { sv: "Mynt", cat: "spel" },
+  silverCoin: { sv: "Silvermynt", cat: "spel" }, goldCoin: { sv: "Guldmynt", cat: "spel" }, speedRing: { sv: "Fartring", cat: "spel" },
   ambWind: { sv: "Ambiente: vind", cat: "miljo" }, ambBirds: { sv: "Ambiente: fåglar", cat: "miljo" }, ambWater: { sv: "Ambiente: vatten", cat: "miljo" },
   wxRain: { sv: "Väder: regn", cat: "miljo" }, wxThunder: { sv: "Väder: åska", cat: "miljo" },
   near: { sv: "Nära ögat", cat: "spel" }, hit: { sv: "Krock", cat: "spel" }, fall: { sv: "Fall", cat: "spel" },
@@ -405,8 +451,9 @@ const CUE_INFO = {
   unlock: { sv: "Upplåst", cat: "stinger", stinger: 3 }, dailyStart: { sv: "Dagens flygning", cat: "stinger", stinger: 1 },
   victory: { sv: "Seger-musik", cat: "stinger", stinger: 6 }, gameOver: { sv: "Game over-musik", cat: "stinger", stinger: 6 },
   motif: { sv: "Glidmotivet", cat: "stinger", stinger: 1 },
-  bossAttack: { sv: "Boss: attack (förhandsvisning)", cat: "boss" }, bossProjectile: { sv: "Boss: projektil (förhandsvisning)", cat: "boss" },
-  bossHit: { sv: "Boss: träff (förhandsvisning)", cat: "boss" }, bossDefeat: { sv: "Boss: besegrad (förhandsvisning)", cat: "boss", stinger: 6 }
+  bossEnter: { sv: "Boss: entré", cat: "boss", stinger: 4 },
+  bossAttack: { sv: "Boss: attack", cat: "boss" }, bossProjectile: { sv: "Boss: projektil", cat: "boss" },
+  bossHit: { sv: "Boss: träff", cat: "boss" }, bossDefeat: { sv: "Boss: besegrad", cat: "boss", stinger: 6 }
 };
 async function renderCue(name, opts, sr) {
   sr = sr || 44100;
@@ -419,7 +466,7 @@ async function renderCue(name, opts, sr) {
 
 window.GlideAudio = Object.freeze({
   VERSION: "glide-v1", ROOT, MOTIF, THEMES, THEME_ORDER, CUES, CUE_INFO, INST,
-  EVENT_MUSIC, eventThemeId, themeForEnv, themeLen, scheduleTheme, renderTheme, renderCue,
+  EVENT_MUSIC, eventThemeId, themeForEnv, themeForWorld, WORLD_THEME, themeLen, scheduleTheme, renderTheme, renderCue,
   play(ctx, out, name, t, opts) { const f = CUES[name]; return f ? f(ctx, out, t, opts || {}) : t; }
 });
 })();

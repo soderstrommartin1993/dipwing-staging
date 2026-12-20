@@ -466,7 +466,7 @@ async function renderCue(name, opts, sr) {
 
 window.GlideAudio = Object.freeze({
   VERSION: "glide-v1", ROOT, MOTIF, THEMES, THEME_ORDER, CUES, CUE_INFO, INST,
-  EVENT_MUSIC, eventThemeId, themeForEnv, themeForWorld, WORLD_THEME, themeLen, scheduleTheme, renderTheme, renderCue,
+  EVENT_MUSIC, eventThemeId, themeForEnv, themeForWorld, WORLD_THEME, WORLD_THEMES: WORLD_THEME, themeLen, scheduleTheme, renderTheme, renderCue,
   play(ctx, out, name, t, opts) { const f = CUES[name]; return f ? f(ctx, out, t, opts || {}) : t; }
 });
 })();

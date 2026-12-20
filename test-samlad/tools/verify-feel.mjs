@@ -22,7 +22,7 @@ ok(simHash === SIM_HASH, "test-samlad/src/sim-core.js unchanged (" + simHash.sli
 
 const files = [
   "src/audio-glide.js", "src/gaps-haptics.js", "src/feel-juice.js",
-  "src/boss.js", "src/game.js", "src/sim-core.js"
+  "src/boss.js", "src/game.js", "src/sim-core.js", "src/fartringar.js"
 ];
 for (const f of files) {
   const r = spawnSync(process.execPath, ["--check", join(root, f)], { encoding: "utf8" });
@@ -31,6 +31,7 @@ for (const f of files) {
 
 const html = readFileSync(join(root, "index.html"), "utf8");
 ok(html.includes('src/feel-juice.js'), "index.html loads feel-juice.js");
+ok(html.includes('src/fartringar.js'), "index.html loads fartringar.js");
 ok(html.includes("prefers-reduced-motion"), "index.html keeps prefers-reduced-motion rules");
 
 const juice = readFileSync(join(root, "src/feel-juice.js"), "utf8");
@@ -51,6 +52,12 @@ ok(game.includes("_why.game ? 0.28"), "pause ducks music");
 const boss = readFileSync(join(root, "src/boss.js"), "utf8");
 ok(boss.includes('AudioFX.setBossMode(true)'), "boss start enables boss music");
 ok(boss.includes('AudioFX.play("bossEnter")'), "boss start plays entrance cue");
+
+const rings = readFileSync(join(root, "src/fartringar.js"), "utf8");
+ok(rings.includes('AudioFX.play("speedRing")'), "fartringar pickup plays the speed-ring cue");
+ok(rings.includes('GapsHaptics.play("speedRing")'), "fartringar pickup uses the speed-ring haptic");
+ok(rings.includes("FeelJuice.speedRing"), "fartringar pickup triggers speed-ring juice");
+ok(!rings.includes("SIMC.") && !rings.includes("sim-core.js"), "fartringar never writes sim-core");
 
 /* Load GlideAudio in a VM with a minimal window. */
 const sandbox = { window: {}, console, Math, Float32Array, Map, WeakMap, URLSearchParams };
@@ -91,6 +98,7 @@ for (const c of needCues) ok(typeof G.CUES[c] === "function", "SFX cue " + c);
 
 ok(G.themeForWorld("meadow") === "meadow-classic", "themeForWorld meadow");
 ok(G.themeForWorld("magic") === "magic-classic", "themeForWorld magic");
+ok(G.WORLD_THEMES && G.WORLD_THEMES.winter === "winter-classic", "WORLD_THEMES alias is exported");
 ok(G.CUES.bossEnter.length >= 0, "bossEnter is callable");
 
 if (fails.length) {

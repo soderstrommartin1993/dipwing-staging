@@ -143,7 +143,7 @@
   .bestrow{display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap;}
   .bestbox{background:#f3ead6;border:2px solid #2b211822;border-radius:14px;padding:8px 6px;min-width:0;flex:1 1 0;}
   .bestbox b{display:block;font-size:22px;}
-  .bestbox span{font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#8a755a;}
+  .bestbox span{font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--ui-ink-3,#6E5A40);}
   /* HUD */
   #hud{position:absolute;inset:0;pointer-events:none;z-index:4;}
   #hud[hidden]{display:none;}
@@ -204,12 +204,12 @@
   }
   #pauseBtn:active{transform:translateY(2px);box-shadow:none;}
   button.feel-press,.btn.feel-press,.iconbtn.feel-press,.wbtn.feel-press,.chip.feel-press,.pill.feel-press{
-    transform:translateY(2px) scale(.97);
+    scale:.97;
     filter:brightness(1.06);
   }
   @media (prefers-reduced-motion:reduce){
     button.feel-press,.btn.feel-press,.iconbtn.feel-press,.wbtn.feel-press,.chip.feel-press,.pill.feel-press{
-      transform:none;filter:none;
+      scale:none;filter:none;
     }
   }
   /* tutorial finger */
@@ -351,7 +351,7 @@
     width:44px;height:44px;border-radius:12px;border:2px solid #ffffff55;background:#00000055;color:#fff;
     font-size:17px;cursor:pointer;backdrop-filter:blur(6px);
   }
-  .tiny{font-size:12px;color:#8a755a;font-weight:700;margin-top:10px;line-height:1.5;}
+  .tiny{font-size:12px;color:var(--ui-ink-3,#6E5A40);font-weight:700;margin-top:10px;line-height:1.5;}
   .modeseg{display:flex;gap:8px;width:100%;margin-top:10px;}
   .modeseg .btn{margin-top:0;font-size:13px;padding:9px 6px;flex:1;}
   .worldTag{font-size:12px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;color:#2e9e5b;}
@@ -366,7 +366,13 @@
   #clearStars .star.earned:nth-child(2){animation-delay:.15s;}
   #clearStars .star.earned:nth-child(3){animation-delay:.3s;}
   @keyframes starPop{from{transform:scale(0) rotate(-30deg);opacity:0}to{transform:scale(1) rotate(0);opacity:1}}
-  #clearNewBest{display:inline-block;margin:8px 0 2px;background:linear-gradient(180deg,#ffd45e,#ff9a3c);border:2px solid #2b2118;border-radius:999px;padding:5px 14px;font-size:13px;font-weight:900;letter-spacing:1px;animation:bestPulse 1.6s ease-in-out infinite;}
+  .over-progress-wrap{margin:6px 0 8px;padding:8px 11px;border-radius:14px;background:linear-gradient(135deg,rgba(255,212,94,.22),rgba(255,138,76,.14));border:1.5px solid rgba(255,196,86,.55);font-size:13px;font-weight:800;color:#FFF4CC;text-shadow:0 1px 2px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:5px;align-items:center;}
+.over-vt-chip{appearance:none;border:1.5px solid #d4961a;background:linear-gradient(180deg,#fff3c4,#ffd966);color:#3d2405;border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:900;cursor:pointer;min-height:34px;}
+#clearFirstBadge{display:inline-block;margin:4px 0 2px;background:linear-gradient(180deg,#fff1a8,#ffbe3b 62%,#f08c1e);border:2px solid #593106;color:#3a1d00;border-radius:999px;padding:5px 14px;font-size:12.5px;font-weight:900;letter-spacing:.8px;box-shadow:0 0 18px rgba(255,200,64,.65);animation:bestPulse 1.4s ease-in-out infinite;}
+#clearCard.first-clear{box-shadow:0 0 0 2px rgba(255,204,77,.8),0 14px 36px rgba(255,168,38,.32);}
+#courseOv .btn,#courseOv button{min-height:54px !important;height:auto !important;flex-shrink:0 !important;padding-top:10px !important;padding-bottom:10px !important;}
+#overOv #retryBtn{min-height:48px;font-size:15.5px;font-weight:900;box-shadow:0 4px 14px rgba(46,184,92,.32);}
+#clearNewBest{display:inline-block;margin:8px 0 2px;background:linear-gradient(180deg,#ffd45e,#ff9a3c);border:2px solid #2b2118;border-radius:999px;padding:5px 14px;font-size:13px;font-weight:900;letter-spacing:1px;animation:bestPulse 1.6s ease-in-out infinite;}
   @keyframes bestPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
   #nextWorldCard{margin-top:12px;border:2.5px solid #2b2118;border-radius:16px;overflow:hidden;background:#f3ead6;animation:nextReveal .6s ease backwards;}
   @keyframes nextReveal{from{transform:translateY(14px);opacity:0}to{transform:translateY(0);opacity:1}}
@@ -409,7 +415,7 @@
   .world-art .lock{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:28px;background:#00000033;}
   .world-meta{flex:1;min-width:0;}
   .world-meta b{font-size:16px;display:block;}
-  .world-meta small{font-size:11.5px;font-weight:800;letter-spacing:.4px;color:#8a755a;display:block;margin-top:1px;}
+  .world-meta small{font-size:11.5px;font-weight:800;letter-spacing:.4px;color:var(--ui-ink-3,#6E5A40);display:block;margin-top:1px;}
   .world-prog{font-size:12px;font-weight:800;color:#5b4c3a;margin-top:4px;}
   .world-go{flex:none;display:flex;flex-direction:column;gap:6px;align-items:stretch;}
   .wbtn{font:inherit;font-weight:900;font-size:13px;border:2.5px solid #2b2118;border-radius:12px;padding:9px 12px;cursor:pointer;background:linear-gradient(180deg,#ffd45e,#ffb830);color:#2b2118;box-shadow:0 3px 0 #2b2118;white-space:nowrap;}
@@ -428,10 +434,10 @@
   .lvl:focus-visible,.wbtn:focus-visible,#muteBtn:focus-visible,#pauseBtn:focus-visible{outline:3px solid #2e9e5b;outline-offset:2px;}
   body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after{animation:none !important;transition:none !important;}
   .settingsrow{margin-top:12px;border:2px dashed #2b211855;border-radius:14px;padding:10px 12px;background:#f7f0e0;}
-  .settingsrow .settitle{font-size:12px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;color:#8a755a;margin-bottom:6px;display:block;}
+  .settingsrow .settitle{font-size:12px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;color:var(--ui-ink-3,#6E5A40);margin-bottom:6px;display:block;}
   .settingsrow .btn{margin-top:6px;font-size:13px;padding:9px 6px;}
   .settingsrow .tiny{margin-top:6px;}
-  #coachTip{border:2.5px dashed #2e9e5b;border-radius:14px;background:#eefbef;color:#1d4028;
+  #coachTip{border:1.5px solid rgba(246,201,69,.46);border-radius:14px;background:linear-gradient(155deg,rgba(26,40,98,.94),rgba(14,22,58,.96));color:#eef3ff;box-shadow:0 6px 16px rgba(5,9,28,.34);
     font-size:13.5px;font-weight:700;line-height:1.45;padding:10px 12px;margin:10px 0 2px;text-align:left;}
   #coachTip[hidden]{display:none;}
   /* Phase 1A — fjäderpill (HUD), dagkort, fågelkort */
@@ -461,9 +467,9 @@
   #overEarned{color:#0f6a5c;font-weight:900;font-size:14px;}
   #dailyGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 2px;}
   .daycard{background:#f3ead6;border:2.5px solid #2b211844;border-radius:12px;padding:5px 2px;text-align:center;}
-  .daycard .daynum{font-size:10.5px;font-weight:900;letter-spacing:1px;text-transform:uppercase;color:#8a755a;}
+  .daycard .daynum{font-size:10.5px;font-weight:900;letter-spacing:1px;text-transform:uppercase;color:var(--ui-ink-3,#6E5A40);}
   .daycard .dayreward{font-size:19px;font-weight:900;color:#2b2118;}
-  .daycard .daystate{font-size:10.5px;font-weight:800;color:#8a755a;margin-top:2px;}
+  .daycard .daystate{font-size:10.5px;font-weight:800;color:var(--ui-ink-3,#6E5A40);margin-top:2px;}
   .daycard.claimed{background:#e4f5e4;border-color:#2e9e5b;}
   .daycard.claimed .dayreward{color:#1d6a3c;}
   .daycard.today{border-color:#ffb830;box-shadow:0 0 0 2px #ffb83088;background:#fff6df;}
@@ -759,7 +765,7 @@
   .lv-tile.done{background:linear-gradient(170deg,#fff8de,#f8e3a8);}
   .lv-tile.mastered{background:linear-gradient(170deg,#ffe3dc,#f6b9a8);}
   .lv-tile.current{outline:3px solid #3B4CC0;outline-offset:1px;}
-  .lv-tile.locked{background:#dcd7ce;border-color:#9b968c;color:#8a857b;box-shadow:none;cursor:not-allowed;}
+  .lv-tile.locked{background:#dcd7ce;border-color:var(--ui-ink-4,#6B665C);color:#8a857b;box-shadow:none;cursor:not-allowed;}
   .lv-tile.locked .lv-num{font-size:15px;filter:grayscale(1);}
   .lv-pips{display:flex;gap:2px;line-height:1;}
   .lv-pip{width:14px;height:14px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:1000;border:1px solid currentColor;background:#fff;}
@@ -1081,7 +1087,164 @@
   body.dw-hi-contrast .tiny,body.dw-hi-contrast .desc{color:#1A1433;}
   #gapsMenuRow{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;}
   #gapsMenuRow .btn{flex:1;min-height:44px;font-size:14px;}
-</style>
+
+/* === DIPWING SHOP & SAIL PASS OVERHAUL 2.0 (mobile-first 390x844, 0 overflow) === */
+#shopAfford[hidden],#shopAfford:empty,#shopFeatured[hidden],#shopFeatured:empty,#shopAtelierPrestige[hidden],#shopAtelierPrestige:empty{display:none!important;padding:0!important;margin:0!important;border:0!important;}
+body.dwp #birdsOv #dwpMain{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;}
+body.dwp #birdsOv #birdsGrid.shop-grid{padding-bottom:28px;}
+#birdsOv #birdsGrid.shop-grid > .sp2-cur-sec,
+#birdsOv #birdsGrid.shop-grid > .sp2-subtabs,
+#birdsOv #birdsGrid.shop-grid > .sp2-panel,
+#birdsOv #birdsGrid.shop-grid > .sp2-hero{grid-column:1 / -1;min-width:0;max-width:100%;box-sizing:border-box;}
+
+/* Supporterpack 149 kr Hero */
+body.dwp #birdsOv .sp2-hero{
+  display:grid!important;grid-template-columns:96px minmax(0,1fr)!important;align-items:center;gap:12px;
+  padding:14px!important;border-radius:18px!important;
+  background:radial-gradient(120% 90% at 15% 10%,rgba(246,201,69,.22),transparent 60%),linear-gradient(145deg,#111b48 0%,#1d2e75 56%,#2b3d8f 100%)!important;
+  border:2px solid #f6c945!important;box-shadow:0 10px 26px rgba(8,13,38,.52),inset 0 1px 0 rgba(255,244,184,.35)!important;
+}
+body.dwp #birdsOv .sp2-hero-art{width:96px;height:96px;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(246,201,69,.24),rgba(13,20,56,.4) 72%);border-radius:14px;border:1px solid rgba(246,201,69,.4);overflow:hidden;}
+body.dwp #birdsOv .sp2-hero-art .s3d,body.dwp #birdsOv .sp2-hero-art img,body.dwp #birdsOv .sp2-hero-art svg{max-width:92px;max-height:92px;}
+body.dwp #birdsOv .sp2-hero .bird-go{grid-column:1 / -1;width:100%;}
+body.dwp #birdsOv .sp2-hero-badge{display:inline-block;font-size:10.5px;font-weight:900;letter-spacing:.05em;color:#141c3d!important;background:linear-gradient(90deg,#fff0a8,#f6c945);padding:3px 9px;border-radius:999px;margin-bottom:4px;align-self:flex-start;}
+body.dwp #birdsOv .sp2-hero-chips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 4px;}
+body.dwp #birdsOv .sp2-hero-chip{font-size:10.5px;font-weight:700;color:#eef2ff!important;background:rgba(10,16,44,.52);border:1px solid rgba(246,201,69,.35);border-radius:8px;padding:2px 6px;line-height:1.25;}
+body.dwp #birdsOv .sp2-hero-buy{width:100%;background:linear-gradient(135deg,#ffe58f,#f6b828)!important;color:#141b36!important;font-weight:900!important;font-size:14px!important;padding:10px 14px!important;border-radius:12px!important;box-shadow:0 4px 12px rgba(246,184,40,.35);}
+
+/* Currency 2x2 Sections (#shopFeathersSec & #shopCoinsSec) */
+.sp2-cur-sec{margin:6px 0 10px;padding:11px;border-radius:16px;background:rgba(12,18,52,.72);border:1.5px solid rgba(246,201,69,.35);scroll-margin-top:12px;}
+.sp2-cur-sec.sp2-cur-feathers{background:radial-gradient(120% 70% at 85% 0%,rgba(246,201,69,.16),transparent 65%),rgba(14,20,58,.82);border-color:rgba(246,201,69,.5);}
+.sp2-cur-sec.sp2-cur-coins{background:radial-gradient(120% 70% at 85% 0%,rgba(255,180,60,.14),transparent 65%),rgba(14,20,58,.82);border-color:rgba(255,196,86,.4);}
+.sp2-cur-sec.sp2-sec-pulse{animation:sp2Pulse 1.2s ease;}
+@keyframes sp2Pulse{0%{box-shadow:0 0 0 0 rgba(246,201,69,.85);}50%{box-shadow:0 0 0 6px rgba(246,201,69,.28);}100%{box-shadow:0 0 0 0 rgba(246,201,69,0);}}
+.sp2-cur-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:3px;}
+.sp2-cur-h{margin:0!important;font-size:15px!important;color:#fff!important;}
+.sp2-earn-link{background:rgba(246,201,69,.14);border:1px solid rgba(246,201,69,.5);color:#ffe48c!important;font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;cursor:pointer;white-space:nowrap;}
+.sp2-cur-note{margin:0 0 9px!important;color:#cdd6f7!important;font-size:11px!important;line-height:1.35;}
+.sp2-cur-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.sp2-cur-card{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:11px 8px 9px;border-radius:14px;background:linear-gradient(170deg,rgba(36,48,112,.92),rgba(19,26,68,.95));border:1.5px solid rgba(205,213,248,.24);box-sizing:border-box;min-width:0;}
+.sp2-cur-card.is-best{border:2px solid #f6c945;background:linear-gradient(170deg,rgba(54,60,126,.96),rgba(24,29,76,.98));box-shadow:0 6px 18px rgba(246,201,69,.22);}
+.sp2-best-badge{position:absolute;top:-9px;right:8px;background:linear-gradient(90deg,#fff0a8,#f6b828);color:#141b36!important;font-size:9.5px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.35);}
+.sp2-cur-art{width:64px;height:56px;display:flex;align-items:center;justify-content:center;}
+.sp2-cur-svg{width:64px;height:56px;display:block;filter:drop-shadow(0 3px 6px rgba(0,0,0,.35));}
+.sp2-cur-amt{font-family:var(--dwp-display,inherit);font-size:16px;font-weight:900;color:#ffe694!important;line-height:1.1;}
+.sp2-cur-name{font-size:11px;font-weight:700;color:#d6defc!important;line-height:1.2;margin-bottom:3px;}
+.sp2-cur-btn{width:100%;padding:7px 8px!important;font-size:12.5px!important;font-weight:900!important;border-radius:10px!important;}
+
+/* Seglarpasset 2.0: 3 Sub-tabs */
+.sp2-subtabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:2px 0 8px;padding:5px;border-radius:14px;background:#0b1238;border:1.5px solid rgba(246,201,69,.32);position:sticky;top:0;z-index:20;box-shadow:0 8px 18px rgba(5,8,26,.82),0 -6px 0 4px #0b1238;}
+.sp2-subtab{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:38px;padding:6px 6px;border:0;border-radius:10px;background:transparent;color:#cdd6f7;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;}
+.sp2-subtab.on{background:linear-gradient(135deg,#ffe58f,#f5b82e);color:#141b36!important;box-shadow:0 3px 10px rgba(245,184,46,.3);}
+.sp2-dot{width:7px;height:7px;border-radius:50%;background:#4fd27a;box-shadow:0 0 6px #4fd27a;}
+.sp2-panel[hidden]{display:none!important;}
+
+/* Sticky Pass Header */
+body.dwp #birdsOv .sp2-pass-head{padding:11px!important;margin:0 0 8px!important;border-radius:16px!important;background:linear-gradient(160deg,rgba(25,36,92,.96),rgba(14,20,58,.96))!important;border:1.5px solid rgba(246,201,69,.48)!important;}
+.sp2-head-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;}
+.sp2-head-top h3{margin:0!important;font-size:16px!important;}
+.sp2-days-pill{font-size:11px;font-weight:800;color:#ffe694!important;background:rgba(246,201,69,.16);border:1px solid rgba(246,201,69,.45);padding:3px 8px;border-radius:999px;white-space:nowrap;}
+.sp2-head-sub{margin:0 0 6px!important;color:#cdd6f7!important;font-size:11.5px!important;}
+.sp2-pass-ctas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 4px;}
+.sp2-cta-std{background:linear-gradient(135deg,#4f6ef7,#334cc7)!important;color:#fff!important;font-weight:800!important;font-size:12px!important;padding:9px 8px!important;border-radius:11px!important;}
+.sp2-cta-deluxe{background:linear-gradient(135deg,#ffe58f,#f6a924)!important;color:#141b36!important;font-weight:900!important;font-size:12px!important;padding:9px 8px!important;border-radius:11px!important;}
+.sp2-owned-tag{margin:4px 0!important;color:#7ff0a6!important;font-weight:800!important;}
+.sp2-free-note{margin:4px 0 0!important;color:#b8c4ee!important;font-size:10.5px!important;}
+.sp2-preview-hint{text-align:center;font-size:11px;font-weight:700;color:#ffe38a;margin:2px 0 7px;opacity:.92;}
+
+/* Dual-track 3D Reward Ladder (vertical, 0 horizontal overflow on 390px) */
+body.dwp #birdsOv .season-track.sp2-ladder{display:flex!important;flex-direction:column!important;grid-template-columns:none!important;overflow-x:visible!important;gap:7px!important;padding:0!important;margin:0 0 12px!important;}
+.sp2-ladder-hdr{display:grid;grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr);align-items:center;text-align:center;gap:6px;padding:6px 4px;border-radius:10px;background:rgba(10,16,46,.78);font-size:11px;font-weight:900;letter-spacing:.03em;text-transform:uppercase;color:#cdd6f7;}
+.sp2-ladder-hdr .prem{color:#ffe48c;}
+.sp2-pair-row{display:grid;grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr);align-items:stretch;gap:6px;min-width:0;}
+.sp2-tier-num{display:flex;align-items:center;justify-content:center;align-self:center;width:32px;height:32px;margin:0 auto;border-radius:50%;background:rgba(18,26,68,.92);border:2px solid rgba(205,213,248,.32);color:#d8e0ff;font-size:12px;font-weight:900;}
+.sp2-tier-num.reached{background:linear-gradient(135deg,#ffe58f,#f5b82e);border-color:#fff5c4;color:#141b36!important;box-shadow:0 0 10px rgba(246,201,69,.45);}
+body.dwp #birdsOv .season-track.sp2-ladder .sp2-tier-card{
+  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:space-between!important;
+  gap:4px;min-height:106px!important;padding:8px 6px!important;margin:0!important;border-radius:13px!important;cursor:pointer;min-width:0;box-sizing:border-box;
+  background:linear-gradient(170deg,rgba(31,42,98,.9),rgba(16,22,58,.94))!important;border:1.5px solid rgba(205,213,248,.22)!important;
+}
+body.dwp #birdsOv .season-track.sp2-ladder .sp2-tier-card.au-cell-prem{
+  background:linear-gradient(170deg,rgba(56,48,108,.92),rgba(24,22,64,.96))!important;border-color:rgba(246,201,69,.4)!important;
+}
+body.dwp #birdsOv .season-track.sp2-ladder .sp2-tier-card.ready{border-color:#f6c945!important;box-shadow:0 0 12px rgba(246,201,69,.22);}
+body.dwp #birdsOv .season-track.sp2-ladder .sp2-tier-card.claimed{opacity:.76;}
+.sp2-tier-art{width:46px;height:46px;display:flex;align-items:center;justify-content:center;}
+.sp2-tier-art svg,.sp2-tier-art img,.sp2-tier-art .s3d{max-width:46px;max-height:46px;}
+.sp2-tier-lbl{font-size:11px!important;font-weight:800;color:#fff!important;text-align:center;line-height:1.2;word-break:break-word;}
+.sp2-tier-st{font-size:10px!important;font-weight:800!important;}
+.sp2-tier-st.is-done{color:#7ff0a6!important;}
+.sp2-tier-st.is-lock{color:#9aa7d8!important;}
+.sp2-claim-btn{width:100%;padding:5px 6px!important;font-size:11px!important;font-weight:900!important;border-radius:8px!important;}
+
+/* 180x180 3D Preview Modal */
+.sp2-modal-ov{position:fixed;inset:0;z-index:9999;background:rgba(5,9,28,.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;}
+.sp2-modal-ov[hidden]{display:none!important;}
+.sp2-modal-card{width:min(320px,92vw);padding:18px 16px;border-radius:20px;background:radial-gradient(120% 80% at 50% 0%,rgba(246,201,69,.22),transparent 65%),linear-gradient(165deg,#1d2b70,#111842);border:2px solid #f6c945;box-shadow:0 18px 44px rgba(0,0,0,.6);display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;color:#fff;}
+.sp2-modal-pill{font-size:11px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.12);color:#eef2ff;}
+.sp2-modal-pill.prem{background:linear-gradient(90deg,#fff0a8,#f6c945);color:#141b36;}
+.sp2-modal-art{width:180px;height:180px;border-radius:18px;background:radial-gradient(circle,rgba(246,201,69,.22),rgba(8,12,34,.55) 74%);border:1.5px solid rgba(246,201,69,.38);display:flex;align-items:center;justify-content:center;overflow:hidden;}
+.sp2-modal-art svg,.sp2-modal-art img,.sp2-modal-art .s3d{max-width:172px;max-height:172px;}
+.sp2-modal-title{font-family:var(--dwp-display,inherit);font-size:17px;color:#fff;}
+.sp2-modal-acts{display:flex;gap:8px;width:100%;justify-content:center;margin-top:4px;}
+.sp2-modal-acts .wbtn{flex:1;padding:9px 12px;border-radius:12px;font-weight:800;}
+
+/* Quests & Trophy Road 2.0 */
+.sp2-q-sec-lbl{font-size:11.5px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;color:#ffe48c!important;margin:10px 0 5px;}
+body.dwp #birdsOv .sp2-q-card,body.dwp #birdsOv .sp2-road-card{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;padding:10px!important;margin:6px 0!important;border-radius:14px!important;}
+.sp2-q-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;text-align:left;}
+.sp2-q-title{font-size:13px;font-weight:800;color:#fff!important;line-height:1.25;}
+.sp2-q-desc{font-size:11px!important;color:#c2ccf2!important;line-height:1.25;}
+.sp2-q-prog{display:flex;align-items:center;gap:6px;margin-top:2px;}
+.sp2-q-prog .au-xpbar{flex:1;height:7px;}
+.sp2-q-prog small{font-size:10.5px!important;color:#d6defc!important;font-weight:800;white-space:nowrap;}
+.sp2-q-right{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;}
+.sp2-q-rew{font-size:11.5px!important;font-weight:900!important;color:#ffe48c!important;white-space:nowrap;}
+body.dwp #birdsOv .sp2-bonus-row{display:flex!important;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px!important;background:rgba(246,201,69,.12)!important;border-color:rgba(246,201,69,.45)!important;}
+body.dwp #birdsOv .sp2-stamp-card{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:7px!important;padding:10px!important;margin:8px 0!important;}
+.sp2-stamp-top{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;}
+.sp2-stamp-top b{font-size:13px;color:#fff;}
+.sp2-stamp-dots{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;}
+.sp2-stamp-dot{text-align:center;font-size:10px;font-weight:800;padding:5px 2px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#cfd8f6;line-height:1.1;}
+.sp2-stamp-dot.goal{border-color:rgba(246,201,69,.7);color:#ffe48c;}
+.sp2-stamp-dot.on{border-color:#f6c945;background:rgba(246,201,69,.32);color:#fff6c4;}
+.sp2-road-next{padding:9px 10px;border-radius:12px;background:rgba(10,16,46,.65);border:1px solid rgba(246,201,69,.35);margin-bottom:8px;font-size:12px;color:#ffe694;font-weight:800;}
+.sp2-road-ico{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;background:rgba(246,201,69,.15);border:1px solid rgba(246,201,69,.35);flex-shrink:0;}
+
+/* Claim Toast & Gold Sparks */
+.sp2-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,16px);opacity:0;pointer-events:none;z-index:10000;background:linear-gradient(135deg,#ffe58f,#f5b82e);color:#141b36;font-weight:900;font-size:13px;padding:9px 16px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.45);transition:opacity .22s ease,transform .22s ease;}
+.sp2-toast.on{opacity:1;transform:translate(-50%,0);}
+.sp2-burst{position:fixed;z-index:10001;pointer-events:none;}
+.sp2-burst i{position:absolute;width:7px;height:7px;border-radius:50%;background:#ffe58f;box-shadow:0 0 8px #f5b82e;animation:sp2Spark .65s ease-out forwards;}
+@keyframes sp2Spark{0%{transform:translate(0,0) scale(1);opacity:1;}100%{transform:translate(var(--dx),var(--dy)) scale(.15);opacity:0;}}
+
+
+  /* Dipwing 4.0 Block 1: Nivåintro 4.0 & discreet test-purchase footer */
+  @keyframes dw4ReadyIn{from{opacity:0;transform:translateY(14px) scale(.97);}to{opacity:1;transform:none;}}
+  #readyOv:not([hidden]) .card{animation:dw4ReadyIn .24s cubic-bezier(.22,1,.36,1) both;padding:18px 16px 16px;border:2px solid rgba(246,201,69,.52)!important;box-shadow:0 18px 42px rgba(4,8,28,.68),inset 0 1px 0 rgba(255,240,190,.22)!important;}
+  @media (prefers-reduced-motion:reduce){#readyOv:not([hidden]) .card{animation:none!important;}}
+  body.reduced-motion #readyOv:not([hidden]) .card{animation:none!important;}
+  #readyPill{display:flex!important;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:7px 12px!important;margin:0 0 10px!important;border-radius:12px!important;background:linear-gradient(135deg,rgba(12,20,56,.96),rgba(23,36,88,.94))!important;border:1px solid rgba(246,201,69,.38)!important;font-size:12.5px!important;font-weight:900!important;}
+  #readyPill .rp-world{display:inline-flex;align-items:center;gap:5px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f5f8ff;}
+  #readyPill .rp-tier{flex:0 0 auto;}
+  #readyTitle{margin:4px 0 6px!important;font-size:26px!important;line-height:1.15!important;letter-spacing:-.01em;}
+  #readyDesc{margin:0 0 10px!important;font-size:13.5px!important;line-height:1.45!important;color:#dce4ff!important;}
+  .ready-meta-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin-top:9px;}
+  .ready-goal-chip,.ready-mode-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800;line-height:1.2;}
+  .ready-goal-chip{background:rgba(246,201,69,.16);border:1px solid rgba(246,201,69,.48);color:#ffe799;}
+  .ready-mode-chip{background:rgba(255,255,255,.08);border:1px solid rgba(205,213,248,.24);color:#d7e0ff;}
+  .ready-hazard-preview{display:flex;align-items:center;gap:10px;text-align:left;width:100%;padding:9px 11px;margin:0 0 12px;border-radius:14px;background:linear-gradient(155deg,rgba(25,39,98,.94),rgba(13,21,58,.96));border:1.5px solid rgba(246,201,69,.38);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);}
+  .ready-hazard-preview[hidden]{display:none!important;}
+  .ready-hazard-preview .rhz-ico{flex:0 0 42px;width:42px;height:42px;border-radius:11px;background:rgba(7,12,34,.75);border:1px solid rgba(246,201,69,.32);display:grid;place-items:center;}
+  .ready-hazard-preview .rhz-ico svg{width:34px;height:34px;display:block;}
+  .ready-hazard-preview .rhz-copy{display:flex;flex-direction:column;gap:2px;min-width:0;}
+  .ready-hazard-preview .rhz-kicker{font-size:10px;font-weight:900;letter-spacing:.08em;color:#f6c945;text-transform:uppercase;}
+  .ready-hazard-preview .rhz-name{font-size:12.5px;font-weight:800;color:#f1f5ff;line-height:1.25;}
+  #readyOv #readyBtn{min-height:52px!important;font-size:17px!important;letter-spacing:.02em;margin-top:2px!important;}
+  #readyOv #readyMenuBtn{min-height:44px!important;margin-top:8px!important;}
+  #readyOv #coachTip{font-size:12px!important;font-weight:800!important;padding:8px 11px!important;margin:0 0 8px!important;text-align:left!important;line-height:1.35!important;}
+  body.dwp #birdsOv .shop-testkop.shop-testkop-foot{display:inline-flex;align-items:center;justify-content:center;justify-self:center;margin:10px auto 4px;padding:3px 10px;background:rgba(255,255,255,.06);color:rgba(205,216,255,.72);border:1px solid rgba(205,213,248,.18);font-size:10px;letter-spacing:.06em;}
+  </style>
 <style id="dwMenuV2Css">
 /* ===== Menu v2 (Martin's mockup): navy base, cream surfaces, coral/amber accent, gold-rimmed dark glass. Presentation only. ===== */
 #menuOv{--m2-navy:#141a3f;--m2-navy2:#1d2559;--m2-gold:#e9b84a;--m2-gold2:#a8791f;--m2-cream:#fff4df;--m2-mute:#d9cfb8;--m2-amber:#ffb23e;--m2-orange:#ff7a1f;--m2-ink:#2b1300;}
@@ -1614,6 +1777,583 @@ body.dwp #levelsOv .level-world-tab.active .world-tab-copy small{color:#fff;}
 body.dwp #levelsOv .level-world-tab.locked{background:linear-gradient(170deg,#1e2556,#121840) padding-box,linear-gradient(180deg,rgba(143,150,202,.7),rgba(70,78,138,.7)) border-box;color:var(--dwp-text-2);}
 </style>
 
+
+<style id="b4-mobile">
+/* ===== Dipwing 4.0 Block 4: Unified Theme Tokens, WCAG AA Contrast, Mobile 390x844 UI & Shop/Pass/Quest Polish ===== */
+:root{
+  --ui-bg-1:#26306e; --ui-bg-2:#161d4a; --ui-bg-3:#0c1133;
+  --ui-surface:var(--dwp-glass,linear-gradient(170deg,rgba(40,50,112,.97),rgba(20,26,66,.98) 55%,rgba(12,16,48,.98)));
+  --ui-card:var(--dwp-card,linear-gradient(170deg,#2c387c,#1a2256));
+  --ui-paper:#FFF8EC; --ui-paper-2:#FFF0D6; --ui-line:#E9E2D2;
+  --ui-ink:#1A1433; --ui-ink-2:#5B4C7A;   /* 6.77:1 on paper-2 */
+  --ui-ink-3:#6E5A40;                     /* replaces #8a755a: 6.45:1 */
+  --ui-ink-4:#6B665C;                     /* replaces #9b968c: 5.61:1 */
+  --ui-text:#f7f4ff; --ui-text-2:#cdd1f3; --ui-text-3:#a9afdc;
+  --ui-accent:#ffb830; --ui-accent-ink:#8A5A00;
+  --ui-gold:#f4c24e; --ui-rim:var(--dwp-rim,linear-gradient(180deg,#ffeaa6,#e3a83a 45%,#8f5c16));
+  --ui-shadow:0 8px 22px rgba(4,6,24,.55); --ui-shadow-hard:0 5px 0 var(--ui-ink);
+  --ui-r-lg:20px; --ui-r-md:15px;
+  /* Mobile UI tokens (block4-mobile-ui-spec) */
+  --fs-min:12px; --fs-badge:11px; --txt-muted:#5B4C7A;
+  --ic-xs:16px; --ic-sm:20px; --ic-md:24px; --ic-lg:32px; --hit:44px;
+}
+body.id-v1{
+  --ink:var(--ui-ink); --ink-soft:var(--ui-ink-2);
+  --cream:var(--ui-paper); --cream-2:var(--ui-paper-2); --line:var(--ui-line);
+  --coral-bot:#E0442A;
+}
+body.dwp{
+  --dwp-navy-1:var(--ui-bg-1); --dwp-navy-2:var(--ui-bg-2); --dwp-navy-3:var(--ui-bg-3);
+  --dwp-text:var(--ui-text); --dwp-text-2:var(--ui-text-2); --dwp-text-3:var(--ui-text-3);
+  --dwp-gold:var(--ui-gold); --dwp-shadow:var(--ui-shadow);
+  --dwp-r-lg:var(--ui-r-lg); --dwp-r-md:var(--ui-r-md);
+}
+
+/* Cosmetic theme differentiation: premium (gold rim + gold gradient CTA) vs free (solid accent) */
+body[data-theme-tier="premium"] .card,
+body[data-theme-tier="premium"].dwp .dwp-panel{
+  border-color:transparent;
+  background-clip:padding-box,border-box;
+  box-shadow:0 0 0 1.5px rgba(244,194,78,.65),0 0 18px rgba(244,194,78,.28),var(--ui-shadow);
+}
+body[data-theme-tier="premium"] #playBtn,
+body[data-theme-tier="premium"] .dwp-btn-primary{
+  background:linear-gradient(180deg,#fff0a8,#f4c24e 52%,#c98312) padding-box,var(--ui-rim) border-box !important;
+  color:#1A1433 !important; text-shadow:none !important;
+}
+body[data-theme-tier="free"] .card{border-color:var(--ui-accent-ink,var(--ui-ink));}
+body[data-theme-tier="free"] .worldTag,
+body[data-theme-tier="premium"] .worldTag{color:var(--ui-accent-ink,var(--ui-accent));}
+
+/* World themes (~.45 glow + world accent in Levels) & Boss theme tokens */
+body.dwp #levelsOv[data-world="meadow"]{--dwp-world:rgba(109,190,69,.44);--ui-accent:#6DBE45;}
+body.dwp #levelsOv[data-world="tropic"]{--dwp-world:rgba(47,191,170,.45);--ui-accent:#2FBFAA;}
+body.dwp #levelsOv[data-world="sunset"]{--dwp-world:rgba(255,138,90,.46);--ui-accent:#FF8A5A;}
+body.dwp #levelsOv[data-world="winter"]{--dwp-world:rgba(140,190,255,.45);--ui-accent:#8CBEFF;}
+body.dwp #levelsOv[data-world="magic"]{--dwp-world:rgba(190,130,255,.46);--ui-accent:#BE82FF;}
+body.dwp #levelsOv[data-world] .world-tab.active,
+body.dwp #levelsOv[data-world] .level-world-tab.active{border-color:var(--ui-accent) !important;box-shadow:0 0 12px color-mix(in srgb,var(--ui-accent) 45%,transparent);}
+[data-theme="boss"]{
+  --ui-bg-1:#3a0f1f; --ui-accent:#ff4a4a; --ui-rim:linear-gradient(180deg,#ffb0a0,#ff4a4a 55%,#7a1426);
+  border-color:#ffb0a0 !important;
+}
+
+/* 1. Responsive #levelGrid (Prio 1) */
+#levelGrid{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;overflow-x:hidden;}
+@media (max-width:430px){#levelGrid{grid-template-columns:repeat(4,minmax(0,1fr));}}
+@media (max-width:360px){#levelGrid{grid-template-columns:repeat(3,minmax(0,1fr));}}
+.lv-tile{min-width:48px;min-height:56px;padding:4px 2px;gap:4px;}
+.lv-pips{gap:3px;}
+.lv-pip,.lv-pip.pip-3{width:20px;height:20px;font-size:var(--fs-badge);}
+.lv-tile.locked .lv-num{font-size:16px;}
+.level-number small,.world-tab-copy small,.world-tab-copy b,.lvl small,.lvl .rec{font-size:var(--fs-min);opacity:1;color:var(--txt-muted);}
+.level-world-tab.locked{opacity:.85;}
+
+/* 2. Typography & contrast floor (Prio 1) */
+.bestbox span{font-size:var(--fs-min);color:var(--txt-muted);}
+.creep-collection p,.creep-species div,.creep-species small,.bird-sub,
+.shop-shelf-item,.shop-preview-heading,.shop-preview small,.tier-result-caption,
+.menu-quick-row .tiny,body.id-v1 #menuCard #menuSubtitle,#workingTitle{font-size:var(--fs-min);opacity:1;}
+.shop-preview small,#workingTitle{color:var(--txt-muted);}
+.tier-check,.dw-tier-badge .dw-tier-word,.shop-rarity,.shop-rarity .pip,.lvl.done::after{font-size:var(--fs-badge);}
+.sp2-free-note,.sp2-tier-st,.sp2-stamp-dot,.sp2-q-prog small{font-size:var(--fs-badge) !important;}
+.sp2-q-desc,.sp2-head-sub{font-size:var(--fs-min) !important;}
+
+/* 3. Touch targets >=44px & uniform icon scale (Prio 1) */
+body.id-v1 #menuCard .menuTop .chip{min-height:var(--hit);padding:6px 12px 6px 8px;}
+#birdsOv .shop-bal-chip{min-height:var(--hit);padding:6px 12px 6px 6px;font-size:13px;}
+#closetTabs .ctab,#birdsOv #closetTabs .ctab{min-height:var(--hit);font-size:var(--fs-min);letter-spacing:0;}
+@media (max-width:430px){#birdsOv #closetTabs .ctab{font-size:var(--fs-min);}}
+#birdsOv #closetTabs .ctab .ctab-ico{width:var(--ic-md);height:var(--ic-md);}
+.menuTop .chip img,.menuTop .chip svg,.shop-bal-chip img,.shop-bal-chip svg{width:var(--ic-sm);height:var(--ic-sm);flex:none;}
+.menuTop,.shop-bal-row{flex-wrap:nowrap;min-width:0;}
+.menuTop .chip b{white-space:nowrap;}
+#featherPill,#readyBtn,#dailyClaimBtn,#dailyTitle,#clearRewardSlot{display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+
+/* 4. Shop studio-lit cards, header alignment & section separation */
+body.dwp #birdsOv .dwp-hd{padding-top:6px;align-items:center;}
+body.dwp #birdsOv #dwpMain{padding-top:4px;overflow-x:hidden;}
+body.dwp #birdsOv .shop-card,
+body.dwp #birdsOv .dwp-rec-card,
+body.dwp #birdsOv .shop-kr-card{
+  background:radial-gradient(110% 65% at 50% 18%,rgba(120,155,255,.18),transparent 68%),linear-gradient(170deg,#29367a,#151d4c) !important;
+  border:1.5px solid rgba(244,194,78,.34) !important;
+  box-shadow:inset 0 1px 0 rgba(255,244,200,.14),0 6px 16px rgba(4,6,24,.45);
+}
+body.dwp #birdsOv .shop-supporter-hero.sp2-hero{
+  background:radial-gradient(120% 75% at 50% 0%,rgba(246,201,69,.28),transparent 65%),linear-gradient(165deg,#2d2b74,#161b4f) !important;
+  border:2px solid #f4c24e !important;
+  box-shadow:0 0 22px rgba(244,194,78,.24),0 10px 24px rgba(4,6,24,.55);
+  margin-bottom:14px !important;
+}
+body.dwp #birdsOv .shop-monet-sec{
+  margin-top:14px !important; padding-top:12px !important;
+  border-top:1px solid rgba(244,194,78,.22);
+}
+
+/* 5. Seglarpasset 2.0: Sticky XP bar, sharper Free vs Gold contrast & framed milestones */
+.sp2-sticky-xp{
+  position:sticky; top:50px; z-index:18;
+  margin:0 0 8px; padding:7px 10px; border-radius:12px;
+  background:rgba(11,18,56,.96); border:1.5px solid rgba(244,194,78,.42);
+  box-shadow:0 6px 16px rgba(5,8,26,.65);
+}
+.sp2-sxp-top{display:flex;align-items:center;justify-content:space-between;font-size:12px;margin-bottom:4px;}
+.sp2-sxp-top b{color:#ffe694;font-weight:900;}
+.sp2-sxp-top span{color:#cdd6f7;font-weight:800;}
+.sp2-sxp-bar{height:7px !important;}
+.sp2-ladder-hdr .free{color:#b8d4ff;}
+.sp2-ladder-hdr .prem{color:#ffe48c;text-shadow:0 0 8px rgba(244,194,78,.35);}
+body.dwp #birdsOv .season-track.sp2-ladder .sp2-tier-card.au-cell-free{
+  background:linear-gradient(170deg,rgba(28,44,96,.94),rgba(14,22,56,.96)) !important;
+  border:1.5px solid rgba(154,186,240,.34) !important;
+}
+body.dwp #birdsOv .season-track.sp2-ladder .sp2-tier-card.au-cell-prem{
+  background:radial-gradient(110% 70% at 50% 0%,rgba(246,201,69,.2),transparent 70%),linear-gradient(170deg,rgba(72,54,116,.96),rgba(32,24,72,.98)) !important;
+  border:1.5px solid rgba(246,201,69,.62) !important;
+}
+body.dwp #birdsOv .season-track.sp2-ladder .sp2-tier-card.is-milestone{
+  border-width:2px !important;
+  border-color:#ffe082 !important;
+  box-shadow:0 0 0 1px rgba(255,230,148,.35),0 0 16px rgba(244,194,78,.28);
+}
+.sp2-tier-num.is-milestone{
+  border-color:#ffe082 !important;
+  box-shadow:0 0 10px rgba(244,194,78,.45);
+}
+
+/* 6. Quests category icons & Trophy Road "Du är här" marker */
+.sp2-q-cat-ico{
+  width:34px; height:34px; border-radius:10px; flex:none;
+  display:flex; align-items:center; justify-content:center;
+  background:rgba(16,24,68,.85); border:1px solid rgba(244,194,78,.3);
+}
+body.dwp #birdsOv .sp2-daily-33{
+  background:linear-gradient(160deg,rgba(246,201,69,.18),rgba(26,34,82,.92)) !important;
+  border:1.5px solid rgba(246,201,69,.6) !important;
+}
+body.dwp #birdsOv .sp2-road-card.is-here{
+  border:2px solid #ffe082 !important;
+  background:radial-gradient(100% 80% at 0% 50%,rgba(246,201,69,.22),transparent 70%),linear-gradient(170deg,#29387e,#172052) !important;
+  box-shadow:0 0 16px rgba(244,194,78,.25);
+}
+.sp2-here-pill{
+  display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px;
+  background:linear-gradient(135deg,#ffe58f,#f5b82e); color:#141b36 !important;
+  font-size:11px; font-weight:900; vertical-align:middle; white-space:nowrap;
+}
+
+/* === PREMIUM UI/UX REFINEMENT 2.0 (Navy / Gold / Orange / Green discipline) === */
+/* 0. Neutral 3D shimmer placeholder (zero 2D bird flash while R3D_SHOWCASE queue renders) */
+.s3d{display:inline-flex;align-items:center;justify-content:center;position:relative;}
+.s3d-skel{
+  width:72%;height:72%;border-radius:50%;display:block;
+  background:radial-gradient(circle at 38% 32%,rgba(244,194,78,.22),rgba(42,60,130,.38) 65%,rgba(16,24,68,.12) 100%);
+  box-shadow:inset 0 0 0 1px rgba(244,194,78,.18);
+  animation:s3dPulse 1.3s ease-in-out infinite;
+}
+@keyframes s3dPulse{0%,100%{opacity:.45;transform:scale(.95)}50%{opacity:.85;transform:scale(1.02)}}
+@media (prefers-reduced-motion:reduce){.s3d-skel{animation:none!important;opacity:.6;}}
+
+/* 1. SHOP — Studio-lit hero bird, improved proportions, sharp Owned/Buyable/Locked states */
+body.dwp #birdsOv .dwp-hero-track{height:168px!important;}
+body.dwp #birdsOv .dwp-hero{
+  grid-template-columns:46% 1fr!important;gap:6px!important;padding:8px 12px 8px 6px!important;
+  border-radius:20px!important;border:1.8px solid rgba(244,194,78,.68)!important;
+  background:
+    radial-gradient(70% 85% at 26% 36%,rgba(126,184,255,.32),rgba(28,48,118,0) 68%),
+    radial-gradient(56% 36% at 26% 82%,rgba(244,194,78,.22),transparent 72%),
+    linear-gradient(155deg,#1b2e73 0%,#121d4d 58%,#0d153b 100%)!important;
+  box-shadow:0 10px 24px rgba(5,10,36,.48),inset 0 1px 0 rgba(255,244,205,.24)!important;
+}
+body.dwp #birdsOv .dwp-hero-stage{
+  position:relative;display:flex;align-items:center;justify-content:center;height:150px;
+}
+body.dwp #birdsOv .dwp-hero-art{
+  display:flex;align-items:center;justify-content:center;height:148px!important;width:100%;z-index:1;
+}
+body.dwp #birdsOv .dwp-hero-art .s3d,
+body.dwp #birdsOv .dwp-hero-art img,
+body.dwp #birdsOv .dwp-hero-art canvas{
+  max-height:152px!important;max-width:152px!important;width:auto;height:auto;
+  filter:drop-shadow(0 10px 14px rgba(5,10,34,.55));
+}
+body.dwp #birdsOv .dwp-hero-shadow{
+  position:absolute;left:50%;bottom:10px;width:92px;height:16px;transform:translateX(-50%);
+  border-radius:50%;background:radial-gradient(ellipse,rgba(6,10,30,.62),rgba(6,10,30,0) 72%);
+  pointer-events:none;
+}
+body.dwp #birdsOv .dwp-hero-meta{gap:4px!important;align-items:flex-end;text-align:right;}
+body.dwp #birdsOv .dwp-badge{
+  background:linear-gradient(180deg,rgba(244,194,78,.24),rgba(244,194,78,.1))!important;
+  border:1px solid rgba(244,194,78,.65)!important;color:#ffe69e!important;
+  font-size:10px!important;letter-spacing:.7px;padding:2px 9px!important;border-radius:999px;
+}
+body.dwp #birdsOv .dwp-hero-name{
+  font:800 17px/1.12 var(--dwp-display)!important;color:#fff9ec!important;
+  white-space:normal!important;overflow:visible!important;text-overflow:clip!important;
+  text-shadow:0 2px 6px rgba(6,10,32,.65)!important;
+}
+body.dwp #birdsOv .dwp-hero-rar{
+  display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:800;color:#d6e3ff;
+}
+body.dwp #birdsOv .dwp-hero .dwp-price{
+  margin-top:6px!important;min-height:38px!important;padding:6px 16px!important;border-radius:999px!important;
+  background:linear-gradient(180deg,#ff8c38 0%,#e05514 100%)!important;
+  border:1.5px solid #ffdca0!important;color:#fff!important;
+  box-shadow:0 4px 12px rgba(224,85,20,.42),inset 0 1px 0 rgba(255,255,255,.35)!important;
+}
+body.dwp #birdsOv .dwp-hero .dwp-price.is-owned{
+  background:linear-gradient(180deg,#34b36a,#1f874b)!important;
+  border-color:#9cf2be!important;box-shadow:0 4px 10px rgba(20,90,48,.35)!important;
+}
+
+/* Dagens fynd cards */
+body.dwp #birdsOv #shopDailyShelf{gap:8px!important;}
+body.dwp #birdsOv .shop-shelf-item{
+  border-radius:16px!important;padding:8px 6px 9px!important;
+  background:radial-gradient(85% 65% at 50% 28%,rgba(84,126,225,.28),rgba(18,28,74,0) 70%),linear-gradient(180deg,#1a2866 0%,#101944 100%)!important;
+  border:1.5px solid rgba(244,194,78,.52)!important;
+  box-shadow:0 6px 14px rgba(6,10,32,.36)!important;
+  display:flex!important;flex-direction:column!important;align-items:center!important;gap:3px!important;
+}
+body.dwp #birdsOv .shop-shelf-item.is-owned{
+  border-color:rgba(52,179,106,.65)!important;opacity:.88;
+}
+body.dwp #birdsOv .shop-shelf-art{
+  height:68px!important;display:flex;align-items:center;justify-content:center;width:100%;
+}
+body.dwp #birdsOv .shop-shelf-art .s3d,
+body.dwp #birdsOv .shop-shelf-art img{max-height:68px!important;max-width:68px!important;filter:drop-shadow(0 5px 8px rgba(5,10,32,.5));}
+body.dwp #birdsOv .shop-shelf-item b{font-size:13px!important;color:#fff8ea!important;margin-top:2px;}
+body.dwp #birdsOv .shop-shelf-item .dwp-shelf-type{font-size:10.5px!important;color:#b8c9f0!important;font-weight:700;}
+body.dwp #birdsOv .shop-shelf-item small.dwp-shelf-price{
+  margin-top:4px;display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  padding:4px 10px!important;border-radius:999px!important;min-height:26px;width:auto!important;max-width:100%;
+  background:linear-gradient(180deg,#ff8c38 0%,#e05514 100%)!important;
+  border:1px solid #ffdca0!important;color:#fff!important;font-weight:900!important;font-size:12px!important;
+  box-shadow:0 2px 8px rgba(224,85,20,.35);
+}
+body.dwp #birdsOv .shop-shelf-item .dwp-shelf-was{opacity:.78;font-size:10px;font-weight:700;color:#ffe6c8;}
+body.dwp #birdsOv .shop-shelf-item small.dwp-shelf-owned{
+  margin-top:4px;display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;
+  background:rgba(45,166,97,.22);border:1px solid rgba(79,210,122,.55);color:#9df5bd;font-weight:800;font-size:11px;
+}
+
+/* Product grid cards: larger birds + clear Owned/Buyable/Locked states */
+body.dwp #birdsOv #birdsGrid .shop-card{
+  background:radial-gradient(80% 55% at 50% 20%,rgba(84,126,225,.22),transparent 70%),linear-gradient(180deg,#192763 0%,#101944 100%)!important;
+  border:1.5px solid rgba(244,194,78,.42)!important;border-radius:18px!important;
+  padding:10px!important;gap:8px!important;
+}
+body.dwp #birdsOv #birdsGrid .shop-card .bird-art.is-bird{width:96px!important;height:96px!important;}
+body.dwp #birdsOv #birdsGrid .shop-card .bird-art img{filter:drop-shadow(0 6px 10px rgba(5,10,32,.5));}
+body.dwp #birdsOv #birdsGrid .shop-card.is-owned{
+  border-color:rgba(52,179,106,.58)!important;
+  background:linear-gradient(180deg,#152754 0%,#0f1a3e 100%)!important;
+}
+body.dwp #birdsOv #birdsGrid .shop-card.is-owned .bird-sub.is-owned{color:#8ff2b4!important;font-weight:800;}
+body.dwp #birdsOv #birdsGrid .shop-card.is-locked{
+  border-color:rgba(130,145,180,.35)!important;
+  background:linear-gradient(180deg,#1c233d 0%,#13182b 100%)!important;opacity:.82;
+}
+body.dwp #birdsOv #birdsGrid .shop-card.is-buyable .shop-price{
+  background:linear-gradient(180deg,#ff8c38 0%,#e05514 100%)!important;
+  border:1.5px solid #ffdca0!important;color:#fff!important;
+  box-shadow:0 3px 10px rgba(224,85,20,.38)!important;
+}
+
+/* 2. SEGLARPASSET — Hero 3D seasonal bird + Horizontal two-track ribbon */
+body.dwp #birdsOv .sp2-hero-head{
+  padding:9px 10px!important;margin:0 0 7px!important;border-radius:16px!important;
+  border:1.6px solid rgba(244,194,78,.58)!important;
+  background:
+    radial-gradient(65% 85% at 22% 40%,rgba(244,194,78,.2),transparent 65%),
+    linear-gradient(160deg,#1b2b6e 0%,#111a47 65%,#0c1338 100%)!important;
+  box-shadow:0 8px 20px rgba(5,10,36,.42)!important;
+}
+.sp2-hero-grid{display:grid;grid-template-columns:108px minmax(0,1fr);gap:9px;align-items:center;}
+.sp2-hero-bird{
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:3px 4px 5px;border-radius:13px;border:1.2px solid rgba(244,194,78,.42);
+  background:radial-gradient(80% 70% at 50% 42%,rgba(110,165,255,.28),rgba(14,22,60,.65) 80%);
+  cursor:pointer;color:#fff8e6;min-height:102px;
+}
+.sp2-hero-bird-art{display:flex;align-items:center;justify-content:center;height:82px;width:100%;z-index:1;}
+.sp2-hero-bird-art .s3d,.sp2-hero-bird-art img{max-height:88px!important;max-width:98px!important;filter:drop-shadow(0 7px 10px rgba(5,10,32,.6));}
+.sp2-hero-shadow{position:absolute;left:50%;bottom:21px;width:64px;height:10px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse,rgba(6,10,30,.6),transparent 72%);pointer-events:none;}
+.sp2-hero-bird-tag{
+  font-size:9.5px;font-weight:900;color:#ffe69e;line-height:1.1;text-align:center;
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.sp2-hero-info{display:flex;flex-direction:column;gap:4px;min-width:0;}
+.sp2-hero-xp-row{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;font-weight:900;color:#fff7e2;}
+.sp2-hero-xp-row span{color:#ffd878;font-size:11.5px;}
+.sp2-head-sub{margin:0!important;font-size:10.5px!important;color:#b8c8ee!important;line-height:1.2;}
+.sp2-claim-hero{
+  margin-top:2px;width:100%;min-height:36px!important;padding:5px 10px!important;border-radius:11px!important;
+  background:linear-gradient(180deg,#ff8c38 0%,#e05514 100%)!important;
+  border:1.5px solid #ffe49e!important;color:#fff!important;font-weight:900!important;font-size:12px!important;
+  box-shadow:0 4px 14px rgba(224,85,20,.48)!important;
+}
+body.dwp #birdsOv .sp2-pass-ctas{margin-top:7px!important;gap:7px!important;}
+body.dwp #birdsOv .sp2-cta-std{
+  background:linear-gradient(180deg,#253680 0%,#172459 100%)!important;
+  border:1.5px solid rgba(244,194,78,.72)!important;color:#fff5d6!important;
+  min-height:36px!important;border-radius:11px!important;font-weight:900!important;font-size:12.5px!important;
+}
+body.dwp #birdsOv .sp2-cta-deluxe{
+  background:linear-gradient(180deg,#ffd86a 0%,#e69b1a 100%)!important;
+  border:1.5px solid #fff3c4!important;color:#2b1600!important;
+  min-height:36px!important;border-radius:11px!important;font-weight:900!important;font-size:12.5px!important;
+}
+body.dwp #birdsOv .sp2-free-note{margin:5px 0 0!important;font-size:10px!important;line-height:1.2!important;opacity:.85;}
+body.dwp #birdsOv .sp2-owned-tag{color:#8ff2b4!important;font-weight:900!important;margin:5px 0 0!important;}
+
+/* Horizontal two-track ribbon */
+.sp2-htrack-shell{
+  display:grid;grid-template-columns:56px minmax(0,1fr);gap:6px;align-items:stretch;
+  background:linear-gradient(180deg,#121c4c 0%,#0c1438 100%);
+  border:1.5px solid rgba(244,194,78,.42);border-radius:16px;padding:7px 6px;
+  box-shadow:inset 0 1px 0 rgba(255,244,205,.12),0 8px 18px rgba(5,10,36,.35);
+}
+.sp2-htrack-labels{
+  display:grid;grid-template-rows:94px 30px 94px;gap:5px;align-items:center;
+}
+.sp2-hlbl{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  border-radius:11px;height:100%;padding:3px 2px;font-size:9.5px;font-weight:900;letter-spacing:.2px;
+}
+.sp2-hlbl.prem{
+  background:linear-gradient(180deg,rgba(244,194,78,.22),rgba(180,120,18,.12));
+  border:1px solid rgba(244,194,78,.58);color:#ffe48c;
+}
+.sp2-hlbl.mid{color:#b8c9f0;font-size:9px;text-transform:uppercase;}
+.sp2-hlbl.free{
+  background:linear-gradient(180deg,rgba(78,128,225,.2),rgba(24,42,102,.25));
+  border:1px solid rgba(130,174,255,.42);color:#d6e6ff;
+}
+.sp2-htrack-scroll{
+  overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;
+  scroll-snap-type:x proximity;padding-bottom:3px;
+}
+.sp2-htrack-scroll::-webkit-scrollbar{height:5px;}
+.sp2-htrack-scroll::-webkit-scrollbar-thumb{background:rgba(244,194,78,.42);border-radius:99px;}
+body.dwp #birdsOv .season-track.sp2-htrack{
+  position:relative;display:flex!important;flex-direction:row!important;gap:7px!important;
+  width:max-content;padding:0 4px 2px;
+}
+.sp2-hrail-bg{
+  position:absolute;left:20px;right:20px;top:110px;height:5px;border-radius:99px;
+  background:rgba(255,255,255,.14);z-index:0;pointer-events:none;overflow:hidden;
+}
+.sp2-hrail-fill{
+  display:block;height:100%;border-radius:99px;
+  background:linear-gradient(90deg,#f4c24e 0%,#ff8c38 100%);
+  box-shadow:0 0 10px rgba(244,194,78,.55);
+}
+body.dwp #birdsOv .sp2-htrack-shell .season-track.au-paired-track .sp2-hcol.au-pair-row,
+.sp2-hcol{
+  position:relative!important;z-index:1!important;flex:0 0 88px!important;width:88px!important;min-width:88px!important;
+  display:grid!important;grid-template-columns:1fr!important;grid-template-rows:94px 30px 94px!important;gap:5px!important;align-items:center!important;
+  scroll-snap-align:start;
+}
+.sp2-hnode{
+  width:26px;height:26px;margin:0 auto;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  background:#1b2659;border:2px solid rgba(160,180,225,.42);
+  color:#cfdcf8;font-size:11px;font-weight:900;
+}
+.sp2-hnode.reached{
+  background:linear-gradient(180deg,#ffd86a,#e69b1a);border-color:#fff3c4;color:#2b1600;
+}
+.sp2-hnode.is-next{
+  background:linear-gradient(180deg,#ff8c38,#e05514);border-color:#ffe49e;color:#fff;
+  box-shadow:0 0 0 3px rgba(255,140,56,.32);
+}
+.sp2-hnode.is-milestone{border-width:2.5px;border-color:#f4c24e;}
+body.dwp #birdsOv .sp2-htrack .sp2-tier-card{
+  height:94px!important;width:88px!important;padding:5px 4px!important;border-radius:13px!important;
+  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:space-between!important;
+  gap:2px!important;text-align:center!important;box-sizing:border-box;overflow:hidden;
+}
+body.dwp #birdsOv .sp2-htrack .sp2-tier-card.au-cell-prem{
+  background:radial-gradient(85% 65% at 50% 25%,rgba(244,194,78,.22),transparent 70%),linear-gradient(180deg,#232f6c 0%,#141d4a 100%)!important;
+  border:1.5px solid rgba(244,194,78,.62)!important;
+}
+body.dwp #birdsOv .sp2-htrack .sp2-tier-card.au-cell-free{
+  background:radial-gradient(85% 65% at 50% 25%,rgba(110,162,255,.18),transparent 70%),linear-gradient(180deg,#1a2966 0%,#111c49 100%)!important;
+  border:1.4px solid rgba(145,182,255,.45)!important;
+}
+body.dwp #birdsOv .sp2-htrack .sp2-tier-card.is-claimable{
+  border-color:#ff9e4a!important;
+  box-shadow:0 0 12px rgba(255,140,56,.38),inset 0 0 0 1px rgba(255,228,158,.4)!important;
+}
+body.dwp #birdsOv .sp2-htrack .sp2-tier-card.claimed{
+  border-color:rgba(52,179,106,.65)!important;
+  background:linear-gradient(180deg,#142b4e 0%,#0f1e3b 100%)!important;opacity:.92!important;
+}
+body.dwp #birdsOv .sp2-htrack .sp2-tier-card.locked{opacity:.72!important;}
+body.dwp #birdsOv .sp2-htrack .sp2-tier-art{
+  height:46px;width:100%;display:flex;align-items:center;justify-content:center;
+}
+body.dwp #birdsOv .sp2-htrack .sp2-tier-art .s3d,
+body.dwp #birdsOv .sp2-htrack .sp2-tier-art img,
+body.dwp #birdsOv .sp2-htrack .sp2-tier-art svg{max-height:46px!important;max-width:52px!important;}
+body.dwp #birdsOv .sp2-htrack .sp2-tier-lbl{
+  font-size:10.5px!important;font-weight:800!important;color:#f7f2e4!important;line-height:1.12;
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+body.dwp #birdsOv .sp2-htrack .sp2-claim-btn{
+  min-height:26px!important;padding:3px 6px!important;border-radius:8px!important;font-size:11px!important;
+  background:linear-gradient(180deg,#ff8c38 0%,#e05514 100%)!important;
+  border:1px solid #ffe49e!important;color:#fff!important;
+  box-shadow:0 2px 8px rgba(224,85,20,.45)!important;
+}
+body.dwp #birdsOv .sp2-htrack .sp2-tier-st.is-done{
+  color:#8ff2b4!important;font-size:10.5px!important;font-weight:900!important;
+}
+body.dwp #birdsOv .sp2-htrack .sp2-tier-st.is-lock{
+  color:#98a8cc!important;font-size:9.5px!important;font-weight:700!important;
+}
+
+/* === UI POLISH & PREMIUM QUALITY PASS 3.0 (Refined Copper-Amber Orange, +25% Hero Bird, Deluxe Clarity, Ambient Depth) === */
+/* 1. SHOP Pass 3.0: +25% larger studio-lit hero bird, jewel rarity pill, refined amber-copper orange CTAs */
+body.dwp #birdsOv .dwp-hero-track{height:178px!important;}
+body.dwp #birdsOv .dwp-hero{
+  grid-template-columns:51% 1fr!important;gap:4px!important;padding:6px 12px 6px 4px!important;
+  border:1.6px solid rgba(244,194,78,.72)!important;
+  background:
+    radial-gradient(64% 88% at 27% 32%,rgba(148,198,255,.36),rgba(28,48,118,0) 68%),
+    radial-gradient(52% 38% at 27% 84%,rgba(244,194,78,.28),transparent 72%),
+    linear-gradient(155deg,#1d317a 0%,#121e50 56%,#0b1336 100%)!important;
+  box-shadow:0 12px 26px rgba(4,8,30,.54),inset 0 1px 0 rgba(255,244,210,.28)!important;
+}
+body.dwp #birdsOv .dwp-hero-stage{height:166px!important;}
+body.dwp #birdsOv .dwp-hero-art{height:164px!important;}
+body.dwp #birdsOv .dwp-hero-art .s3d,
+body.dwp #birdsOv .dwp-hero-art img,
+body.dwp #birdsOv .dwp-hero-art canvas{
+  max-height:174px!important;max-width:174px!important;
+  filter:drop-shadow(0 12px 16px rgba(4,8,30,.62)) drop-shadow(0 2px 4px rgba(244,194,78,.16));
+}
+body.dwp #birdsOv .dwp-hero-shadow{
+  bottom:8px!important;width:112px!important;height:18px!important;
+  background:radial-gradient(ellipse,rgba(4,8,26,.7),rgba(4,8,26,.22) 48%,rgba(4,8,26,0) 74%)!important;
+}
+body.dwp #birdsOv .dwp-hero-name{font-size:16.5px!important;letter-spacing:-.1px;}
+body.dwp #birdsOv .dwp-rar-pill{
+  padding:2px 8px;border-radius:999px;
+  background:linear-gradient(180deg,rgba(18,28,74,.86),rgba(10,16,46,.92));
+  border:1px solid rgba(176,204,255,.38);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12);
+  font-size:11px!important;color:#e6efff!important;
+}
+body.dwp #birdsOv .dwp-rar-pill.rar-rare{border-color:rgba(110,175,255,.58);}
+body.dwp #birdsOv .dwp-rar-pill.rar-epic{border-color:rgba(186,136,255,.58);}
+body.dwp #birdsOv .dwp-rar-pill.rar-legendary,
+body.dwp #birdsOv .dwp-rar-pill.rar-mythic{border-color:rgba(244,194,78,.68);color:#ffefc2!important;}
+
+/* Refined copper-amber orange for active Shop CTAs (premium, not neon) */
+body.dwp #birdsOv .dwp-hero .dwp-price:not(.is-owned),
+body.dwp #birdsOv .shop-shelf-item small.dwp-shelf-price,
+body.dwp #birdsOv #birdsGrid .shop-card.is-buyable .shop-price{
+  background:linear-gradient(180deg,#e67a28 0%,#be4912 100%)!important;
+  border:1.5px solid #f6d594!important;color:#fffdf7!important;
+  box-shadow:0 4px 12px rgba(16,8,2,.42),inset 0 1px 0 rgba(255,255,255,.3)!important;
+}
+body.dwp #birdsOv .shop-shelf-item{
+  padding:7px 6px 8px!important;
+  background:
+    radial-gradient(85% 60% at 50% 24%,rgba(110,158,248,.3),rgba(18,28,74,0) 70%),
+    linear-gradient(180deg,#1c2c6e 0%,#101944 100%)!important;
+  border:1.4px solid rgba(244,194,78,.55)!important;
+  box-shadow:0 6px 14px rgba(4,8,28,.4),inset 0 1px 0 rgba(255,244,210,.16)!important;
+}
+body.dwp #birdsOv .shop-shelf-art{height:64px!important;}
+body.dwp #birdsOv .shop-shelf-art .s3d,
+body.dwp #birdsOv .shop-shelf-art img{max-height:64px!important;max-width:64px!important;}
+body.dwp #birdsOv #birdsGrid .shop-card .shop-rarity{
+  display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:999px;
+  background:rgba(12,18,52,.72);border:1px solid rgba(244,194,78,.28);font-size:10.5px;
+}
+
+/* 2. SEGLARPASSET Pass 3.0: Prominent Ember, clearer XP bar, Standard vs Deluxe value clarity, unmistakable current tier */
+.sp2-hero-grid{grid-template-columns:116px minmax(0,1fr)!important;gap:10px!important;}
+.sp2-hero-bird{
+  min-height:110px!important;padding:4px 4px 5px!important;
+  border:1.5px solid rgba(244,194,78,.62)!important;
+  background:
+    radial-gradient(82% 72% at 50% 38%,rgba(130,185,255,.34),rgba(14,22,60,.74) 80%),
+    linear-gradient(180deg,#1e3078,#101946)!important;
+  box-shadow:0 6px 14px rgba(4,8,28,.42),inset 0 1px 0 rgba(255,244,210,.22)!important;
+}
+.sp2-hero-bird-art{height:88px!important;}
+.sp2-hero-bird-art .s3d,.sp2-hero-bird-art img{
+  max-height:98px!important;max-width:108px!important;
+  filter:drop-shadow(0 8px 12px rgba(4,8,28,.65)) drop-shadow(0 0 8px rgba(244,194,78,.2));
+}
+body.dwp #birdsOv .au-xpbar.au-season-bar{
+  height:9px!important;border-radius:999px!important;
+  background:rgba(8,13,38,.78)!important;border:1px solid rgba(244,194,78,.36)!important;
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.55)!important;
+}
+body.dwp #birdsOv .au-xpbar.au-season-bar > i{
+  background:linear-gradient(90deg,#f4c24e 0%,#e67a28 100%)!important;
+  box-shadow:0 0 8px rgba(244,194,78,.55)!important;
+}
+body.dwp #birdsOv .sp2-cta-std,
+body.dwp #birdsOv .sp2-cta-deluxe{
+  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+  gap:1px!important;padding:5px 8px!important;min-height:42px!important;line-height:1.12!important;
+}
+.sp2-cta-main{font-size:12.5px;font-weight:900;letter-spacing:.1px;}
+.sp2-cta-sub{font-size:9.5px;font-weight:800;opacity:.92;letter-spacing:.1px;}
+body.dwp #birdsOv .sp2-cta-std{
+  background:linear-gradient(180deg,#203175 0%,#131e4d 100%)!important;
+  border:1.4px solid rgba(160,188,248,.55)!important;color:#edf4ff!important;
+}
+body.dwp #birdsOv .sp2-cta-std .sp2-cta-sub{color:#b8cdf8;}
+body.dwp #birdsOv .sp2-cta-deluxe{
+  background:linear-gradient(180deg,#fae08c 0%,#e09b1c 100%)!important;
+  border:1.6px solid #fff5cf!important;color:#261200!important;text-shadow:none!important;
+  box-shadow:0 4px 12px rgba(224,155,28,.34),inset 0 1px 0 rgba(255,255,255,.55)!important;
+}
+body.dwp #birdsOv .sp2-cta-deluxe .sp2-cta-main,
+body.dwp #birdsOv .sp2-cta-deluxe .sp2-cta-sub{color:#2c1500!important;text-shadow:none!important;}
+.sp2-htrack-labels{grid-template-rows:90px 30px 90px!important;}
+body.dwp #birdsOv .sp2-htrack-shell .season-track.au-paired-track .sp2-hcol.au-pair-row,
+.sp2-hcol{grid-template-rows:90px 30px 90px!important;}
+body.dwp #birdsOv .sp2-htrack .sp2-tier-card{height:90px!important;}
+.sp2-hrail-bg{top:106px!important;}
+
+/* Unmistakable current tier column highlight & refined claim button */
+.sp2-hcol.is-next{
+  border-radius:14px;
+  background:linear-gradient(180deg,rgba(244,194,78,.14) 0%,rgba(230,122,40,.1) 50%,rgba(244,194,78,.12) 100%);
+  box-shadow:inset 0 0 0 1px rgba(244,194,78,.34);
+}
+.sp2-hnode.is-next{
+  background:linear-gradient(180deg,#e67a28 0%,#be4912 100%)!important;
+  border-color:#fff2c8!important;
+  box-shadow:0 0 0 3px rgba(230,122,40,.35),0 0 12px rgba(244,194,78,.55)!important;
+  animation:sp2NodePulse 2.4s ease-in-out infinite;
+}
+@keyframes sp2NodePulse{0%,100%{box-shadow:0 0 0 2px rgba(230,122,40,.3),0 0 8px rgba(244,194,78,.45)}50%{box-shadow:0 0 0 4px rgba(244,194,78,.48),0 0 14px rgba(244,194,78,.72)}}
+body.dwp #birdsOv .sp2-claim-hero,
+body.dwp #birdsOv .sp2-htrack .sp2-claim-btn{
+  background:linear-gradient(180deg,#e67a28 0%,#be4912 100%)!important;
+  border:1.4px solid #f6d594!important;color:#fffdf7!important;
+  box-shadow:0 3px 10px rgba(190,73,18,.45),inset 0 1px 0 rgba(255,255,255,.3)!important;
+  transition:transform .14s ease,filter .14s ease;
+}
+body.dwp #birdsOv .sp2-claim-hero:active,
+body.dwp #birdsOv .sp2-htrack .sp2-claim-btn:active{transform:scale(.96);filter:brightness(1.08);}
+body.dwp #birdsOv .sp2-htrack .sp2-tier-card.locked{
+  opacity:.78!important;filter:saturate(.82);
+}
+@media (prefers-reduced-motion:reduce){.sp2-hnode.is-next{animation:none!important;}}
+</style>
 </head>
 <body>
 <div id="dipwingLoading" role="status" aria-live="polite" data-enabled="1">
@@ -1835,6 +2575,7 @@ body.dwp #levelsOv .level-world-tab.locked{background:linear-gradient(170deg,#1e
       <p class="desc" id="readyDesc">Vida öppningar och lugnt tempo. Första trycket startar!</p>
       <p class="tiny" id="continueReadyCostNote" hidden data-i18n="continue_ready_cost_note">150 C dras när du trycker Start.</p>
       <div class="airLegend tiny" id="airLegendReady" hidden></div>
+      <div id="readyHazardPreview" class="ready-hazard-preview" hidden></div>
       <button class="btn green" id="readyBtn">🐤 &nbsp;STARTA</button>
 
       <button class="btn secondary" id="scoutBtn" hidden data-i18n="scout_btn">🔭 Spejarrunda (träning)</button>
@@ -1864,6 +2605,10 @@ body.dwp #levelsOv .level-world-tab.locked{background:linear-gradient(170deg,#1e
       <h1 style="font-size:30px;" id="overTitle">Oj då! 💥</h1>
       <div id="overTierBadge" hidden aria-label="Nivåns svårighetsgrad"></div>
       <p class="crash-quote" id="overQuote" hidden></p>
+      <div class="over-progress-wrap" id="overProgressWrap" hidden>
+        <span id="overProgressText"></span>
+        <button type="button" class="over-vt-chip" id="overVingtradBtn" hidden></button>
+      </div>
       <div id="medal">🥉</div>
       <div>
         <div class="scoreline"><span data-i18n="over_score">Poäng</span><b id="overScore">0</b></div>
@@ -1916,6 +2661,7 @@ body.dwp #levelsOv .level-world-tab.locked{background:linear-gradient(170deg,#1e
         <div id="clearStars"><span class="star">★</span><span class="star">★</span><span class="star">★</span></div>
         <div id="medalClear" style="font-size:34px;line-height:1;">🏆</div>
       </div>
+      <div id="clearFirstBadge" hidden data-i18n="clear_first_badge">★ FÖRSTA KLARINGEN! ★</div>
       <div id="clearNewBest" hidden data-i18n="clear_newbest">★ NYTT REKORD! ★</div>
       <div>
         <div class="scoreline"><span data-i18n="clear_score">Poäng</span><b id="clearScore">10</b></div>
@@ -2088,6 +2834,10 @@ body.dwp #levelsOv .level-world-tab.locked{background:linear-gradient(170deg,#1e
 <script src="src/remote-config.js"></script>
 <script src="src/news-styles.js"></script>
 <script src="src/news-core.js"></script>
+<script src="src/vingtrad.js"></script>
+<script src="src/fartringar.js"></script>
+<script src="src/r3d-icons.js"></script>
+
 <script src="src/feature-flags.js"></script>
 <script src="src/v2final-data.js"></script>
 <script src="src/star-system.js"></script>

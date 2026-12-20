@@ -532,8 +532,8 @@ function waterTex() {
   return canvasTex(64, 256, (x, w, h) => {
     // centre flow + darker bank edges so the stream reads clearly
     const g = x.createLinearGradient(0, 0, w, 0);
-    g.addColorStop(0, "#5A8A68"); g.addColorStop(0.12, "#4A90A8");
-    g.addColorStop(0.5, "#8FCFE8"); g.addColorStop(0.88, "#4A90A8"); g.addColorStop(1, "#5A8A68");
+    g.addColorStop(0, "#628A6C"); g.addColorStop(0.14, "#5A939E");
+    g.addColorStop(0.5, "#8BC2CC"); g.addColorStop(0.86, "#5A939E"); g.addColorStop(1, "#628A6C");
     x.fillStyle = g; x.fillRect(0, 0, w, h);
     const r = lcg(9);
     for (let i = 0; i < 90; i++) {
@@ -1380,7 +1380,7 @@ function applyAmbience(R, S, o) {
   } else if (ENV.flashMesh) { ENV.flashMesh.material.opacity = 0; ENV.flashMesh.visible = false; }
 
   // northern lights: winter night, or magic aurora weather
-  const aurOn = ((S.worldKey || R.worldKey) === "winter" && amb.tod === "night") || amb.weather === "aurora";
+  const aurOn = (S.worldKey || R.worldKey) === "winter" || amb.weather === "aurora";
   if (ENV.aurora) {
     ENV.aurora.visible = !!aurOn;
     if (aurOn) {

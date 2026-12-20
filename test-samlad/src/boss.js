@@ -472,6 +472,13 @@ const Boss = {
       lastDeaths: this.deaths.slice(), completedAt: new Date().toISOString()
     });
     writeBossSave(save);
+    if (window.Vingtrad && Vingtrad.recordBossDefeat) Vingtrad.recordBossDefeat('boss:' + (BossData && BossData.id || 'w1'));
+    try {
+      const fBoss = Number((window.ECON && ECON.prestige && ECON.prestige.worldBossClear) || 15);
+      if (fBoss > 0 && window.SaveV2 && typeof SaveV2.grantPrestige === "function") {
+        SaveV2.grantPrestige(fBoss, "world-boss:" + BOSS_ID, "achievement");
+      }
+    } catch (e) {}
     if (Stars) { Stars.recordBoss("w1", 1); Stars.completeWorld("w1", Object.keys(Data.LEVELS).filter(id => Data.LEVELS[id].world === 1).slice(0, 6)); }
     idSave.boss = save; safeSet(STORE_KEY, JSON.stringify(idSave));
     try { AudioFX.setBossMode(false); AudioFX.play("bossDefeat"); } catch (e) {}

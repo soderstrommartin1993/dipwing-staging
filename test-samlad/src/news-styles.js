@@ -30,7 +30,7 @@ const CSS = `
 #newsOv .news-claim{display:block;width:100%;margin-top:10px;border:0;border-radius:999px;padding:10px 14px;font:800 14px/1 "Nunito",system-ui,sans-serif;cursor:pointer;background:linear-gradient(180deg,#ffd061,#ff8a22);color:#2b1300;box-shadow:0 3px 0 #a8420c;}
 #newsOv .news-claim:disabled{background:#3a4270;color:#d9cfb8;box-shadow:none;cursor:default;}
 #newsOv .news-empty{text-align:center;padding:40px 16px;color:#d9cfb8;font:600 14px/1.4 "Nunito",system-ui,sans-serif;}
-#newsOv .news-note{margin:8px 0 0;font:600 11px/1.35 "Nunito",system-ui,sans-serif;color:#b8b09a;}
+#newsOv .news-note{margin:8px 0 0;font:600 12px/1.35 "Nunito",system-ui,sans-serif;color:var(--dwp-text-2,#cdd1f3);}
 @keyframes newsUp{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){#newsOv .news-card{animation:none}}
 body.reduced-motion #newsOv .news-card{animation:none}

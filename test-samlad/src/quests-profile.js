@@ -57,7 +57,7 @@ function hash32(s) { let h = 2166136261; for (const ch of String(s)) { h ^= ch.c
 
 /* ---------- budget (Economy 3.1, /workspace/dipwing-econ4/coin_sources.json) ---------- */
 const BUDGET = Object.freeze({
-  dailyCoins: [15, 15, 15],           // quests.daily
+  dailyCoins: [35, 45, 70],           // quests.daily (unified 3-goal card)
   weeklyCoinsEq: 300,                 // quests.weekly (120 C + 105 C + Fjäderkista ≈ 75 C-ekv)
   chestCoinEq: Object.freeze({ fjader: 75, silver: 60, guld: 0, mastar: 0 }), // item_share × filler-C (econ-proto params.json)
   passXpPerDay: 60,                   // seglarpasset.xp_per_quest_day (dag 15+15+10 + passquests 2×70/vecka)
@@ -80,7 +80,7 @@ const DAILY = Object.freeze({
     T("d_creeps120", "creeps", 120, "Samla {n} kryp"), T("d_endless40", "endless", 40, "Nå {n} poäng i en Oändligt-runda"),
     T("d_star3_1", "star3", 1, "Klara en bana på ★★★"), T("d_star2_3", "star2", 3, "Klara {n} banor på ★★")])
 });
-const DAILY_REWARD = Object.freeze({ easy: { coins: 15, xp: 15 }, medium: { coins: 15, xp: 15 }, hard: { coins: 15, xp: 10 } });
+const DAILY_REWARD = Object.freeze({ easy: { coins: 35, xp: 15 }, medium: { coins: 45, xp: 15 }, hard: { coins: 70, xp: 10 } });
 const WEEKLY = Object.freeze({
   a: Object.freeze([T("w_pass500", "pass", 500, "Flyg igenom {n} hinder"), T("w_clear10", "clear", 10, "Klara {n} banor"), T("w_creeps250", "creeps", 250, "Samla {n} kryp")]),
   b: Object.freeze([T("w_pass1200", "pass", 1200, "Flyg igenom {n} hinder"), T("w_clear25", "clear", 25, "Klara {n} banor"),
@@ -116,8 +116,8 @@ const TITLES = Object.freeze([
   ["t_julstjarna", "Julstjärna", "event"], ["t_pumpa", "Pumpaflygare", "event"], ["t_midsommar", "Midsommarsvala", "event"],
   ["t_vag_1", "Vägfarare", "flygvagen"], ["t_vag_10", "Långflygare", "flygvagen"], ["t_vag_25", "Horisontjägare", "flygvagen"], ["t_vag_50", "Flygvägens legend", "flygvagen"]
 ].map(([id, sv, src]) => Object.freeze({ id, sv, src: src || "bedrift" })));
-const BIRD_AVATARS = ["tornis", "ang", "glod", "frost", "natt", "guld", "lagoon", "neon", "kosmos", "solglimt", "havsbris", "atelier"];
-const BIRD_SV = { tornis: "Tornis", ang: "Äng", glod: "Glöd", frost: "Frost", natt: "Natt", guld: "Guld-Tornis", lagoon: "Lagun", neon: "Neon", kosmos: "Kosmos", solglimt: "Solglimt", havsbris: "Havsbris", atelier: "Ateljé" };
+const BIRD_AVATARS = ["tornis", "ang", "glod", "frost", "natt", "guld", "lagoon", "neon", "kosmos", "solglimt", "havsbris", "atelier", "stjarnseglare"];
+const BIRD_SV = { tornis: "Tornis", ang: "Äng", glod: "Glöd", frost: "Frost", natt: "Natt", guld: "Guld-Tornis", lagoon: "Lagun", neon: "Neon", kosmos: "Kosmos", solglimt: "Solglimt", havsbris: "Havsbris", atelier: "Ateljé", stjarnseglare: "Stjärnseglare" };
 const KRYP_AVATARS = [["gnat", "Knott", "#a8f5dc"], ["water-midge", "Sjömygg", "#b2f2e4"], ["neon-midge", "Neonmygg", "#ffd4ce"], ["snow-flea", "Snölopper", "#d6ecff"], ["star-plankton", "Stjärnplankton", "#d4f3ff"]];
 const AVATARS = Object.freeze([].concat(
   BIRD_AVATARS.map(b => Object.freeze({ id: "av_" + b, kind: "bird", bird: b, sv: BIRD_SV[b], how: b === "tornis" ? "Från start" : "Äg fågeln" })),

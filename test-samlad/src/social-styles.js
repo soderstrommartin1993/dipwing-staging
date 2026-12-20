@@ -72,7 +72,7 @@ padding:calc(10px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area
 .soc-pinc{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:14px;background:rgba(8,12,40,.45);border:2px solid transparent;color:var(--soc-text);font:800 11px/1.15 "Nunito",sans-serif;text-align:center;cursor:pointer;min-height:44px}
 .soc-pinc.lock{opacity:.5;filter:grayscale(.8)}
 .soc-pinc.on{border-color:var(--soc-gold)}
-.soc-pinc small{color:var(--soc-text-2);font-size:10px}
+.soc-pinc small{color:var(--soc-text-2);font-size:11px}
 .soc-show{display:flex;gap:10px;justify-content:center;margin:4px 0 6px}
 .soc-show>span{width:60px;height:60px;border-radius:50%;border:2px dashed rgba(244,194,78,.6);display:flex;align-items:center;justify-content:center}
 .soc-seg{display:flex;gap:4px;background:#0b1030;border-radius:14px;padding:3px;margin:6px 0}

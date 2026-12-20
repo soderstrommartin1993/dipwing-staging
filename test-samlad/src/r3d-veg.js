@@ -36,8 +36,8 @@ function createFoliageMat(opts) {
   const invH = o.invH == null ? 0.55 : o.invH;
   const glow = !!o.glow;
   const flat = !!o.flat;
-  const sss = o.sss == null ? 0.16 : o.sss;
-  const key = "veg:" + amp.toFixed(3) + ":" + freq.toFixed(2) + ":" + invH.toFixed(2) + ":" + (glow ? 1 : 0) + ":" + (flat ? 1 : 0) + ":" + sss.toFixed(2);
+  const sss = o.sss == null ? 0.18 : o.sss;
+  const key = "veg2:" + amp.toFixed(3) + ":" + freq.toFixed(2) + ":" + invH.toFixed(2) + ":" + (glow ? 1 : 0) + ":" + (flat ? 1 : 0) + ":" + sss.toFixed(2);
   if (MAT_CACHE.has(key)) return MAT_CACHE.get(key);
 
   const m = new T.MeshLambertMaterial({
@@ -46,12 +46,12 @@ function createFoliageMat(opts) {
     emissive: glow ? new T.Color(0.32, 0.34, 0.42) : new T.Color(0x000000)
   });
 
-  m.customProgramCacheKey = () => "gfx2-" + key;
+  m.customProgramCacheKey = () => "gfx3-" + key;
   m.onBeforeCompile = sh => {
     sh.uniforms.uVegTime = U.time;
     sh.uniforms.uVegWind = U.wind;
     sh.vertexShader =
-      "uniform float uVegTime;\nuniform float uVegWind;\nvarying float vVegH;\n" +
+      "uniform float uVegTime;\nuniform float uVegWind;\nvarying float vVegH;\nvarying float vVegUp;\nvarying vec3 vVegW;\nvarying vec3 vVegN;\n" +
       sh.vertexShader.replace(
         "#include <begin_vertex>",
         "#include <begin_vertex>\n" +
@@ -60,9 +60,14 @@ function createFoliageMat(opts) {
         "  float _bend = _vh * _vh;\n" +
         "  #ifdef USE_INSTANCING\n" +
         "    vec3 _wp = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;\n" +
+        "    vVegW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n" +
+        "    vVegN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);\n" +
         "  #else\n" +
         "    vec3 _wp = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;\n" +
+        "    vVegW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n" +
+        "    vVegN = normalize(mat3(modelMatrix) * normal);\n" +
         "  #endif\n" +
+        "  vVegUp = clamp(vVegN.y * 0.5 + 0.5, 0.0, 1.0);\n" +
         "  float _ph = _wp.x * 0.013 + _wp.z * 0.008;\n" +
         "  float _sw = sin(uVegTime * " + freq.toFixed(3) + " + _ph) * 0.72 + sin(uVegTime * " + (freq * 2.17).toFixed(3) + " + _ph * 1.9 + position.x * 0.7) * 0.28;\n" +
         "  transformed.x += _sw * _bend * " + amp.toFixed(4) + " * uVegWind;\n" +
@@ -70,7 +75,7 @@ function createFoliageMat(opts) {
       );
 
     sh.fragmentShader =
-      "varying float vVegH;\n" +
+      "varying float vVegH;\nvarying float vVegUp;\nvarying vec3 vVegW;\nvarying vec3 vVegN;\n" +
       sh.fragmentShader
         .replace(
           "vec3 totalEmissiveRadiance = emissive;",
@@ -80,8 +85,18 @@ function createFoliageMat(opts) {
         )
         .replace(
           "#include <opaque_fragment>",
-          "  outgoingLight += diffuseColor.rgb * vec3(" + (sss * 1.08).toFixed(3) + ", " + (sss * 1.02).toFixed(3) + ", " + (sss * 0.72).toFixed(3) + ") * (0.35 + 0.65 * vVegH);\n" +
-          "  outgoingLight = outgoingLight / (vec3(1.0) + outgoingLight * 0.12);\n" +
+          "  vec3 _wn = normalize(vVegN);\n" +
+          "  float _sunDot = clamp(dot(_wn, normalize(vec3(0.42, 0.84, 0.34))) * 0.5 + 0.5, 0.0, 1.0);\n" +
+          "  float _dapple = 0.5 + 0.28 * sin(vVegW.x * 0.085 + vVegW.y * 0.065) * cos(vVegW.z * 0.075 - vVegW.y * 0.05) + 0.22 * sin(vVegW.x * 0.19 - vVegW.z * 0.15 + vVegW.y * 0.13);\n" +
+          "  float _canopyLit = mix(0.80, 1.13, smoothstep(0.12, 0.92, _sunDot * 0.68 + vVegUp * 0.32) * (0.48 + 0.52 * vVegH));\n" +
+          "  _canopyLit *= (0.94 + 0.12 * _dapple);\n" +
+          "  outgoingLight *= _canopyLit;\n" +
+          "  // Cool deep canopy underside tint vs warm sunlit crown translucency\n" +
+          "  float _under = (1.0 - vVegUp) * (1.0 - vVegH * 0.55);\n" +
+          "  outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.76, 0.88, 0.94), _under * 0.34);\n" +
+          "  float _rim = smoothstep(0.48, 0.96, _sunDot) * (0.35 + 0.65 * vVegH);\n" +
+          "  outgoingLight += diffuseColor.rgb * vec3(" + (sss * 1.24).toFixed(3) + ", " + (sss * 1.12).toFixed(3) + ", " + (sss * 0.64).toFixed(3) + ") * _rim;\n" +
+          "  outgoingLight = outgoingLight / (vec3(1.0) + outgoingLight * 0.10);\n" +
           "  #include <opaque_fragment>"
         );
   };
@@ -700,21 +715,27 @@ function createHorizonForestGeo(worldKey, helpers) {
   const o = [];
 
   if (worldKey === "meadow") {
-    // Dipwing 4.0 Depth & Scale: Towering Giant Landmark Oak rising far above flanking white birches & lindens!
+    // Forest Refinement V2: organic, softly sculpted distant woodland treeline (no repetitive sharp triangle cones)
+    const clSmooth = (x, y, z, sx, sy, sz, col) =>
+      vcp(lumpy(new T.IcosahedronGeometry(1, 1), 0.18, (_s += 2.3)), trs(x, y, z, 0, 0, 0, sx, sy, sz), col);
     o.push(
-      // Monumental Giant Landmark Oak (h ~ 76)
-      vcp(cy(4), trs(0, 22, 0, 0, 0, 0.03, 5.2, 44, 5.0), "#4B321E"),
-      vcp(cy(3), trs(-14, 38, 0, 0, 0, 0.60, 2.0, 22, 2.0), "#4B321E"),
-      vcp(cy(3), trs(15, 40, 0, 0, 0, -0.56, 2.0, 22, 2.0), "#4B321E"),
-      cl(0, 56, 0, 34, 19, 22, "#3C7635"), cl(-22, 48, 2, 21, 14, 15, "#30642E"), cl(23, 50, -2, 22, 14, 15, "#4E8B40"), cl(2, 68, 0, 22, 12, 15, "#64A44C"),
-      // Tall white-barked silver birch pair on left
-      vcp(cy(4), trs(-38, 20, -2, 0, 0, 0.06, 1.8, 40, 1.8), "#EFECE2"),
-      cl(-39, 42, -2, 14, 15, 11, "#7CB448"), cl(-34, 51, -2, 10, 10, 9, "#98C858"),
-      // Sweeping right broadleaf linden crown
-      vcp(cy(4), trs(40, 15, -3, 0, 0, -0.04, 3.2, 30, 3.2), "#503622"),
-      cl(41, 38, -3, 21, 14, 15, "#4A843E"), cl(52, 32, 1, 13, 10, 11, "#629C4A")
+      // Broad majestic distant oak/beech canopy silhouette
+      vcp(cy(5), trs(0, 16, 0, 0, 0, 0.03, 3.0, 32, 3.0), "#534538"),
+      clSmooth(-14, 38, 1, 17, 10.5, 12, "#4F7558"),
+      clSmooth(14, 41, -1, 18, 11, 12, "#5C8360"),
+      clSmooth(0, 49, 0, 20, 11.5, 13, "#6C936A"),
+      clSmooth(-8, 54, 1, 13, 8.5, 10, "#799F74"),
+      // Soft organic distant conifer massing on left (layered rounded boughs, not rigid triangle cones)
+      vcp(cy(4), trs(-38, 11, -2, 0, 0, 0, 1.8, 22, 1.8), "#4E4137"),
+      clSmooth(-38, 26, -2, 13.5, 9.5, 11, "#446856"),
+      clSmooth(-38, 38, -2, 10.5, 9.0, 9.5, "#507560"),
+      clSmooth(-37, 48, -2, 7.2, 8.0, 7.0, "#5F846B"),
+      // Flowing distant woodland dome on right
+      vcp(cy(4), trs(39, 14, -2, 0, 0, -0.04, 1.8, 28, 1.8), "#685B4E"),
+      clSmooth(38, 34, -2, 14, 10, 11, "#5F8662"),
+      clSmooth(44, 43, -2, 11, 9.5, 9.5, "#70976E")
     );
-    return shadeFoliage(merge(o), 0.22, 0.26, 0.22);
+    return shadeFoliage(merge(o), 0.14, 0.16, 0.14);
   }
 
   if (worldKey === "tropic") {
@@ -837,36 +858,29 @@ function createRockFormationGeo(worldKey, helpers) {
     ]);
   }
   if (worldKey === "sunset") {
-    // Monumental stepped savanna kopje (layered terracotta/ochre/sienna granite outcrop + dry savanna scrub!)
+    // Forest Refinement V2: low, wide, naturally grounded savanna granite outcrops + dry savanna scrub (never towering behind pipes)
     return merge([
-      rk(0, 12, 0, 24, 16, 16, "#A66646"),
-      rk(-18, 7, 4, 14, 10.5, 12, "#8F543A"),
-      rk(17, 8.5, -3, 15, 11.5, 12, "#BA7852"),
-      rk(2, 25, -1, 14, 9.5, 10.5, "#CE8C5E"), // upper sunlit kopje cap
-      rk(-8, 20, 2, 10, 7.0, 8.5, "#B6724C"),
-      rk(0, 32, -1, 9.5, 3.8, 7.5, "#E0A46C"), // golden rimmed summit slab
-      // Dry olive-ochre savanna scrub tufts at kopje base
-      rk(-14, 5, 12, 7.5, 4.5, 6.5, "#6E7632"),
-      rk(12, 5, 11, 8.0, 4.2, 6.8, "#828638")
+      rk(0, 7.5, 0, 26, 10.5, 17, "#A66646"),
+      rk(-19, 5.0, 4, 15, 7.2, 12, "#8F543A"),
+      rk(18, 5.8, -3, 16, 7.8, 12, "#BA7852"),
+      rk(2, 14.5, -1, 15, 6.2, 11, "#CE8C5E"),
+      rk(-9, 12.0, 2, 11, 4.8, 8.5, "#B6724C"),
+      rk(-14, 4.5, 12, 8.0, 4.0, 6.8, "#6E7632"),
+      rk(12, 4.5, 11, 8.5, 3.8, 7.0, "#828638")
     ]);
   }
   if (worldKey === "winter") {
-    // Dipwing 4.0: Larger crystalline glacier ice formations + partially snow-buried dark Nordic granite boulders in deep snowdrifts!
+    // Forest Refinement V2: low, grounded snow-blanketed Nordic granite outcrops with subtle low frost crystals
     return merge([
-      // Deep billowing snowdrift mound
-      rk(0, 6.0, 0, 25, 9.0, 18, "#EEF7FF"),
-      rk(-17, 4.5, 4, 15, 6.8, 12, "#D8ECF9"),
-      rk(16, 5.0, -3, 16, 7.2, 12, "#F6FBFF"),
-      // Partially snow-buried dark Nordic granite boulders (rock faces peeking out under thick snow caps!)
-      rk(12, 8.0, 4.5, 10.5, 7.2, 8.5, "#5A6E88"),
-      rk(12, 13.8, 4.5, 9.2, 3.4, 7.6, "#F4FAFF"),
-      rk(-15, 6.8, 5.5, 8.0, 5.8, 6.8, "#4E6078"),
-      rk(-15, 11.4, 5.5, 7.0, 2.8, 6.0, "#EBF5FF"),
-      // Larger faceted crystalline glacier ice formations rising dramatically through the snow
-      vcp(cone(5), trs(-3, 21, 1, 0.08, 0.3, 0.14, 8.0, 32, 7.0), "#6ACAF2"),
-      vcp(cone(5), trs(7.5, 17, -2, -0.10, 0.9, -0.18, 6.5, 26, 5.8), "#A2E6FF"),
-      vcp(cone(5), trs(-12, 14, 2, 0.14, 1.4, 0.24, 5.2, 20, 4.8), "#4C9ED8"),
-      vcp(new T.BoxGeometry(10.5, 11.5, 7.5), trs(1, 12, 4, 0.18, 0.5, -0.14), "#CCF4FF")
+      rk(0, 5.5, 0, 26, 8.2, 18, "#EEF7FF"),
+      rk(-17, 4.0, 4, 15, 6.0, 12, "#D8ECF9"),
+      rk(16, 4.5, -3, 16, 6.4, 12, "#F6FBFF"),
+      rk(11, 7.0, 4.0, 11.5, 6.4, 9.0, "#5A6E88"),
+      rk(11, 12.0, 4.0, 10.0, 3.0, 8.0, "#F4FAFF"),
+      rk(-14, 6.0, 5.0, 8.8, 5.2, 7.2, "#4E6078"),
+      rk(-14, 10.0, 5.0, 7.6, 2.5, 6.4, "#EBF5FF"),
+      vcp(cone(5), trs(-3, 12.5, 1, 0.08, 0.3, 0.14, 6.5, 16, 5.8), "#8CD8F8"),
+      vcp(cone(5), trs(6, 10.5, -2, -0.10, 0.9, -0.18, 5.2, 13, 4.8), "#BCEEFF")
     ]);
   }
   // Dipwing 4.0 magic: Dramatic floating stone/crystal island with craggy underside, glowing crystal spires & hanging roots
@@ -1149,6 +1163,68 @@ function createSunsetHeatShimmer(parent) {
   };
 }
 
+
+/* ---------- Premium Forest Overhaul: Sculpted Root-Flared Bark Trunk Geometry ---------- */
+function createBarkTrunkGeo() {
+  // Unit height (-0.5..+0.5) so existing matrix (base + h/2, scale y=h) places flared roots flush on terrain
+  const g = new T.CylinderGeometry(0.42, 0.98, 1.0, 8, 5, false);
+  const pos = g.getAttribute("position");
+  const col = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const u = y + 0.5;
+    const ang = Math.atan2(z, x);
+    const rootT = Math.max(0, 1.0 - u / 0.30);
+    const rootFlare = 1.0 + rootT * rootT * (0.48 + 0.28 * Math.sin(ang * 4.0 + 0.4));
+    const flute = 1.0 + 0.065 * Math.sin(ang * 5.0 + u * 2.4);
+    const curve = Math.sin(u * 2.8) * 0.065;
+    x = x * rootFlare * flute + curve;
+    z = z * rootFlare * flute;
+    pos.setXYZ(i, x, y, z);
+    const rootAO = 0.68 + 0.32 * Math.min(1, u / 0.30);
+    const topAO = 1.0 - 0.18 * Math.max(0, (u - 0.72) / 0.28);
+    const groove = 0.92 + 0.11 * Math.cos(ang * 5.0 + u * 1.6);
+    const shade = rootAO * topAO * groove;
+    col[i * 3] = shade;
+    col[i * 3 + 1] = shade * 0.96;
+    col[i * 3 + 2] = shade * 0.91;
+  }
+  g.setAttribute("color", new T.BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/* ---------- Premium Forest Overhaul: Sculpted Mossy Tree Stumps & Fallen Logs ---------- */
+function createForestFloorPropsGeo(worldKey, helpers) {
+  const { part, merge, trs, lumpy, cy } = helpers;
+  const vcp = (g, m, c) => part(g, m, c);
+  const bark = worldKey === "winter" ? "#4A3C36"
+    : (worldKey === "sunset" ? "#5A3828"
+    : (worldKey === "magic" ? "#3B2B64"
+    : (worldKey === "tropic" ? "#63462C" : "#5B3E26")));
+  const barkDark = worldKey === "winter" ? "#382C28"
+    : (worldKey === "sunset" ? "#43281C"
+    : (worldKey === "magic" ? "#2A1E4C" : "#452D1B"));
+  const cutCol = worldKey === "winter" ? "#C8B8A2"
+    : (worldKey === "magic" ? "#68D8F0" : "#CFA978");
+  const accent = worldKey === "winter" ? "#EEF7FF"
+    : (worldKey === "sunset" ? "#A0823E"
+    : (worldKey === "magic" ? "#6CE6FF"
+    : (worldKey === "tropic" ? "#368E48" : "#5B8E3E")));
+  const o = [
+    vcp(new T.CylinderGeometry(3.4, 4.8, 6.2, 7), trs(0, 3.0, 0, 0, 0, 0.04), bark),
+    vcp(new T.CylinderGeometry(3.1, 3.2, 0.45, 7), trs(0.12, 6.05, 0, 0, 0, 0.04), cutCol),
+    vcp(cy(4), trs(3.8, 1.1, 1.6, 0.35, 0.3, -1.1, 1.1, 4.6, 1.0), barkDark),
+    vcp(cy(4), trs(-3.6, 1.0, -1.4, -0.3, -0.4, 1.15, 1.0, 4.2, 0.9), barkDark),
+    vcp(lumpy(new T.IcosahedronGeometry(1, 0), 0.2, 7.1), trs(-2.6, 4.6, 1.8, 0, 0, 0, 2.2, 1.3, 1.9), accent),
+    vcp(new T.CylinderGeometry(1.45, 2.05, 17.5, 6), trs(11.5, 1.55, 3.2, 0.08, 0.36, 1.52), bark),
+    vcp(new T.CylinderGeometry(1.3, 1.35, 0.35, 6), trs(3.1, 1.8, 0.3, 0.08, 0.36, 1.52), cutCol),
+    vcp(cy(4), trs(14.5, 3.1, 4.0, 0.25, 0.4, 0.65, 0.55, 4.8, 0.55), barkDark),
+    vcp(lumpy(new T.IcosahedronGeometry(1, 0), 0.22, 11.4), trs(10.8, 3.2, 3.0, 0, 0, 0, 3.1, 1.05, 1.7), accent)
+  ];
+  return merge(o);
+}
+
 window.R3D_VEG = {
   VERSION: "dipwing4-veg.0",
   createAntiRepeatPicker,
@@ -1158,6 +1234,8 @@ window.R3D_VEG = {
   createFoliageMat,
   createContactShadowMesh,
   buildExtraSpecies,
+  createBarkTrunkGeo,
+  createForestFloorPropsGeo,
   createHorizonForestGeo,
   createRockFormationGeo,
   createWinterCabinGeo,

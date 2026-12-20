@@ -67,17 +67,43 @@ function isFoliageVert(r, g, b) {
 function gfxNoise(x, y, z, s) { return Math.sin(x * 1.9 + s) * Math.sin(y * 2.3 + s * 1.3) * Math.sin(z * 2.1 + s * 0.7) + 0.5 * Math.sin(x * 4.3 + y * 3.1 + z * 3.7 + s * 2.1) + 0.25 * Math.sin(x * 8.9 - y * 7.3 + z * 6.1 + s); }
 function lumpy(geo, amt, seed) {
   const g = geo.index ? geo.toNonIndexed() : geo, p = g.getAttribute("position"); seed = seed || 0;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, y, z) || 1, k = 1 + amt * gfxNoise(x, y, z, seed);
-    p.setXYZ(i, x * k, y * k * (y < 0 ? 0.86 : 1), z * k); } // flatter underside like a real crown
-  g.computeVertexNormals(); return g;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const k = 1 + amt * gfxNoise(x, y, z, seed);
+    const flatBot = y < 0 ? (0.80 + 0.20 * (1 + y)) : 1.0; // soft sculpted crown underside
+    p.setXYZ(i, x * k, y * k * flatBot, z * k);
+  }
+  g.computeVertexNormals();
+  // Weld/average normals across vertices sharing the same position so non-indexed geometry shades silky-smooth instead of chunky low-poly facets!
+  const n = g.getAttribute("normal"), acc = new Map();
+  for (let i = 0; i < p.count; i++) {
+    const key = Math.round(p.getX(i) * 200) + "," + Math.round(p.getY(i) * 200) + "," + Math.round(p.getZ(i) * 200);
+    let a = acc.get(key);
+    if (!a) { a = [0, 0, 0]; acc.set(key, a); }
+    a[0] += n.getX(i); a[1] += n.getY(i); a[2] += n.getZ(i);
+  }
+  for (let i = 0; i < p.count; i++) {
+    const key = Math.round(p.getX(i) * 200) + "," + Math.round(p.getY(i) * 200) + "," + Math.round(p.getZ(i) * 200);
+    const a = acc.get(key), len = Math.hypot(a[0], a[1], a[2]) || 1;
+    n.setXYZ(i, a[0] / len, a[1] / len, a[2] / len);
+  }
+  n.needsUpdate = true;
+  return g;
 }
 function jaggedCone(n, seed) {
-  const g = new T.ConeGeometry(1, 1, n * 2, 2), p = g.getAttribute("position"), step = Math.PI / n; seed = seed || 0;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z); if (r < 1e-4) continue;
-    const k = Math.round(Math.atan2(x, z) / step), tip = (k & 1) === 0, h = 0.5 - y; // 0 at apex … 1 at the rim
-    const f = tip ? 1 + 0.08 * Math.sin(k * 2.7 + seed) : 0.66, dy = tip ? -0.1 * h * h : 0.05 * h;
-    p.setXYZ(i, x * f, y + dy, z * f); }
-  g.computeVertexNormals(); return g;
+  const g = new T.ConeGeometry(1, 1, n * 2, 3), p = g.getAttribute("position"), step = Math.PI / n; seed = seed || 0;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z);
+    if (r < 1e-4) continue;
+    const k = Math.round(Math.atan2(x, z) / step), tip = (k & 1) === 0, h = 0.5 - y;
+    // Slightly fuller, softer stylized bough scallops instead of sharp paper-cone points
+    const f = tip ? (1.02 + 0.08 * Math.sin(k * 2.7 + seed)) : 0.76;
+    const bell = 1.0 + 0.10 * Math.sin(h * Math.PI);
+    const dy = tip ? -0.09 * h * h : 0.04 * h;
+    p.setXYZ(i, x * f * bell, y + dy, z * f * bell);
+  }
+  g.computeVertexNormals();
+  return g;
 }
 /* gfx2 terrain (Martin 20:37): soft rolling hills on the valley floor between the play ground and the first ridge, in every
    world. Visual only, in the BACKGROUND scene (collision and the ground line live in the sim/fg and are untouched). Lumpy
@@ -86,19 +112,26 @@ function jaggedCone(n, seed) {
 let HILL_GEO = null;
 function hillGeo() {
   if (HILL_GEO) return HILL_GEO;
-  const g = lumpy(new T.SphereGeometry(1, 28, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0.07, 5.5), p = g.getAttribute("position"), c = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) { const y = Math.max(0, p.getY(i)), k = 0.72 + 0.38 * Math.sqrt(y) + 0.05 * gfxNoise(p.getX(i) * 3, y, p.getZ(i) * 3, 2); c[i * 3] = k * 0.98; c[i * 3 + 1] = k; c[i * 3 + 2] = k * 0.94; }
+  const g = lumpy(new T.SphereGeometry(1, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0.10, 5.5), p = g.getAttribute("position"), c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const y = Math.max(0, p.getY(i));
+    const patch = gfxNoise(p.getX(i) * 2.6, y * 1.4, p.getZ(i) * 2.6, 2.7);
+    const k = 0.70 + 0.40 * Math.sqrt(y) + 0.08 * patch;
+    c[i * 3] = k * (0.98 + 0.04 * y);
+    c[i * 3 + 1] = k * 1.01;
+    c[i * 3 + 2] = k * (0.92 - 0.03 * y);
+  }
   g.setAttribute("color", new T.Float32BufferAttribute(c, 3)); return (HILL_GEO = g);
 }
 function floorHills(G, seed) {
   const rnd = lcg(seed), items = [];
-  // Landscape Overhaul 3.0: dramatic rolling 3D hills & knolls across near-midground (d = 160..760)
-  for (let i = 0; i < 30; i++) {
-    const band = i < 10 ? 0 : (i < 20 ? 1 : 2);
-    const d = band === 0 ? (170 + rnd() * 160) : (band === 1 ? (330 + rnd() * 210) : (520 + rnd() * 240));
-    const w = band === 0 ? (160 + rnd() * 190) : (band === 1 ? (220 + rnd() * 260) : (280 + rnd() * 320));
-    const h = band === 0 ? (16 + rnd() * 18) : (band === 1 ? (28 + rnd() * 28) : (44 + rnd() * 36));
-    items.push({ bx: rnd() * 3600, d, w, h, ds: 0.48 + rnd() * 0.32, c: 0.86 + rnd() * 0.24, r: rnd() * 6 });
+  // Forest Refinement V2: broader, softer rolling meadow swells & natural valley undulations (d = 120..800)
+  for (let i = 0; i < 34; i++) {
+    const band = i < 12 ? 0 : (i < 24 ? 1 : 2);
+    const d = band === 0 ? (125 + rnd() * 175) : (band === 1 ? (300 + rnd() * 230) : (510 + rnd() * 280));
+    const w = band === 0 ? (195 + rnd() * 220) : (band === 1 ? (260 + rnd() * 290) : (320 + rnd() * 340));
+    const h = band === 0 ? (18 + rnd() * 22) : (band === 1 ? (32 + rnd() * 34) : (48 + rnd() * 44));
+    items.push({ bx: rnd() * 3600, d, w, h, ds: 0.52 + rnd() * 0.34, c: 0.84 + rnd() * 0.26, r: rnd() * 6 });
   }
   const m = new T.InstancedMesh(hillGeo(), new T.MeshLambertMaterial({ vertexColors: true }), items.length); m.frustumCulled = false; m.name = "gfx3Hills"; G.add(m);
   items.forEach((it, k) => m.setColorAt(k, new T.Color(it.c, it.c, it.c * 0.97))); m.instanceColor.needsUpdate = true;
@@ -1245,7 +1278,7 @@ function groundMat(kind) { // world-space floor detail so the valley/beach/snow/
     winter: "diffuseColor.rgb *= 0.94 + 0.10 * n; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.86, 0.95), smoothstep(0.55, 0.9, 1.0 - n) * 0.18);",
     sunset: "float dune = 0.5 + 0.5 * sin(vDwW.x * 0.018 + vDwW.z * 0.012 + n * 3.5); diffuseColor.rgb *= 0.90 + 0.18 * n + dune * 0.07; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.68, 0.38), smoothstep(0.55, 0.92, n) * 0.26); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.52, 0.30, 0.22), smoothstep(0.12, 0.42, 1.0 - n) * 0.20);",
     magic: "diffuseColor.rgb *= 0.92 + 0.16 * n; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.52, 0.44, 0.88), smoothstep(0.60, 0.95, n2) * 0.22); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.72, 0.86), smoothstep(0.76, 1.0, n) * 0.14);",
-    meadow: "float blade = 0.5 + 0.5 * sin(vDwW.x * 0.22 + vDwW.z * 0.05 + n * 3.0); diffuseColor.rgb *= 0.88 + 0.20 * n + blade * 0.05; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.58, 0.26), smoothstep(0.15, 0.4, 1.0 - n) * 0.2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.78, 0.38), smoothstep(0.72, 0.95, n) * 0.16);"
+    meadow: "float blade = 0.5 + 0.5 * sin(vDwW.x * 0.24 + vDwW.z * 0.06 + n * 3.4); float glade = dwF(vDwW.xz * 0.0028 + vec2(3.1, 1.7)); diffuseColor.rgb *= 0.84 + 0.24 * n + blade * 0.055; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.28, 0.46, 0.20), smoothstep(0.22, 0.62, 1.0 - glade) * 0.34); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.68, 0.76, 0.34), smoothstep(0.58, 0.88, glade * 0.7 + n * 0.3) * 0.28); float soilEdge = smoothstep(-95.0, -8.0, vDwW.z + (n2 - 0.5) * 42.0); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.40, 0.32, 0.18), soilEdge * 0.44);"
   }[kind] || "diffuseColor.rgb *= 0.92 + 0.14 * n;";
   m.onBeforeCompile = sh => {
     sh.vertexShader = "varying vec3 vDwW;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n  vDwW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
@@ -1268,94 +1301,148 @@ function buildGV(R) {
   GV.mid1 = ridge(5200, 70, -gy + 45, 360, 2600, 37, "#6E925C", "#94B27C", null, 0); G.add(GV.mid1);
   GV.mid2 = ridge(3600, 60, -gy - 4, 285, 1500, 41, "#5C8248", "#80A460", null, 0); G.add(GV.mid2);
   GV.near = ridge(2400, 48, -gy - 20, 108, 620, 53, "#4C763D", "#66904E", null, 0); G.add(GV.near);
-  GV.ridges = [GV.far1, GV.far2, GV.mid1, GV.mid2, GV.near]; GV.haze = RIDGE_LO ? [] : addHaze(G, GV.ridges).slice(0, 1);
+  GV.ridges = [GV.far1, GV.far2, GV.mid1, GV.mid2, GV.near]; GV.haze = RIDGE_LO ? [] : addHaze(G, GV.ridges);
   GV.ultra = farRange([9000, 90, -gy + 290, 980, 6200, 11, "#AFC3DC", "#C9D8EA", -gy + 1050, 68]); G.add(GV.ultra); GV.ridges.push(GV.ultra); GV.hills = floorHills(G, 0x4111); // gfx3
   /* ---- FLORA (Landscape Overhaul 3.0: Giant trees in ALL 5 depth planes + horizon forest silhouettes). */
-  const HAZE = new T.Color("#CFE6F5"), hzOf = L => !L ? 0.02 : (L === GV.near ? 0.08 : (L === GV.mid2 ? 0.22 : (L === GV.mid1 ? 0.34 : 0.44)));
+  const HAZE = new T.Color("#C6DEF2"), hzOf = L => !L ? 0.02 : (L === GV.near ? 0.10 : (L === GV.mid2 ? 0.28 : (L === GV.mid1 ? 0.48 : 0.64)));
   const inst = (geo, mat, n) => { const m = new T.InstancedMesh(geo, mat, n); m.frustumCulled = false; G.add(m); return m; };
-  // stor omgång fb (t286u): broadleaf crowns were 20-face icosahedra with flat shading (faceted blocks). Now 80-face
-  // clumps with smooth sphere normals → rounded, soft-lit crowns (conifers/trunks unaffected by the extra detail).
+  // Premium 3D Forest Overhaul: sculpted stylized trees with visible trunks, forked branches & separated layered bough-pads (no blob-sphere walls).
   const flat = new T.MeshLambertMaterial({ flatShading: true }), flatVC = new T.MeshLambertMaterial({ flatShading: false, vertexColors: true });
-  const bark = "#5A3A22", bark2 = "#4A2E1C";
-  let clSeed = 0; const cl = (x, y, z, sx, sy, sz, col, rx, ry, rz) => part(lumpy(new T.IcosahedronGeometry(1, RIDGE_LO ? 0 : 1), 0.2, (clSeed += 2.3)), trs(x, y, z, rx || 0, ry || 0, rz || 0, sx, sy == null ? sx : sy, sz == null ? sx : sz), col);
-  const br = (x, y, z, len, yaw, pitch, r) => part(new T.CylinderGeometry(r || 0.05, (r || 0.05) * 0.55, len, 4), trs(x, y, z, pitch || 0, yaw || 0, 0), bark);
+  const bark = "#5A3C25", bark2 = "#4A301D", birchBark = "#EAE6DC";
+  let clSeed = 0; const cl = (x, y, z, sx, sy, sz, col, rx, ry, rz) => part(lumpy(RIDGE_LO ? new T.IcosahedronGeometry(1, 1) : new T.SphereGeometry(1, 10, 8), 0.15, (clSeed += 2.3)), trs(x, y, z, rx || 0, ry || 0, rz || 0, sx, sy == null ? sx : sy, sz == null ? sx : sz), col);
+  const brTo = (y0, tx, ty, tz, r, col) => {
+    const dx = tx, dy = ty - y0, dz = tz, len = Math.hypot(dx, dy, dz);
+    const dir = new T.Vector3(dx, dy, dz).normalize();
+    const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), dir);
+    const m = new T.Matrix4().compose(new T.Vector3(tx * 0.5, y0 + dy * 0.5, tz * 0.5), q, new T.Vector3(1, 1, 1));
+    return part(new T.CylinderGeometry((r || 0.05) * 0.52, r || 0.05, len, 5), m, col || bark);
+  };
   const buildSPEC = () => ({
     oak: { geo: shadeFoliage(merge([
-        // Dipwing 4.0: Grand gnarled ancient oak with thick visible spreading woody limbs & wide emerald canopy
-        cl(0, 1.02, 0, 1.08, 0.74, 0.98, "#38782E"), cl(-0.76, 0.82, 0.24, 0.64, 0.50, 0.60, "#2B5E2A", 0.35),
-        cl(0.78, 0.86, -0.16, 0.68, 0.52, 0.62, "#4B8E38", 0, 0.4), cl(0.10, 1.54, 0.08, 0.64, 0.46, 0.60, "#62A644"),
-        cl(-0.24, 0.74, -0.64, 0.56, 0.46, 0.54, "#286426", 0.2), cl(0.42, 0.72, 0.62, 0.54, 0.44, 0.52, "#4A802E"),
-        cl(-0.62, 1.24, -0.28, 0.48, 0.40, 0.46, "#408636"), cl(0.56, 1.28, 0.24, 0.46, 0.38, 0.44, "#589C40"),
-        br(0.46, 0.46, 0.06, 1.18, 0.45, 1.12, 0.15), br(-0.44, 0.42, 0.16, 1.10, -0.68, 1.06, 0.14),
-        br(0.08, 0.50, -0.34, 0.95, 1.85, 1.15, 0.12), br(-0.18, 0.54, 0.32, 0.88, -1.9, 1.02, 0.11)
-      ])), trunkH: 0.56, crownW: 44, crownH: 34 },
+        // Monumental mature hero oak: sweeping forked limbs + flowing, layered wind-sculpted umbrella canopy
+        part(new T.CylinderGeometry(0.12, 0.16, 0.46, 7), trs(0, 0.16, 0), bark),
+        brTo(0.24, -0.78, 0.68, 0.16, 0.105, bark2),
+        brTo(0.26,  0.80, 0.78, -0.14, 0.11, bark),
+        brTo(0.28, -0.14, 0.68, -0.54, 0.085, bark2),
+        brTo(0.34,  0.05, 1.14,  0.04, 0.09, bark),
+        brTo(0.32, -0.36, 1.02, -0.08, 0.078, bark2),
+        brTo(0.32,  0.40, 1.08,  0.16, 0.078, bark),
+        // Sweeping blended canopy shelves (deep cool shadow underside → lush emerald mid → warm sunlit crown)
+        cl(-0.82, 0.82, 0.18, 0.70, 0.42, 0.60, "#2A592A", 0.05, 0.2, 0.12),
+        cl( 0.84, 0.90, -0.14, 0.74, 0.44, 0.62, "#3C7834", -0.04, -0.2, -0.10),
+        cl(-0.14, 0.78, -0.54, 0.58, 0.38, 0.52, "#244F28", 0.06, 0.3, 0.04),
+        cl( 0.02, 1.02,  0.04, 0.76, 0.46, 0.66, "#3E7A35"),
+        cl(-0.42, 1.24, -0.08, 0.62, 0.40, 0.56, "#4F9140"),
+        cl( 0.44, 1.30,  0.16, 0.60, 0.38, 0.54, "#62A348"),
+        cl( 0.04, 1.56,  0.02, 0.68, 0.38, 0.60, "#78B852")
+      ]), 0.26, 0.30, 0.24), trunkH: 0.72, crownW: 44, crownH: 34 },
     birch: { geo: shadeFoliage(merge([
-        // Dipwing 4.0: Tall Nordic silver birch with bright white bark + dark horizontal bark streaks & airy sunlit crown
-        part(new T.CylinderGeometry(0.06, 0.085, 1.15, 5), trs(0, 0.35, 0), "#F2EFE6"),
-        part(new T.CylinderGeometry(0.088, 0.088, 0.06, 5), trs(0, 0.12, 0), "#2C2826"),
-        part(new T.CylinderGeometry(0.082, 0.082, 0.05, 5), trs(0, 0.34, 0), "#34302E"),
-        part(new T.CylinderGeometry(0.075, 0.075, 0.05, 5), trs(0, 0.56, 0), "#2C2826"),
-        part(new T.CylinderGeometry(0.068, 0.068, 0.04, 5), trs(0, 0.78, 0), "#363230"),
-        cl(0, 1.18, 0, 0.58, 0.74, 0.58, "#8EC04A"), cl(-0.32, 1.40, 0.12, 0.42, 0.52, 0.42, "#A8CE5C"),
-        cl(0.34, 1.04, -0.14, 0.40, 0.48, 0.40, "#7AA43A"), cl(0.06, 1.78, 0, 0.36, 0.44, 0.36, "#BCD866"),
-        cl(-0.20, 0.88, 0.24, 0.34, 0.40, 0.34, "#8AB048"), br(0.24, 0.92, 0, 0.60, 0.5, 0.9, 0.035), br(-0.22, 1.08, 0, 0.56, -0.7, 0.85, 0.03)
-      ])), trunkH: 0.84, crownW: 22, crownH: 33, birch: true },
+        // Graceful Nordic silver birch: slender white trunk with arching boughs & airy asymmetric flowing leaf clouds
+        part(new T.CylinderGeometry(0.055, 0.088, 1.16, 6), trs(0, 0.48, 0), birchBark),
+        part(new T.CylinderGeometry(0.090, 0.090, 0.045, 6), trs(0, 0.15, 0), "#2E2A28"),
+        part(new T.CylinderGeometry(0.082, 0.082, 0.04, 6), trs(0, 0.39, 0), "#35312E"),
+        part(new T.CylinderGeometry(0.074, 0.074, 0.04, 6), trs(0, 0.64, 0), "#2E2A28"),
+        brTo(0.54,  0.46, 0.88, -0.10, 0.038, birchBark),
+        brTo(0.64, -0.44, 0.98,  0.12, 0.036, birchBark),
+        brTo(0.86,  0.30, 1.30,  0.14, 0.032, birchBark),
+        cl(-0.46, 0.96,  0.12, 0.48, 0.36, 0.42, "#6E9F40", 0.04, 0, 0.14),
+        cl( 0.48, 0.88, -0.10, 0.48, 0.36, 0.42, "#5E8F38", -0.04, 0, -0.14),
+        cl(-0.18, 1.36, -0.06, 0.50, 0.40, 0.44, "#88B54C"),
+        cl( 0.30, 1.30,  0.14, 0.44, 0.36, 0.40, "#7CA946"),
+        cl( 0.04, 1.72,  0.02, 0.46, 0.38, 0.42, "#A2CA5A")
+      ]), 0.24, 0.26, 0.18), trunkH: 0.90, crownW: 25, crownH: 36, birch: true },
     broadLeaf: { geo: shadeFoliage(merge([
-        // Dipwing 4.0: Sweeping broad-crowned summer linden / beech (asymmetric full-bodied summer silhouette)
-        cl(0.08, 1.08, 0, 1.02, 0.82, 0.94, "#468A38"), cl(-0.68, 0.92, 0.18, 0.62, 0.58, 0.58, "#367430"),
-        cl(0.74, 0.96, -0.12, 0.66, 0.56, 0.60, "#5AA044"), cl(-0.12, 1.62, 0.06, 0.62, 0.50, 0.58, "#70B44E"),
-        cl(0.46, 1.42, -0.22, 0.52, 0.46, 0.50, "#64AA4A"), cl(-0.42, 0.76, -0.52, 0.50, 0.44, 0.48, "#2F6A2C"),
-        br(0.36, 0.48, 0, 1.02, 0.42, 0.98, 0.13), br(-0.38, 0.46, 0.12, 0.96, -0.64, 0.96, 0.12)
-      ])), trunkH: 0.58, crownW: 42, crownH: 35 },
+        // Tall rounded beech / linden: anchored V-fork branches + sculpted stepped asymmetric foliage shelves
+        part(new T.CylinderGeometry(0.10, 0.13, 0.40, 6), trs(0, 0.14, 0), bark),
+        brTo(0.24, -0.52, 0.74,  0.12, 0.088, bark2),
+        brTo(0.26,  0.56, 0.80, -0.08, 0.090, bark),
+        brTo(0.32, -0.04, 1.12,  0.04, 0.080, bark),
+        cl(-0.56, 0.82,  0.14, 0.54, 0.40, 0.50, "#316934", 0.05, 0, 0.08),
+        cl( 0.58, 0.88, -0.10, 0.56, 0.40, 0.52, "#46863E", -0.04, 0, -0.08),
+        cl(-0.08, 1.24,  0.06, 0.60, 0.44, 0.56, "#579846"),
+        cl( 0.30, 1.34, -0.16, 0.44, 0.36, 0.42, "#66A74C"),
+        cl(-0.04, 1.64,  0.02, 0.46, 0.34, 0.44, "#79B856")
+      ]), 0.24, 0.26, 0.20), trunkH: 0.72, crownW: 34, crownH: 32 },
     willow: { geo: shadeFoliage(merge([
-        cl(0, 1.35, 0, 0.7, 0.4, 0.7, "#6A9A48"),
-        cl(-0.45, 0.7, 0.1, 0.28, 0.85, 0.28, "#7AAA50", 0.15), cl(0.48, 0.65, -0.08, 0.28, 0.9, 0.28, "#5A8A40", -0.12),
-        cl(0.05, 0.55, 0.5, 0.26, 0.8, 0.26, "#6E9E4C", 0.2), cl(-0.1, 0.5, -0.48, 0.26, 0.85, 0.26, "#628E44", -0.15),
-        cl(0.35, 0.95, 0.35, 0.3, 0.7, 0.3, "#78A654"), cl(-0.4, 1.0, -0.3, 0.28, 0.72, 0.28, "#5E9242"),
-        br(-0.35, 1.1, 0, 0.9, -0.5, 2.3, 0.04), br(0.38, 1.1, 0, 0.95, 0.55, 2.35, 0.04)
-      ])), trunkH: 0.45, crownW: 28, crownH: 30, sway: 0.085 },
+        // Graceful weeping willow: anchored arched limbs + slender drooping frond curtains
+        part(new T.CylinderGeometry(0.09, 0.12, 0.44, 6), trs(0, 0.18, 0), bark),
+        brTo(0.34, -0.44, 0.94,  0.08, 0.068, bark2),
+        brTo(0.36,  0.46, 0.96, -0.06, 0.068, bark),
+        cl( 0,    1.22,  0,    0.60, 0.34, 0.58, "#669848"),
+        cl(-0.48, 0.72,  0.10, 0.24, 0.74, 0.24, "#72A44E", 0.10),
+        cl( 0.50, 0.68, -0.08, 0.24, 0.78, 0.24, "#56863E", -0.08),
+        cl( 0.08, 0.62,  0.44, 0.22, 0.70, 0.22, "#6A9B4A", 0.14),
+        cl(-0.14, 0.58, -0.42, 0.22, 0.72, 0.22, "#5C8C42", -0.12),
+        cl( 0.34, 0.96,  0.28, 0.26, 0.56, 0.26, "#7DB056")
+      ]), 0.22, 0.24, 0.20), trunkH: 0.66, crownW: 26, crownH: 29, sway: 0.085 },
     fruit: { geo: shadeFoliage(merge([
-        cl(0, 0.95, 0, 0.8, 0.65, 0.8, "#4A8A34"), cl(-0.55, 0.85, 0.15, 0.5, 0.45, 0.5, "#3A7A2C"),
-        cl(0.52, 0.88, -0.12, 0.48, 0.44, 0.48, "#5A9A3C"), cl(0.05, 1.35, 0, 0.5, 0.4, 0.5, "#6AAA48"),
-        cl(-0.15, 0.7, -0.5, 0.42, 0.38, 0.42, "#3E7E30"),
-        part(new T.IcosahedronGeometry(1, 0), trs(0.35, 0.7, 0.4, 0, 0, 0, 0.1), "#C4624A"),
-        part(new T.IcosahedronGeometry(1, 0), trs(-0.4, 0.85, 0.2, 0, 0, 0, 0.09), "#C4624A"),
-        part(new T.IcosahedronGeometry(1, 0), trs(0.15, 1.15, -0.3, 0, 0, 0, 0.1), "#D4A44A"),
-        part(new T.IcosahedronGeometry(1, 0), trs(-0.2, 0.6, -0.25, 0, 0, 0, 0.08), "#C4624A"),
-        br(0.3, 0.55, 0.1, 0.5, 0.7, 1.1, 0.045)
-      ])), trunkH: 0.55, crownW: 26, crownH: 22 },
+        // Compact orchard apple tree: anchored gnarled fork + 4 clean rounded pads + crisp apples
+        part(new T.CylinderGeometry(0.085, 0.11, 0.36, 5), trs(0, 0.12, 0), bark),
+        brTo(0.22,  0.42, 0.72, -0.08, 0.068, bark),
+        brTo(0.22, -0.40, 0.70,  0.10, 0.065, bark2),
+        cl(-0.44, 0.80,  0.12, 0.46, 0.38, 0.44, "#39742E"),
+        cl( 0.46, 0.84, -0.10, 0.46, 0.38, 0.44, "#4F8E3A"),
+        cl(-0.08, 0.76, -0.36, 0.40, 0.36, 0.40, "#31682B"),
+        cl( 0.04, 1.18,  0.04, 0.48, 0.38, 0.46, "#67A446"),
+        part(new T.IcosahedronGeometry(1, 0), trs(0.32, 0.74, 0.32, 0, 0, 0, 0.095), "#C85A42"),
+        part(new T.IcosahedronGeometry(1, 0), trs(-0.36, 0.84, 0.22, 0, 0, 0, 0.09), "#C85A42"),
+        part(new T.IcosahedronGeometry(1, 0), trs(0.14, 1.14, -0.24, 0, 0, 0, 0.095), "#D8A646"),
+        part(new T.IcosahedronGeometry(1, 0), trs(-0.16, 0.68, -0.22, 0, 0, 0, 0.085), "#C85A42")
+      ]), 0.22, 0.24, 0.20), trunkH: 0.68, crownW: 24, crownH: 22 },
     maple: { geo: shadeFoliage(merge([
-        cl(0, 0.95, 0, 0.9, 0.68, 0.88, "#7A9A38"), cl(-0.58, 0.8, 0.18, 0.52, 0.46, 0.52, "#C47A32", 0.3),
-        cl(0.6, 0.84, -0.12, 0.55, 0.48, 0.54, "#D4A040", 0, 0.4), cl(0.06, 1.4, 0.04, 0.5, 0.4, 0.5, "#E8C060"),
-        cl(-0.22, 0.68, -0.5, 0.46, 0.4, 0.46, "#6A8A34", 0.2), cl(0.32, 0.66, 0.52, 0.44, 0.38, 0.44, "#B86A28"),
-        br(0.32, 0.55, 0, 0.65, 0.55, 1.1, 0.055), br(-0.28, 0.5, 0.12, 0.5, -0.75, 1.0, 0.045)
-      ])), trunkH: 0.5, crownW: 32, crownH: 26 },
+        // Irregular warm-accent maple: anchored dark limbs + sculpted olive-gold & amber shelves
+        part(new T.CylinderGeometry(0.09, 0.12, 0.38, 6), trs(0, 0.14, 0), bark),
+        brTo(0.22,  0.50, 0.76, -0.08, 0.078, bark),
+        brTo(0.24, -0.48, 0.72,  0.12, 0.074, bark2),
+        brTo(0.30,  0.08, 1.10,  0.04, 0.068, bark),
+        cl(-0.52, 0.80,  0.14, 0.50, 0.38, 0.48, "#B97532", 0.08),
+        cl( 0.54, 0.86, -0.10, 0.52, 0.38, 0.50, "#CFA042", -0.06),
+        cl(-0.14, 0.78, -0.40, 0.44, 0.36, 0.42, "#668534"),
+        cl(-0.18, 1.16,  0.06, 0.48, 0.38, 0.46, "#859F3E"),
+        cl( 0.14, 1.40,  0.04, 0.48, 0.34, 0.46, "#E2B958")
+      ]), 0.22, 0.24, 0.18), trunkH: 0.68, crownW: 30, crownH: 26 },
     pine: { geo: shadeFoliage(merge([
-        part(jaggedCone(8, 1.9), trs(0, 0.55, 0, 0, 0.2, 0, 1, 0.85, 1), "#1E5A38"),
-        part(jaggedCone(8, 3.8), trs(0, 1.05, 0, 0, 0.5, 0, 0.82, 0.8, 0.82), "#2A6A44"),
-        part(jaggedCone(8, 5.7), trs(0, 1.5, 0, 0, 0.1, 0, 0.62, 0.75, 0.62), "#245A3C"),
-        part(jaggedCone(8, 7.6), trs(0, 1.95, 0, 0, 0.7, 0, 0.4, 0.7, 0.4), "#327A4C")
-      ])), trunkH: 0.22, crownW: 20, crownH: 40 },
+        // Tall Nordic Scots pine: exposed warm trunk with high layered crown tiers
+        part(new T.CylinderGeometry(0.07, 0.10, 0.85, 5), trs(0, 0.36, 0), "#6E462B"),
+        brTo(0.56,  0.34, 0.78, 0, 0.052, "#6E462B"),
+        brTo(0.64, -0.32, 0.86, 0, 0.048, "#6E462B"),
+        part(jaggedCone(8, 1.9), trs(0, 0.78, 0, 0, 0.2, 0, 0.94, 0.56, 0.94), "#1D5136"),
+        part(jaggedCone(8, 3.8), trs(0.06, 1.18, 0, 0, 0.5, 0, 0.78, 0.54, 0.78), "#276242"),
+        part(jaggedCone(8, 5.7), trs(-0.04, 1.56, 0, 0, 0.1, 0, 0.58, 0.52, 0.58), "#2F704A"),
+        part(jaggedCone(8, 7.6), trs(0.02, 1.90, 0, 0, 0.7, 0, 0.38, 0.48, 0.38), "#3C8256")
+      ]), 0.20, 0.22, 0.18), trunkH: 0.54, crownW: 22, crownH: 39 },
     spruce: { geo: shadeFoliage(merge([
-        part(jaggedCone(8, 9.5), trs(0, 0.45, 0, 0, 0.15, 0, 1, 0.7, 1), "#1A4E36"),
-        part(jaggedCone(8, 11.4), trs(0, 0.9, 0, 0, 0.4, 0, 0.82, 0.68, 0.82), "#215844"),
-        part(jaggedCone(8, 13.3), trs(0, 1.35, 0, 0, 0.05, 0, 0.64, 0.66, 0.64), "#1C5640"),
-        part(jaggedCone(8, 15.2), trs(0, 1.78, 0, 0, 0.55, 0, 0.46, 0.62, 0.46), "#28684A"),
-        part(jaggedCone(8, 17.1), trs(0, 2.15, 0, 0, 0.3, 0, 0.28, 0.58, 0.28), "#2E7450")
-      ])), trunkH: 0.18, crownW: 22, crownH: 44 },
-    fir: { geo: shadeFoliage(merge([ // gfx2: tall narrow fir, 6 jagged tiers
-        ...[0, 1, 2, 3, 4, 5].map(k => part(jaggedCone(7, 3 + k), trs(0, 0.42 + k * 0.36, 0, 0, k * 0.7, 0, 0.78 - k * 0.11, 0.62, 0.78 - k * 0.11), ["#1C5238", "#22603F", "#1E5A3C", "#2A6C48", "#2E7650", "#367E56"][k]))
-      ])), trunkH: 0.16, crownW: 16, crownH: 48 },
-    aspen: { geo: shadeFoliage(merge([ // gfx2: columnar aspen/poplar, stacked irregular leaf clusters on a pale trunk
-        cl(0, 0.9, 0, 0.42, 0.55, 0.42, "#6E9A3A"), cl(0.12, 1.35, 0.05, 0.4, 0.55, 0.4, "#86AE48"), cl(-0.1, 1.8, -0.04, 0.34, 0.5, 0.34, "#9CBE52"),
-        cl(0.05, 2.2, 0.02, 0.24, 0.36, 0.24, "#AECB5E"), cl(-0.2, 1.1, 0.18, 0.26, 0.4, 0.26, "#5E8A34"), cl(0.22, 1.6, -0.16, 0.25, 0.38, 0.25, "#78A244"),
-        br(0.12, 1.0, 0, 0.45, 0.4, 0.5, 0.03)
-      ])), trunkH: 0.6, crownW: 14, crownH: 40, birch: true },
-    youngOak: { geo: shadeFoliage(merge([ // gfx2.0: slender vibrant young oak (10th meadow species)
-        cl(0, 1.05, 0, 0.68, 0.62, 0.66, "#529E3B"), cl(-0.42, 0.95, 0.15, 0.44, 0.42, 0.44, "#448A32"),
-        cl(0.45, 0.98, -0.12, 0.46, 0.42, 0.45, "#66B046"), cl(0.04, 1.52, 0.02, 0.42, 0.38, 0.42, "#80C254"),
-        br(0.22, 0.62, 0, 0.65, 0.5, 0.95, 0.07), br(-0.2, 0.58, 0.1, 0.55, -0.7, 0.9, 0.06)
-      ])), trunkH: 0.62, crownW: 24, crownH: 25 },
+        // Crisp 5-tier layered Nordic spruce with clear stepped boughs & exposed lower trunk
+        part(jaggedCone(8, 9.5), trs(0, 0.42, 0, 0, 0.15, 0, 0.98, 0.58, 0.98), "#184632"),
+        part(jaggedCone(8, 11.4), trs(0, 0.84, 0, 0, 0.42, 0, 0.80, 0.56, 0.80), "#1F543D"),
+        part(jaggedCone(8, 13.3), trs(0, 1.24, 0, 0, 0.08, 0, 0.62, 0.54, 0.62), "#246046"),
+        part(jaggedCone(8, 15.2), trs(0, 1.62, 0, 0, 0.55, 0, 0.44, 0.52, 0.44), "#2C6D4E"),
+        part(jaggedCone(8, 17.1), trs(0, 1.96, 0, 0, 0.30, 0, 0.27, 0.48, 0.27), "#377C58")
+      ]), 0.20, 0.22, 0.18), trunkH: 0.30, crownW: 20, crownH: 43 },
+    fir: { geo: shadeFoliage(merge([
+        // Tall slender alpine fir: 6 crisp narrow layered tiers
+        ...[0, 1, 2, 3, 4, 5].map(k => part(jaggedCone(7, 3 + k), trs(0, 0.38 + k * 0.34, 0, 0, k * 0.7, 0, 0.74 - k * 0.10, 0.52, 0.74 - k * 0.10), ["#1A4B35", "#20583D", "#246043", "#2A6B4B", "#317652", "#3B835B"][k]))
+      ]), 0.20, 0.22, 0.18), trunkH: 0.26, crownW: 15, crownH: 46 },
+    aspen: { geo: shadeFoliage(merge([
+        // Graceful tall Nordic aspen: slender pale trunk with soft forked boughs & airy asymmetric leaf clouds
+        part(new T.CylinderGeometry(0.05, 0.08, 1.48, 6), trs(0, 0.70, 0), birchBark),
+        brTo(0.62,  0.30, 0.96, -0.06, 0.032, birchBark),
+        brTo(0.74, -0.28, 1.10,  0.08, 0.030, birchBark),
+        cl(-0.28, 0.96,  0.08, 0.44, 0.36, 0.40, "#5E8B38"),
+        cl( 0.30, 1.12, -0.06, 0.44, 0.38, 0.40, "#73A044"),
+        cl(-0.16, 1.48, -0.04, 0.42, 0.38, 0.38, "#88B24E"),
+        cl( 0.18, 1.78,  0.06, 0.36, 0.34, 0.34, "#9BC458"),
+        cl( 0.02, 2.08,  0,    0.30, 0.30, 0.28, "#B2D466")
+      ]), 0.22, 0.24, 0.18), trunkH: 0.78, crownW: 19, crownH: 40, birch: true },
+    youngOak: { geo: shadeFoliage(merge([
+        // Smaller young sapling: anchored slender fork + 3 crisp fresh-green asymmetric puffs
+        part(new T.CylinderGeometry(0.07, 0.095, 0.34, 5), trs(0, 0.12, 0), bark),
+        brTo(0.20,  0.32, 0.72, -0.06, 0.056, bark),
+        brTo(0.20, -0.30, 0.68,  0.08, 0.054, bark2),
+        cl(-0.34, 0.80,  0.10, 0.40, 0.36, 0.40, "#3F8232"),
+        cl( 0.36, 0.84, -0.08, 0.42, 0.36, 0.40, "#589D42"),
+        cl( 0.02, 1.20,  0.02, 0.42, 0.38, 0.40, "#75B650")
+      ]), 0.22, 0.24, 0.20), trunkH: 0.70, crownW: 22, crownH: 22 },
   });
   const SPEC = buildSPEC(), SPEC_LO = (!RIDGE_LO && R.quality !== "low") ? (RIDGE_LO = true, (() => { const S2 = buildSPEC(); RIDGE_LO = false; return S2; })()) : SPEC; // gfx2 r4: high tier keeps full crowns only on the near grove
   GV.trees = []; GV.spec = {};
@@ -1367,57 +1454,89 @@ function buildGV(R) {
       let dx = Math.abs(((bx - p.bx) % span + span) % span);
       if (dx > span * 0.5) dx = span - dx;
       const dz = Math.abs(d - p.d), rSum = rad + p.r;
-      if (dx < rSum && dz < rSum * 0.85) return false;
+      if (dx < rSum && dz < rSum * 0.92) return false;
     }
     return true;
   };
   const nearSpecies = (placed, span, bx, d, rad) => {
     const ex = new Set();
-    const lim = rad * 2.4;
+    const lim = rad * 2.5;
     for (const p of placed) {
       let dx = Math.abs(((bx - p.bx) % span + span) % span);
       if (dx > span * 0.5) dx = span - dx;
-      if (dx < lim && Math.abs(d - p.d) < lim * 0.9) ex.add(p.sp);
+      if (dx < lim && Math.abs(d - p.d) < lim * 0.95) ex.add(p.sp);
     }
     return ex;
   };
   const addTrees = (n, layer, dMin, dMax, sMin, sMax, w, minGap) => {
-    const span = layer ? layer.userData.P : 3600, nTot = Math.round(n * 1.45), nCl = Math.max(6, Math.floor(nTot / 7)), centers = [], placed = [];
-    for (let c = 0; c < nCl; c++) centers.push((c + 0.18 + rnd() * 0.64) * (span / nCl));
+    // Forest Refinement V2: natural Grove + Sunlit Clearing composition with dramatic Hero / Medium / Young scale hierarchy!
+    const span = layer ? layer.userData.P : 3600, nTot = Math.round(n * 1.25);
+    const nGroves = Math.max(4, Math.floor(nTot / 5));
+    const groves = [], placed = [];
+    // Deliberate groves separated by generous sunlit open clearings (~38% open meadow)
+    for (let g = 0; g < nGroves; g++) {
+      groves.push({
+        bx: ((g + 0.14 + rnd() * 0.44) * (span / nGroves)) % span,
+        d: dMin + (0.18 + rnd() * 0.64) * (dMax - dMin),
+        spreadX: (span / nGroves) * 0.24
+      });
+    }
+    const heroSp = ["oak", "broadLeaf", "pine", "spruce", "maple"].filter(k => w[k]);
     const picker = (window.R3D_VEG && R3D_VEG.createAntiRepeatPicker) ? R3D_VEG.createAntiRepeatPicker(w, rnd) : { pick: () => pick(rnd(), w) };
     for (let i = 0; i < nTot; i++) {
-      // Dipwing 4.0 anti-repetition: wide 0.72x-1.42x organic scale variance + spatial species cooldown
-      const varScale = 0.72 + rnd() * 0.70;
-      const s = (sMin + rnd() * (sMax - sMin)) * varScale;
-      const rad = minGap * 0.42 * (0.76 + 0.24 * (s / Math.max(1, sMax)));
+      const isHero = i < nGroves + Math.max(2, Math.floor(nGroves * 0.35));
+      const isSolitaryHero = isHero && i >= nGroves;
+      const isYoung = !isHero && (i % 3 === 0);
+      // Dramatic height hierarchy: Hero trees 1.24x–1.50x, Medium 0.88x–1.12x, Young saplings 0.58x–0.80x
+      const tierMul = isHero ? (1.24 + rnd() * 0.26) : (isYoung ? (0.58 + rnd() * 0.22) : (0.88 + rnd() * 0.24));
+      const s = (sMin + rnd() * (sMax - sMin)) * tierMul;
+      const rad = minGap * (isHero ? 0.66 : (isYoung ? 0.42 : 0.54)) * (0.80 + 0.20 * (s / Math.max(1, sMax * 1.4)));
+      const gr = groves[i % nGroves];
       let bx = 0, d = 0, ok = false;
-      for (let t = 0; t < 24; t++) {
-        bx = (t < 15 && rnd() < 0.78) ? ((centers[i % nCl] + (rnd() - 0.5) * (span / nCl) * 0.66 + span) % span) : (rnd() * span);
-        d = dMin + rnd() * (dMax - dMin);
+      for (let t = 0; t < 28; t++) {
+        if (isSolitaryHero) {
+          // Iconic solitary hero tree standing in an open clearing between groves
+          const gA = groves[i % nGroves], gB = groves[(i + 1) % nGroves];
+          const mid = (gA.bx + ((gB.bx - gA.bx + span) % span) * (0.45 + rnd() * 0.14)) % span;
+          bx = (mid + (rnd() - 0.5) * 90 + span) % span;
+          d = dMin + (0.22 + rnd() * 0.56) * (dMax - dMin);
+        } else if (t < 18) {
+          // Clustered naturally inside a grove around its hero tree
+          const spread = isHero ? gr.spreadX * 0.25 : gr.spreadX * (0.65 + rnd() * 0.55);
+          bx = (gr.bx + (rnd() - 0.5) * 2 * spread + span) % span;
+          d = Math.max(dMin, Math.min(dMax, gr.d + (rnd() - 0.5) * (dMax - dMin) * 0.48));
+        } else {
+          bx = rnd() * span;
+          d = dMin + rnd() * (dMax - dMin);
+        }
         if (clearFit(placed, span, bx, d, rad)) { ok = true; break; }
       }
       if (!ok) continue;
-      const sp = picker.pick(nearSpecies(placed, span, bx, d, rad));
+      const near = nearSpecies(placed, span, bx, d, rad);
+      const sp = (isHero && heroSp.length && rnd() < 0.78)
+        ? heroSp[Math.floor(rnd() * heroSp.length)]
+        : picker.pick(near);
       placed.push({ bx, d, r: rad, sp });
-      GV.trees.push({ layer, sp, d, bx, s, ph: rnd() * 6.28, c: rnd(), lean: (rnd() - 0.5) * 0.13 });
+      GV.trees.push({ layer, sp, d, bx, s, ph: rnd() * 6.28, c: rnd(), lean: (rnd() - 0.5) * 0.09 });
     }
   };
-  // Dipwing 4.0: Broadleaf Nordic summer meadow across ALL 5 depth planes (<14% conifers — gnarled oaks, silver birches, broad lindens!)
-  addTrees(44, null,    215, 495, 1.40, 2.35, { oak: 5, broadLeaf: 4, birch: 5, maple: 3, willow: 3, youngOak: 3, fruit: 2, aspen: 2, spruce: 1 }, 52);
-  addTrees(70, GV.near, 515, 780, 2.00, 3.40, { oak: 5, broadLeaf: 5, birch: 5, maple: 3, willow: 2, youngOak: 3, fruit: 2, aspen: 2, spruce: 1, pine: 1 }, 66);
-  addTrees(90, GV.mid2, 1320, 1720, 3.75, 6.20, { oak: 5, broadLeaf: 5, birch: 4, maple: 3, youngOak: 3, aspen: 3, willow: 2, spruce: 2, pine: 1 }, 112);
-  addTrees(94, GV.mid1, 2360, 2800, 5.75, 9.20, { oak: 5, broadLeaf: 5, birch: 4, maple: 3, youngOak: 2, aspen: 2, spruce: 2, pine: 1 }, 154);
-  addTrees(76, GV.far2, 4300, 4760, 9.00, 14.20, { oak: 5, broadLeaf: 5, birch: 4, maple: 3, youngOak: 2, spruce: 2, pine: 1 }, 230);
-  const leafMat = (window.R3D_VEG && R3D_VEG.createFoliageMat) ? R3D_VEG.createFoliageMat({ amp: 0.095, freq: 1.45, invH: 0.65, sss: 0.20 }) : new T.MeshLambertMaterial({ vertexColors: true });
-  const groundWindMat = (window.R3D_VEG && R3D_VEG.createFoliageMat) ? R3D_VEG.createFoliageMat({ amp: 0.22, freq: 1.9, invH: 0.35, sss: 0.14 }) : new T.MeshLambertMaterial({ vertexColors: true });
-  GV.contactAO = (!RIDGE_LO && window.R3D_VEG && R3D_VEG.createContactShadowMesh) ? R3D_VEG.createContactShadowMesh(G, GV.trees.length, { color: "#1B2E1E", opacity: 0.56 }) : null;
-  for (const k in SPEC) { const all = GV.trees.filter(t => t.sp === k); if (!all.length) continue; if (all.length < (RIDGE_LO ? 28 : 22)) continue; const split = false;
+  // Forest Refinement V2: fewer miniature foreground trees, grander hero groves & sunlit clearings across all 5 depth planes
+  addTrees(13, null,    295, 520, 1.36, 1.98, { oak: 5, broadLeaf: 4, birch: 4, maple: 3, willow: 2, youngOak: 3, fruit: 2, aspen: 2, spruce: 2, pine: 2 }, 148);
+  addTrees(24, GV.near, 550, 815, 1.85, 2.80, { oak: 6, broadLeaf: 5, birch: 4, maple: 3, willow: 2, youngOak: 3, fruit: 2, aspen: 2, spruce: 2, pine: 3 }, 192);
+  addTrees(32, GV.mid2, 1350, 1750, 3.15, 4.75, { oak: 6, broadLeaf: 5, birch: 4, maple: 3, youngOak: 2, aspen: 2, willow: 2, spruce: 3, pine: 3, fir: 2 }, 295);
+  addTrees(36, GV.mid1, 2380, 2820, 4.75, 7.15, { oak: 6, broadLeaf: 5, birch: 4, maple: 3, youngOak: 2, aspen: 2, spruce: 3, pine: 3, fir: 2 }, 385);
+  addTrees(36, GV.far2, 4320, 4780, 7.40, 10.80, { oak: 5, broadLeaf: 5, birch: 3, maple: 2, spruce: 3, pine: 3, fir: 2 }, 480);
+  const leafMat = (window.R3D_VEG && R3D_VEG.createFoliageMat) ? R3D_VEG.createFoliageMat({ amp: 0.085, freq: 1.40, invH: 0.65, sss: 0.18 }) : new T.MeshLambertMaterial({ vertexColors: true });
+  const groundWindMat = (window.R3D_VEG && R3D_VEG.createFoliageMat) ? R3D_VEG.createFoliageMat({ amp: 0.20, freq: 1.85, invH: 0.35, sss: 0.14 }) : new T.MeshLambertMaterial({ vertexColors: true });
+  GV.contactAO = (!RIDGE_LO && window.R3D_VEG && R3D_VEG.createContactShadowMesh) ? R3D_VEG.createContactShadowMesh(G, GV.trees.length, { color: "#1B2E1E", opacity: 0.52 }) : null;
+  for (const k in SPEC) { const all = GV.trees.filter(t => t.sp === k); if (!all.length) continue; if (all.length < (RIDGE_LO ? 10 : 6)) continue; const split = false;
     for (const far of split ? [false, true] : [false]) { const list = split ? all.filter(t => (t.layer !== null && t.layer !== GV.near) === far) : all; if (!list.length) continue;
       const def = far ? SPEC_LO[k] : SPEC[k], m = inst(def.geo, leafMat, list.length); GV.spec[far ? k + "~far" : k] = { mesh: m, list, def: SPEC[k] };
-      list.forEach((t, i) => { const c = new T.Color("#ffffff"); if (window.R3D_VEG && R3D_VEG.applyInstanceTint) R3D_VEG.applyInstanceTint(c, rnd, { hSpread: 0.055, sSpread: 0.14, lSpread: 0.15 }); else c.offsetHSL((t.ph - 3) * 0.015, (t.c - 0.5) * 0.10, (t.c - 0.5) * 0.10); t.col = c.lerp(HAZE, hzOf(t.layer) * 0.48); m.setColorAt(i, t.col); });
+      list.forEach((t, i) => { const c = new T.Color("#ffffff"); if (window.R3D_VEG && R3D_VEG.applyInstanceTint) R3D_VEG.applyInstanceTint(c, rnd, { hSpread: 0.045, sSpread: 0.12, lSpread: 0.13 }); else c.offsetHSL((t.ph - 3) * 0.014, (t.c - 0.5) * 0.09, (t.c - 0.5) * 0.09); t.col = c.lerp(HAZE, hzOf(t.layer) * 0.62); m.setColorAt(i, t.col); });
       m.instanceColor.needsUpdate = true; } }
-  GV.trunk = inst(new T.CylinderGeometry(0.6, 1, 1, 5), flat, GV.trees.length);
-  GV.trees.forEach(t => { t.trunkCol = new T.Color(SPEC[t.sp].birch ? "#EDEAE0" : "#6B4423").lerp(HAZE, hzOf(t.layer) * 0.8); });
+  const trunkGeo = (window.R3D_VEG && R3D_VEG.createBarkTrunkGeo) ? R3D_VEG.createBarkTrunkGeo() : new T.CylinderGeometry(0.5, 0.96, 1, 7);
+  GV.trunk = inst(trunkGeo, new T.MeshLambertMaterial({ vertexColors: true, flatShading: false }), GV.trees.length);
+  GV.trees.forEach(t => { t.trunkCol = new T.Color(SPEC[t.sp].birch ? "#EDE9DF" : "#66452B").lerp(HAZE, hzOf(t.layer) * 0.72); });
   GV.trunkCol = t => t.trunkCol; GV.trees.forEach((t, i) => GV.trunk.setColorAt(i, t.trunkCol)); GV.trunk.instanceColor.needsUpdate = true;
   // bushes: plain, berry (red dots) and flowering (pink) shrubs at the meadow edge
   // gfx2: separate leaf clusters around each bush (5 small lumpy clumps, light tips / dark inner) + a dark core for depth
@@ -1450,31 +1569,38 @@ function buildGV(R) {
     const _hH = { part, merge, trs, lumpy, jaggedCone, slabPart, cy, cone, ico, shadeFoliage };
     const hfGeo = R3D_VEG.createHorizonForestGeo("meadow", _hH);
     GV.horizonItems = [];
-    for (let i = 0; i < 96; i++) {
-      const isFar1 = i >= 48;
+    for (let i = 0; i < 56; i++) {
+      const isFar1 = i >= 28;
       const L = isFar1 ? GV.far1 : GV.far2;
-      // Dipwing 4.0 Depth & Scale: Towering Giant Landmark Oaks clearly rising above the far skyline
-      GV.horizonItems.push({ L, bx: rnd() * L.userData.P, d: isFar1 ? (5750 + rnd() * 380) : (4320 + rnd() * 320), s: isFar1 ? (26 + rnd() * 12) : (18 + rnd() * 9), r: rnd() * 6.28, c: rnd() });
+      GV.horizonItems.push({ L, bx: rnd() * L.userData.P, d: isFar1 ? (5780 + rnd() * 380) : (4360 + rnd() * 320), s: isFar1 ? (15 + rnd() * 8) : (11 + rnd() * 6), r: rnd() * 6.28, c: rnd() });
     }
-    GV.horizonForest = inst(hfGeo, new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }), GV.horizonItems.length);
-    GV.horizonItems.forEach((it, i) => GV.horizonForest.setColorAt(i, new T.Color("#FFFFFF").lerp(HAZE, it.L === GV.far1 ? 0.38 : 0.26).multiplyScalar(0.90 + it.c * 0.20)));
+    GV.horizonForest = inst(hfGeo, new T.MeshLambertMaterial({ vertexColors: true, flatShading: false }), GV.horizonItems.length);
+    GV.horizonItems.forEach((it, i) => GV.horizonForest.setColorAt(i, new T.Color("#FFFFFF").lerp(HAZE, it.L === GV.far1 ? 0.66 : 0.48).multiplyScalar(0.92 + it.c * 0.12)));
     GV.horizonForest.instanceColor.needsUpdate = true;
     if (!RIDGE_LO) {
       const rfGeo = R3D_VEG.createRockFormationGeo("meadow", _hH);
       GV.rockFormItems = [];
-      for (let i = 0; i < 46; i++) GV.rockFormItems.push({ bx: rnd() * 3600, d: 80 + rnd() * 480, s: 1.25 + rnd() * 1.55, r: rnd() * 6.28, c: rnd() });
-      GV.rockForm = inst(rfGeo, new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }), GV.rockFormItems.length);
-      GV.rockFormItems.forEach((it, i) => GV.rockForm.setColorAt(i, new T.Color("#FFFFFF").multiplyScalar(0.88 + it.c * 0.22)));
+      for (let i = 0; i < 22; i++) GV.rockFormItems.push({ bx: rnd() * 3600, d: 85 + rnd() * 440, s: 1.05 + rnd() * 1.15, r: rnd() * 6.28, c: rnd() });
+      GV.rockForm = inst(rfGeo, new T.MeshLambertMaterial({ vertexColors: true, flatShading: false }), GV.rockFormItems.length);
+      GV.rockFormItems.forEach((it, i) => GV.rockForm.setColorAt(i, new T.Color("#FFFFFF").multiplyScalar(0.88 + it.c * 0.20)));
       GV.rockForm.instanceColor.needsUpdate = true;
+      if (R3D_VEG.createForestFloorPropsGeo) {
+        const stGeo = R3D_VEG.createForestFloorPropsGeo("meadow", _hH);
+        GV.stumpItems = [];
+        for (let i = 0; i < 20; i++) GV.stumpItems.push({ bx: (i + 0.15 + rnd() * 0.7) * (3600 / 20), d: 85 + rnd() * 340, s: 1.15 + rnd() * 0.75, r: rnd() * 6.28, c: rnd() });
+        GV.stumps = inst(stGeo, new T.MeshLambertMaterial({ vertexColors: true, flatShading: false }), GV.stumpItems.length);
+        GV.stumpItems.forEach((it, i) => GV.stumps.setColorAt(i, new T.Color("#FFFFFF").multiplyScalar(0.90 + it.c * 0.18)));
+        GV.stumps.instanceColor.needsUpdate = true;
+      }
     }
     if (R3D_VEG.createFloatingFeathers) GV.feathers = R3D_VEG.createFloatingFeathers(G, "meadow", _hH, { low: RIDGE_LO });
   }
   const bushPlaced = [];
-  GV.bushes = []; for (const k of ["plain", "berry", "bloom"]) { const n = k === "plain" ? 68 : 38, items = [];
+  GV.bushes = []; for (const k of ["plain", "berry", "bloom"]) { const n = k === "plain" ? 38 : 22, items = [];
     for (let i = 0; i < n; i++) {
-      const s = 10.0 + rnd() * 11.5, rad = 14 + s * 0.7;
+      const s = 9.0 + rnd() * 9.5, rad = 24 + s * 1.1;
       let bx = 0, d = 0, ok = false;
-      for (let t = 0; t < 18; t++) { bx = rnd() * 3600; d = 95 + rnd() * 370; if (clearFit(bushPlaced, 3600, bx, d, rad)) { ok = true; break; } }
+      for (let t = 0; t < 18; t++) { bx = rnd() * 3600; d = 95 + rnd() * 350; if (clearFit(bushPlaced, 3600, bx, d, rad)) { ok = true; break; } }
       if (ok) { bushPlaced.push({ bx, d, r: rad }); items.push({ d, bx, s }); }
     }
     const m = inst(bushG[k], groundWindMat, Math.max(1, items.length)); items.forEach((b, i) => m.setColorAt(i, new T.Color("#FFFFFF").lerp(HAZE, 0.06))); m.instanceColor.needsUpdate = true; GV.bushes.push({ m, items }); }
@@ -1508,7 +1634,7 @@ function buildGV(R) {
   GV.flowers = PV.map((geo, vi) => { const n = vi ? 112 : 164, items = []; for (let i = 0; i < n; i++) { const near = i < n * 0.60; items.push({ d: near ? 30 + rnd() * 155 : 155 + rnd() * 285, bx: rnd() * 3200, s: (near ? 7.2 : 5.8) + rnd() * 3.8, ph: rnd() * 6 }); }
     return { m: inst(geo, groundWindMat, items.length), items, k: "patch" + vi }; });
   // meadow grass clumps (tall dense grass tufts) + a meandering stream ribbon toward the waterfall pool
-  GV.grassItems = []; for (let i = 0; i < 340; i++) GV.grassItems.push({ d: 32 + Math.pow(rnd(), 1.65) * 560, bx: rnd() * 3600, s: 8.5 + rnd() * 8.5, r: rnd() * 3 });
+  GV.grassItems = []; for (let i = 0; i < 230; i++) GV.grassItems.push({ d: 32 + Math.pow(rnd(), 1.65) * 520, bx: rnd() * 3600, s: 8.0 + rnd() * 7.5, r: rnd() * 3 });
   const gb = [];
   const gCols = ["#3A5A32", "#5A7A40", "#6A8A48", "#8A9A52", "#4A6A38"];
   for (let k = 0; k < 7; k++) {
@@ -1525,7 +1651,7 @@ function buildGV(R) {
     rockParts.push(part(new T.IcosahedronGeometry(1, 0), trs((rq0() - 0.5) * 1.2, 0.25 + rq0() * 0.2, (rq0() - 0.5) * 1.0, rq0(), rq0(), rq0(), 0.7 + rq0() * 0.6, 0.35 + rq0() * 0.3, 0.55 + rq0() * 0.5), col));
   }
   GV.rockItems = []; for (let i = 0; i < 120; i++) GV.rockItems.push({ d: 42 + rnd() * 450, bx: rnd() * 3600, s: (i < 32 ? 17 : 10) + rnd() * 15, r: rnd() * 6.28, c: rnd() });
-  GV.rocks = inst(merge(rockParts), new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }), GV.rockItems.length);
+  GV.rocks = inst(merge(rockParts), new T.MeshLambertMaterial({ vertexColors: true, flatShading: false }), GV.rockItems.length);
   GV.rockItems.forEach((rk, i) => GV.rocks.setColorAt(i, new T.Color("#ffffff").offsetHSL(0, 0, (rk.c - 0.5) * 0.1))); GV.rocks.instanceColor.needsUpdate = true;
   // waterfall: cliff + falling water (scrolling texture) + mist + pool, on the mid2 layer (one per period)
 
@@ -1557,37 +1683,38 @@ function buildGV(R) {
       ca.setXYZ(i, _vc.r, _vc.g, _vc.b); }
     rp.push(pg);
   };
-  const RB = [[-150, 110, 0, 150, 140, 92], [150, 118, 0, 158, 148, 92], [-178, 300, -12, 128, 150, 86], [172, 308, -12, 124, 146, 86], [-132, 468, 0, 118, 128, 80], [126, 478, 0, 112, 122, 80],
-    [-62, 556, 12, 92, 68, 70], [60, 562, 12, 86, 64, 70], [0, 250, -46, 96, 270, 60], [0, 520, -34, 82, 92, 62], [-86, 28, 46, 72, 40, 52], [96, 32, 44, 76, 40, 52], [-146, 580, -4, 136, 54, 84], [140, 582, -4, 128, 50, 84]];
+  // Forest Refinement V2: low, wide, geologically grounded mossy hillside rock outcrop & gentle woodland brook cascade
+  // (replaces the old 630-unit vertical boulder tower that clashed behind upper pipes!)
+  const RB = [
+    [-230, 34, -8, 185, 62, 110], [235, 38, -6, 195, 66, 112],
+    [-138, 72, -16, 155, 76, 98], [142, 76, -14, 160, 78, 98],
+    [-72, 116, -10, 118, 56, 86], [76, 118, -10, 116, 56, 86],
+    [0, 66, -42, 106, 88, 66], [0, 128, -26, 92, 42, 68],
+    [-98, 22, 44, 92, 34, 62], [104, 24, 42, 96, 36, 62],
+    [-310, 18, 10, 130, 38, 86], [315, 20, 8, 135, 40, 88]
+  ];
   RB.forEach((b, i) => rockBlob(b[0], b[1], b[2], b[3], b[4], b[5], 101 + i * 37));
-  // ledge plants: fern/grass tufts, small bushes and a few flowers on the up-facing tops
+  // Grounded mossy cushions, ferns & meadow wildflowers nestled into the stepped granite ledges
   const pl = [];
-  RB.forEach((b, i) => { if (i === 8 || i === 9) return; const n = i >= 12 ? 5 : 3; for (let k = 0; k < n; k++) {
-    const px = b[0] + (rr() - 0.5) * b[3] * 1.1, py = b[1] + b[4] * 0.78 - rr() * 6, pz = b[2] + b[5] * (0.15 + rr() * 0.45); if (Math.abs(px) < 70 && py < 600) continue;
-    if (rr() < 0.45) pl.push(part(new T.IcosahedronGeometry(1, 1), trs(px, py + 8, pz, 0, rr() * 6, 0, 16 + rr() * 12, 11 + rr() * 6, 14 + rr() * 8), rr() < 0.5 ? "#5C8C3E" : "#4C7A34"));
-    else for (let j = 0; j < 4; j++) pl.push(part(new T.ConeGeometry(2.4, 18 + rr() * 16, 3), trs(px + (j - 1.5) * 4, py + 10, pz + (rr() - 0.5) * 6, (rr() - 0.5) * 0.5, 0, (j - 1.5) * 0.28), j % 2 ? "#6FA24A" : "#5A8E3C"));
-    if (rr() < 0.3) pl.push(part(new T.IcosahedronGeometry(1, 0), trs(px + 6, py + 20, pz + 4, 0, 0, 0, 3.2), rr() < 0.5 ? "#F4E27A" : "#F2B8D8")); } });
-  // ivy/moss draping down the faces beside the notch (soft clusters that shrink downwards)
-  for (const sx of [-1, 1]) for (let k = 0; k < 4; k++) { const x = sx * (80 + rr() * 70), y = 230 + k * 95 + rr() * 30, z = 78 + rr() * 18;
-    for (let j = 0; j < 4; j++) { const r = (11 - j * 2.2) * (0.8 + rr() * 0.4); pl.push(part(new T.IcosahedronGeometry(1, 1), trs(x + (rr() - 0.5) * 8, y - j * 13, z, 0, rr() * 6, 0, r, r * 1.2, r * 0.6), j % 2 ? "#5E9440" : "#4F8236")); } }
-  // foam skirt at the foot of the fall
-  for (let k = 0; k < 9; k++) pl.push(part(new T.IcosahedronGeometry(1, 1), trs((k - 4) * 19 + (rr() - 0.5) * 10, 4 + rr() * 8, 140 + (rr() - 0.5) * 26, 0, rr() * 6, 0, 22 + rr() * 14, 8 + rr() * 6, 16 + rr() * 8), k % 3 ? "#F2FAFC" : "#DCEFF6"));
+  RB.forEach((b, i) => { if (i === 6 || i === 7) return; const n = i < 4 ? 4 : 3; for (let k = 0; k < n; k++) {
+    const px = b[0] + (rr() - 0.5) * b[3] * 1.15, py = b[1] + b[4] * 0.72 - rr() * 5, pz = b[2] + b[5] * (0.12 + rr() * 0.42); if (Math.abs(px) < 62 && py < 165) continue;
+    if (rr() < 0.52) pl.push(part(lumpy(new T.SphereGeometry(1, 8, 6), 0.16, 70 + i * 7 + k), trs(px, py + 5, pz, 0, rr() * 6, 0, 22 + rr() * 14, 11 + rr() * 6, 16 + rr() * 10), rr() < 0.5 ? "#56883B" : "#467632"));
+    else for (let j = 0; j < 4; j++) pl.push(part(new T.ConeGeometry(2.4, 16 + rr() * 14, 3), trs(px + (j - 1.5) * 4, py + 8, pz + (rr() - 0.5) * 6, (rr() - 0.5) * 0.5, 0, (j - 1.5) * 0.28), j % 2 ? "#6BA048" : "#568A3A"));
+    if (rr() < 0.3) pl.push(part(new T.IcosahedronGeometry(1, 0), trs(px + 6, py + 15, pz + 4, 0, 0, 0, 3.0), rr() < 0.5 ? "#F4E27A" : "#F2B8D8")); } });
+  // Foam skirt at the foot of the woodland cascade
+  for (let k = 0; k < 9; k++) pl.push(part(lumpy(new T.SphereGeometry(1, 8, 6), 0.15, 200 + k), trs((k - 4) * 18 + (rr() - 0.5) * 10, 4 + rr() * 6, 134 + (rr() - 0.5) * 24, 0, rr() * 6, 0, 22 + rr() * 12, 7 + rr() * 5, 16 + rr() * 8), k % 3 ? "#F2FAFC" : "#DCEFF6"));
   for (const g of pl) rp.push(g);
   const cliff = new T.Mesh(merge(rp), rockM); WF.add(cliff); GV.wfCliff = cliff;
   GV.waterTex = canvasTex(64, 256, (x, w, h) => { const bg = x.createLinearGradient(0, 0, w, 0); bg.addColorStop(0, "#7FBCDD"); bg.addColorStop(0.5, "#A8DBF0"); bg.addColorStop(1, "#7FBCDD"); x.fillStyle = bg; x.fillRect(0, 0, w, h); const r = lcg(5);
-    // PRES 7: streaky falling water — bright ribbons, darker gaps between them, short white spume flecks
     for (let i = 0; i < 110; i++) { const k = r(); x.fillStyle = k > 0.55 ? "rgba(255,255,255,0.92)" : k > 0.25 ? "rgba(225,245,255,0.75)" : "rgba(70,140,185,0.6)"; x.fillRect(Math.floor(r() * w), Math.floor(r() * h), 1 + Math.floor(r() * 4), 16 + Math.floor(r() * 70)); }
     for (let i = 0; i < 30; i++) { x.fillStyle = "rgba(255,255,255,0.95)"; x.fillRect(Math.floor(r() * w), Math.floor(r() * h), 2 + r() * 3, 3 + r() * 5); } });
-  GV.waterTex.wrapS = GV.waterTex.wrapT = 1000; // RepeatWrapping
+  GV.waterTex.wrapS = GV.waterTex.wrapT = 1000;
   GV.waterTex.repeat.set(1, 2);
-  // PRES 7 (t282u): the fall bulges out over the lip and widens toward the pool (shaped plane, not a flat strip), a brighter
-  // faster sheet over it, white water at the lip, a spray zone at the foot (rising puffs + spreading foam rings) and a pool
-  // with depth colour (deep centre → light shallows → foam rim).
   const fallGeo = fallGeoP;
-  const fall = new T.Mesh(fallGeo(78, 132, 620, 30), new T.MeshBasicMaterial({ map: GV.waterTex, color: "#FFFFFF", transparent: true, opacity: 0.94 })); fall.position.set(0, 300, 120); WF.add(fall); GV.wfFall = fall;
+  const fall = new T.Mesh(fallGeo(68, 118, 155, 22), new T.MeshBasicMaterial({ map: GV.waterTex, color: "#FFFFFF", transparent: true, opacity: 0.94 })); fall.position.set(0, 74, 112); WF.add(fall); GV.wfFall = fall;
   GV.waterTex2 = GV.waterTex.clone(); GV.waterTex2.needsUpdate = true; GV.waterTex2.repeat.set(1.6, 1.3);
-  const sheet = new T.Mesh(fallGeo(52, 104, 600, 34), new T.MeshBasicMaterial({ map: GV.waterTex2, color: "#FFFFFF", transparent: true, opacity: 0.32, depthWrite: false })); sheet.position.set(4, 304, 124); WF.add(sheet); GV.wfSheet = sheet;
-  const lip = new T.Mesh(new T.IcosahedronGeometry(1, 1), new T.MeshLambertMaterial({ color: "#F4FBFF", emissive: new T.Color("#5A7A8A") })); lip.scale.set(50, 10, 18); lip.position.set(0, 606, 128); WF.add(lip); GV.wfLip = lip;
+  const sheet = new T.Mesh(fallGeo(46, 92, 148, 25), new T.MeshBasicMaterial({ map: GV.waterTex2, color: "#FFFFFF", transparent: true, opacity: 0.32, depthWrite: false })); sheet.position.set(4, 76, 116); WF.add(sheet); GV.wfSheet = sheet;
+  const lip = new T.Mesh(lumpy(new T.SphereGeometry(1, 8, 6), 0.14, 99), new T.MeshLambertMaterial({ color: "#F4FBFF", emissive: new T.Color("#5A7A8A") })); lip.scale.set(44, 8, 16); lip.position.set(0, 152, 118); WF.add(lip); GV.wfLip = lip;
   const poolTex = canvasTex(128, 128, (x, w, h) => { const g = x.createRadialGradient(64, 64, 4, 64, 64, 64); g.addColorStop(0, "#2E7FA8"); g.addColorStop(0.45, "#4FA8CF"); g.addColorStop(0.8, "#8FD6EE"); g.addColorStop(0.93, "#D8F4FB"); g.addColorStop(1, "#FFFFFF"); x.fillStyle = g; x.fillRect(0, 0, w, h);
     const r = lcg(41); for (let i = 0; i < 60; i++) { const a = r() * 6.28, d = 10 + r() * 46; x.fillStyle = "rgba(255,255,255," + (0.25 + r() * 0.4) + ")"; x.fillRect(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 3 + r() * 6, 1); } });
   const pool = new T.Mesh(new T.CylinderGeometry(150, 170, 6, 24), [new T.MeshLambertMaterial({ color: "#6FB8D8" }), new T.MeshLambertMaterial({ map: poolTex, color: "#FFFFFF" }), new T.MeshLambertMaterial({ color: "#6FB8D8" })]); pool.position.set(0, -8, 150); WF.add(pool); GV.wfPool = pool;
@@ -1643,7 +1770,7 @@ function buildGV(R) {
   // scenery behind the gameplay plane. Screening them shrank ~80 % of all trees every frame (the approach zones of the
   // gates on screen cover most of the ridge band), so trees visibly shrank away and vanished. They are now exempt, the
   // same as the world kits, which never screened their trees; fauna, ground cover, motes and set-pieces stay guarded.
-  const gvGapExempt = new Set([GV.clouds, GV.shaftI, GV.flockI, GV.mistI, GV.ringI, GV.trunk, GV.grass, GV.rocks, GV.patches, GV.contactAO, GV.cshadow, GV.ferns, GV.horizonForest, GV.rockForm, GV.feathers && GV.feathers.mesh, ...(GV.flowers||[]).map(f => f.m), ...(GV.bushes||[]).map(b => b.m), ...Object.values(GV.spec).map(s => s.mesh)].filter(Boolean));
+  const gvGapExempt = new Set([GV.clouds, GV.shaftI, GV.flockI, GV.mistI, GV.ringI, GV.trunk, GV.grass, GV.rocks, GV.patches, GV.contactAO, GV.cshadow, GV.ferns, GV.horizonForest, GV.rockForm, GV.stumps, GV.feathers && GV.feathers.mesh, ...(GV.flowers||[]).map(f => f.m), ...(GV.bushes||[]).map(b => b.m), ...Object.values(GV.spec).map(s => s.mesh)].filter(Boolean));
   GV.guardMeshes = []; G.traverse(n => { if (n.isInstancedMesh && n.name !== "gfx3Hills" && !gvGapExempt.has(n)) GV.guardMeshes.push(n); });
   // Fixed waterfall components are not InstancedMesh; guard each component independently so the entire set-piece
   // does not disappear just because one small piece approaches an opening.
@@ -1677,17 +1804,19 @@ function updateGV(R, S, o) {
     for (const tr of S2.list) { if (lo && (tr.c > 0.55)) continue; const L = tr.layer, span = L ? L.userData.P : 3600, x = wrapX(tr.bx, camx, span), base = L ? ridgeHeightAt(L, x) - 6 : -gy, s = tr.s;
       if (cleared(tr, x)) { _q.identity(); _p.set(0, -1e5, 0); _s.setScalar(0.0001); _m.compose(_p, _q, _s); m.setMatrixAt(n, _m); if (GV.contactAO && aoN < GV.trees.length) GV.contactAO.setMatrixAt(aoN++, _m); n++; continue; }
       _e.set(0, tr.ph, tr.lean); _q.setFromEuler(_e);
-      _p.set(x, base + def.trunkH * def.crownH * s * 0.6, -tr.d); _s.set(def.crownW * s, def.crownH * s, def.crownW * s); _m.compose(_p, _q, _s); m.setMatrixAt(n, _m); m.setColorAt(n, _c0.copy(tr.col).multiply(todTint(S)));
+      _p.set(x, base + def.trunkH * def.crownH * s * 0.74, -tr.d); _s.set(def.crownW * s, def.crownH * s, def.crownW * s); _m.compose(_p, _q, _s); m.setMatrixAt(n, _m); m.setColorAt(n, _c0.copy(tr.col).multiply(todTint(S)));
       if (GV.contactAO && aoN < GV.trees.length) { _q.identity(); _p.set(x + 6 * s, base + 5, -tr.d); _s.set(def.crownW * s * 2.1, 1, def.crownW * s * 1.45); _m.compose(_p, _q, _s); GV.contactAO.setMatrixAt(aoN++, _m); }
       n++; }
     m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
   if (GV.contactAO) { GV.contactAO.count = aoN; GV.contactAO.instanceMatrix.needsUpdate = true; }
   if (GV.horizonForest) { let hn = 0; for (let hi = 0; hi < GV.horizonItems.length; hi++) { if (lo && hi % 2) continue; const it = GV.horizonItems[hi], x = wrapX(it.bx, camx, it.L.userData.P), base = ridgeHeightAt(it.L, x) - 18; _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, base, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); GV.horizonForest.setMatrixAt(hn++, _m); } GV.horizonForest.count = hn; GV.horizonForest.instanceMatrix.needsUpdate = true; }
   if (GV.rockForm) { let rn = 0; for (let ri = 0; ri < GV.rockFormItems.length; ri++) { if (lo && ri % 2) continue; const it = GV.rockFormItems[ri], x = wrapX(it.bx, camx, 3600); _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, -gy - 2, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); GV.rockForm.setMatrixAt(rn++, _m); } GV.rockForm.count = rn; GV.rockForm.instanceMatrix.needsUpdate = true; }
+  if (GV.stumps) { let sn = 0; for (let si = 0; si < GV.stumpItems.length; si++) { if (lo && si % 2) continue; const it = GV.stumpItems[si], x = wrapX(it.bx, camx, 3600); _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, -gy - 1, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); GV.stumps.setMatrixAt(sn++, _m); } GV.stumps.count = sn; GV.stumps.instanceMatrix.needsUpdate = true; }
   let ti = 0; _q.identity();
-  for (const tr of GV.trees) { if (lo && tr.c > 0.55) continue; const _sr = GV.spec[tr.sp] || GV.spec[tr.sp + "~far"]; if (!_sr) continue; const def = _sr.def, L = tr.layer, span = L ? L.userData.P : 3600, x = wrapX(tr.bx, camx, span), base = L ? ridgeHeightAt(L, x) - 6 : -gy, s = tr.s, h = def.trunkH * def.crownH * s * 0.75 + 4 * s;
+  for (const tr of GV.trees) { if (lo && tr.c > 0.55) continue; const _sr = GV.spec[tr.sp] || GV.spec[tr.sp + "~far"]; if (!_sr) continue; const def = _sr.def, L = tr.layer, span = L ? L.userData.P : 3600, x = wrapX(tr.bx, camx, span), base = L ? ridgeHeightAt(L, x) - 6 : -gy, s = tr.s, h = def.trunkH * def.crownH * s * 0.90 + 6 * s;
     if (cleared(tr, x)) { _p.set(0, -1e5, 0); _s.setScalar(0.0001); _m.compose(_p, _q, _s); GV.trunk.setMatrixAt(ti++, _m); continue; }
-    _p.set(x, base + h / 2, -tr.d); _s.set((def.birch ? 2.1 : 2.4) * s, h, (def.birch ? 2.1 : 2.4) * s); _m.compose(_p, _q, _s); GV.trunk.setMatrixAt(ti, _m); GV.trunk.setColorAt(ti, _c0.copy(GV.trunkCol(tr)).multiply(todTint(S))); ti++; }
+    _e.set(0, tr.ph, tr.lean * 0.75); _q.setFromEuler(_e);
+    _p.set(x, base + h / 2, -tr.d); _s.set((def.birch ? 2.2 : 2.95) * s, h, (def.birch ? 2.2 : 2.95) * s); _m.compose(_p, _q, _s); GV.trunk.setMatrixAt(ti, _m); GV.trunk.setColorAt(ti, _c0.copy(GV.trunkCol(tr)).multiply(todTint(S))); ti++; } _q.identity();
   GV.trunk.count = ti; GV.trunk.instanceMatrix.needsUpdate = true; GV.trunk.instanceColor.needsUpdate = true;
   for (const B of GV.bushes) { let n = 0; B.items.forEach((b, k) => { if (lo && k % 2) return; const x = wrapX(b.bx, camx, 3600); _p.set(x, -gy + b.s * 0.3, -b.d); _s.set(b.s * 1.3, b.s, b.s); _m.compose(_p, _q, _s); B.m.setMatrixAt(n++, _m); }); B.m.count = n; B.m.instanceMatrix.needsUpdate = true; }
   if (GV.cshadow) { let n = 0; const sh = GV.cshadow; _q.identity(); // gfx2 contact shadows (bushes + near trees)
@@ -1985,11 +2114,11 @@ const KITS = {
       [3600, 60, -692, 290, 1500, 64, "#2F905A", "#54B278", null, 0], [2400, 48, -716, 125, 620, 65, "#3E9856", "#64B872", null, 0]],
     species: { palm: 1, palmLean: 1, palmTwin: 1, palmYoung: 1, banana: 1, monstera: 1, treefern: 1, bamboo: 1, banyan: 1, giantKapok: 1, frangipani: 1 },
     groves: [
-      [58, -1, 130, 465, 1.45, 2.45, { banana: 6, monstera: 5, frangipani: 5, palmYoung: 3, treefern: 4, palmLean: 3, banyan: 4, giantKapok: 3, palm: 2 }, 44],
-      [72, 4, 515, 780, 2.00, 3.45, { giantKapok: 5, banyan: 5, banana: 4, frangipani: 4, palmLean: 3, palm: 3, palmTwin: 2, bamboo: 3 }, 74],
-      [92, 3, 1320, 1720, 3.70, 6.20, { giantKapok: 5, banyan: 5, palmLean: 3, palm: 3, palmTwin: 2, frangipani: 3, bamboo: 2, treefern: 2 }, 120],
-      [94, 2, 2360, 2800, 5.70, 9.20, { giantKapok: 5, banyan: 5, palmLean: 3, palm: 3, palmTwin: 3, bamboo: 2 }, 160],
-      [76, 1, 4300, 4760, 9.00, 14.00, { giantKapok: 5, banyan: 5, palm: 3, palmTwin: 3 }, 230]
+      [32, -1, 210, 480, 1.25, 2.10, { banana: 5, monstera: 4, frangipani: 5, palmYoung: 4, treefern: 4, palmLean: 4, banyan: 3, giantKapok: 2, palm: 3 }, 104],
+      [42, 4, 535, 800, 1.80, 2.95, { giantKapok: 4, banyan: 4, banana: 4, frangipani: 4, palmLean: 4, palm: 4, palmTwin: 3, bamboo: 3 }, 152],
+      [52, 3, 1340, 1740, 3.30, 5.30, { giantKapok: 4, banyan: 4, palmLean: 4, palm: 4, palmTwin: 3, frangipani: 3, bamboo: 3, treefern: 2 }, 238],
+      [54, 2, 2380, 2820, 5.00, 7.80, { giantKapok: 4, banyan: 4, palmLean: 4, palm: 4, palmTwin: 3, bamboo: 2 }, 325],
+      [44, 1, 4320, 4780, 7.60, 11.40, { giantKapok: 4, banyan: 4, palm: 4, palmTwin: 3 }, 435]
     ],
     ground: [["hibiscus", 155, 28, 320, 1.75, 2.90, 1], ["paradise", 135, 30, 320, 1.75, 2.85, 1], ["beachgrass", 165, 28, 340, 1.70, 2.80], ["coralRock", 92, 32, 300, 1.75, 2.85, 1], ["shells", 58, 32, 230, 1.35, 2.15, 1]],
     fauna: [["crab", "crab", 3, 1, { d: [80, 190] }], ["parrot", "flyer", 3, 1, { d: [1100, 1800], y: [260, 440], v: 26 }], ["dragonfly", "flyer", 6, 3, { d: [90, 250], y: [12, 36], v: 10, small: 1 }], ["fish", "jumper", 3, 1, {}]],
@@ -2000,11 +2129,11 @@ const KITS = {
       [3600, 60, -685, 325, 1500, 74, "#C0D8EE", "#E6F2FC", null, 0], [2400, 48, -712, 155, 620, 75, "#CEE2F4", "#EEF7FF", null, 0]],
     species: { snowspruce: 1, ancientSpruce: 1, tallSpruce: 1, frostpine: 1, windSpruce: 1, barebirch: 1, frostOak: 1, dwarfBirch: 1, snowJuniper: 1, deadtree: 1 },
     groves: [
-      [50, -1, 150, 465, 1.35, 2.35, { snowJuniper: 6, dwarfBirch: 5, frostOak: 4, barebirch: 4, frostpine: 4, windSpruce: 3, ancientSpruce: 2, snowspruce: 1 }, 50],
-      [68, 4, 515, 780, 2.00, 3.40, { frostOak: 5, ancientSpruce: 4, dwarfBirch: 4, windSpruce: 4, barebirch: 3, tallSpruce: 3, frostpine: 3, snowspruce: 2, deadtree: 1 }, 76],
-      [84, 3, 1320, 1720, 3.70, 6.10, { ancientSpruce: 5, frostOak: 5, windSpruce: 4, tallSpruce: 4, barebirch: 3, dwarfBirch: 3, frostpine: 2, snowspruce: 2 }, 124],
-      [84, 2, 2360, 2800, 5.70, 9.10, { ancientSpruce: 5, frostOak: 4, tallSpruce: 4, windSpruce: 4, barebirch: 3, snowspruce: 2 }, 165],
-      [70, 1, 4300, 4760, 9.00, 14.00, { ancientSpruce: 5, frostOak: 4, tallSpruce: 4, windSpruce: 3, barebirch: 2 }, 235]
+      [28, -1, 220, 480, 1.20, 2.00, { snowJuniper: 5, dwarfBirch: 5, frostOak: 4, barebirch: 4, frostpine: 4, windSpruce: 3, ancientSpruce: 2, snowspruce: 2 }, 112],
+      [38, 4, 535, 800, 1.80, 2.95, { frostOak: 4, ancientSpruce: 4, dwarfBirch: 4, windSpruce: 4, barebirch: 4, tallSpruce: 3, frostpine: 3, snowspruce: 2, deadtree: 2 }, 158],
+      [48, 3, 1340, 1740, 3.30, 5.20, { ancientSpruce: 4, frostOak: 4, windSpruce: 4, tallSpruce: 4, barebirch: 3, dwarfBirch: 3, frostpine: 3, snowspruce: 2 }, 242],
+      [48, 2, 2380, 2820, 5.00, 7.70, { ancientSpruce: 4, frostOak: 4, tallSpruce: 4, windSpruce: 4, barebirch: 3, snowspruce: 2 }, 330],
+      [42, 1, 4320, 4780, 7.60, 11.40, { ancientSpruce: 4, frostOak: 4, tallSpruce: 4, windSpruce: 3, barebirch: 3 }, 440]
     ],
     ground: [["drift", 95, 36, 385, 1.55, 2.95], ["icicleCluster", 72, 42, 350, 1.45, 2.35], ["snowBoulder", 42, 55, 360, 1.30, 2.15, 1], ["frozenreed", 76, 48, 350, 1.35, 2.10, 1], ["icecrystal", 62, 42, 340, 1.35, 2.20, 1]],
     fauna: [["reindeer", "grazer", 2, 1, { d: [470, 540] }], ["hare", "hopper", 3, 2, { d: [120, 320] }], ["owl", "perch", 1, 1, { tree: "deadtree" }], ["robin", "hopper", 4, 0, { d: [70, 200], small: 1 }]],
@@ -2015,11 +2144,11 @@ const KITS = {
       [3600, 60, -690, 335, 1500, 84, "#925834", "#C8884E", null, 0], [2400, 48, -714, 168, 620, 85, "#AA6E3E", "#D49B5C", null, 0]],
     species: { acacia: 1, giantAcacia: 1, acaciaYoung: 1, baobab: 1, olive: 1, savannaShrub: 1, deadAcacia: 1, aloeTree: 1, cypress: 1, windpine: 1 },
     groves: [
-      [52, -1, 145, 470, 1.45, 2.55, { acacia: 4, acaciaYoung: 4, savannaShrub: 6, baobab: 4, aloeTree: 3, olive: 3, giantAcacia: 2, deadAcacia: 2 }, 50],
-      [68, 4, 515, 780, 2.05, 3.55, { acacia: 4, giantAcacia: 4, acaciaYoung: 3, baobab: 4, olive: 3, windpine: 2, cypress: 2, deadAcacia: 2 }, 76],
-      [88, 3, 1320, 1720, 3.75, 6.25, { acacia: 4, giantAcacia: 4, baobab: 4, acaciaYoung: 3, cypress: 2, windpine: 3, olive: 2 }, 122],
-      [88, 2, 2360, 2800, 5.75, 9.20, { giantAcacia: 4, acacia: 4, baobab: 4, acaciaYoung: 2, cypress: 2, windpine: 3 }, 162],
-      [74, 1, 4300, 4760, 9.00, 14.00, { giantAcacia: 4, acacia: 4, baobab: 4, cypress: 2 }, 234]
+      [28, -1, 215, 485, 1.25, 2.15, { acacia: 4, acaciaYoung: 4, savannaShrub: 5, baobab: 3, aloeTree: 3, olive: 3, giantAcacia: 2, deadAcacia: 2 }, 114],
+      [38, 4, 535, 800, 1.85, 3.05, { acacia: 4, giantAcacia: 4, acaciaYoung: 3, baobab: 4, olive: 3, windpine: 3, cypress: 3, deadAcacia: 2 }, 158],
+      [50, 3, 1340, 1740, 3.35, 5.35, { acacia: 4, giantAcacia: 4, baobab: 4, acaciaYoung: 3, cypress: 3, windpine: 3, olive: 2 }, 244],
+      [50, 2, 2380, 2820, 5.05, 7.80, { giantAcacia: 4, acacia: 4, baobab: 4, acaciaYoung: 2, cypress: 3, windpine: 3 }, 330],
+      [42, 1, 4320, 4780, 7.60, 11.40, { giantAcacia: 4, acacia: 4, baobab: 4, cypress: 3 }, 440]
     ],
     ground: [["savannaGrass", 150, 36, 370, 1.65, 2.70], ["graniteRock", 82, 42, 360, 1.65, 2.75, 1], ["dryBush", 130, 38, 365, 1.65, 2.65, 1], ["duskpoppy", 68, 40, 310, 1.45, 2.25, 1]],
     fauna: [["fox", "walker", 1, 1, { d: [380, 460], v: 14 }], ["gullsit", "perch", 1, 0, { post: 1 }], ["bat", "bat", 4, 2, { d: [1200, 1700], y: [260, 380] }], ["gull", "flock", 5, 3, { d: [2200, 2300], y: [380, 460], v: 26 }]],
@@ -2030,11 +2159,11 @@ const KITS = {
       [3600, 60, -692, 285, 1500, 94, "#31266B", "#463A86", null, 0], [2400, 48, -714, 130, 620, 95, "#3E3284", "#52469C", null, 0]],
     species: { worldTree: 2, crystalForest: 2, magictree: 2, mushroom: 2, mushroomCluster: 2, giantMushroom: 2, floatCrownTree: 1, moonWillow: 1, runeOak: 1 },
     groves: [
-      [42, -1, 140, 420, 0.92, 1.55, { mushroomCluster: 8, mushroom: 5, floatCrownTree: 2 }, 52],
-      [44, 4, 520, 790, 1.75, 2.85, { runeOak: 5, moonWillow: 4, mushroom: 4, floatCrownTree: 3, magictree: 3, giantMushroom: 2 }, 92],
-      [58, 3, 1340, 1740, 3.40, 5.45, { worldTree: 5, crystalForest: 5, giantMushroom: 3, runeOak: 4, magictree: 3, moonWillow: 2 }, 145],
-      [74, 2, 2360, 2820, 5.80, 9.30, { worldTree: 7, crystalForest: 7, giantMushroom: 3, runeOak: 3, magictree: 2 }, 175],
-      [62, 1, 4300, 4760, 9.40, 15.00, { worldTree: 8, crystalForest: 7, giantMushroom: 3 }, 245]
+      [24, -1, 200, 450, 0.85, 1.40, { mushroomCluster: 7, mushroom: 5, floatCrownTree: 2 }, 108],
+      [26, 4, 535, 800, 1.60, 2.55, { runeOak: 5, moonWillow: 4, mushroom: 4, floatCrownTree: 3, magictree: 3, giantMushroom: 2 }, 168],
+      [34, 3, 1340, 1740, 3.05, 4.85, { worldTree: 5, crystalForest: 5, giantMushroom: 3, runeOak: 4, magictree: 3, moonWillow: 2 }, 255],
+      [42, 2, 2380, 2820, 5.10, 7.80, { worldTree: 6, crystalForest: 6, giantMushroom: 3, runeOak: 3, magictree: 2 }, 345],
+      [36, 1, 4320, 4780, 7.80, 11.80, { worldTree: 7, crystalForest: 6, giantMushroom: 3 }, 450]
     ],
     ground: [["glowmoss", 96, 36, 355, 1.45, 2.40, 0, 1], ["floatRock", 42, 48, 330, 1.35, 2.15, 1, 1], ["glowFern", 104, 38, 360, 1.50, 2.40, 0, 1], ["bellflower", 108, 36, 345, 1.50, 2.35, 1, 1], ["shard", 68, 42, 345, 1.40, 2.25, 1, 1]],
     fauna: [["moth", "flyer", 8, 4, { d: [90, 260], y: [12, 40], v: 8, small: 1, glow: 1 }], ["moondeer", "grazer", 1, 1, { d: [480, 520], glow: 1 }], ["jelly", "floater", 4, 2, { d: [1400, 1700], y: [140, 300], glow: 1 }]],
@@ -2074,24 +2203,40 @@ function buildKit(R, key) {
     return ex;
   };
   for (const [n, li, d0, d1, s0, s1, w, minGap] of K.groves) {
-    const L = li < 0 ? null : E.ridges[li], span = L ? L.userData.P : 3600, nTot = Math.round(n * 1.45);
-    const nCl = Math.max(6, Math.floor(nTot / 7)), centers = [], placed = [];
-    for (let c = 0; c < nCl; c++) centers.push((c + 0.18 + rnd() * 0.64) * (span / nCl));
+    // Forest Refinement V2: natural Grove + Sunlit Clearing composition + Hero/Medium/Young hierarchy across all worlds
+    const L = li < 0 ? null : E.ridges[li], span = L ? L.userData.P : 3600, nTot = Math.round(n * 1.25);
+    const nGroves = Math.max(4, Math.floor(nTot / 5)), groves = [], placed = [];
+    for (let g = 0; g < nGroves; g++) groves.push({ bx: ((g + 0.14 + rnd() * 0.44) * (span / nGroves)) % span, d: d0 + (0.18 + rnd() * 0.64) * (d1 - d0), spreadX: (span / nGroves) * 0.24 });
     const picker = (window.R3D_VEG && R3D_VEG.createAntiRepeatPicker) ? R3D_VEG.createAntiRepeatPicker(w, rnd) : { pick: () => pick(rnd(), w) };
     for (let i = 0; i < nTot; i++) {
-      // Dipwing 4.0 anti-repetition: 0.72x-1.42x scale spread + spatial species cooldown
-      const varScale = 0.72 + rnd() * 0.70;
-      const s = (s0 + rnd() * (s1 - s0)) * varScale, rad = (minGap || 64) * 0.42 * (0.76 + 0.24 * (s / Math.max(1, s1)));
+      const isHero = i < nGroves + Math.max(2, Math.floor(nGroves * 0.30));
+      const isSolitaryHero = isHero && i >= nGroves;
+      const isYoung = !isHero && (i % 3 === 0);
+      const tierMul = isHero ? (1.32 + rnd() * 0.34) : (isYoung ? (0.60 + rnd() * 0.22) : (0.90 + rnd() * 0.26));
+      const s = (s0 + rnd() * (s1 - s0)) * tierMul;
+      const rad = (minGap || 110) * (isHero ? 0.64 : (isYoung ? 0.44 : 0.54)) * (0.80 + 0.20 * (s / Math.max(1, s1 * 1.35)));
+      const gr = groves[i % nGroves];
       let bx = 0, d = 0, ok = false;
-      for (let t = 0; t < 24; t++) {
-        bx = (t < 15 && rnd() < 0.78) ? ((centers[i % nCl] + (rnd() - 0.5) * (span / nCl) * 0.66 + span) % span) : (rnd() * span);
-        d = d0 + rnd() * (d1 - d0);
+      for (let t = 0; t < 28; t++) {
+        if (isSolitaryHero) {
+          const gA = groves[i % nGroves], gB = groves[(i + 1) % nGroves];
+          const mid = (gA.bx + ((gB.bx - gA.bx + span) % span) * (0.45 + rnd() * 0.14)) % span;
+          bx = (mid + (rnd() - 0.5) * 90 + span) % span;
+          d = d0 + (0.22 + rnd() * 0.56) * (d1 - d0);
+        } else if (t < 18) {
+          const spread = isHero ? gr.spreadX * 0.25 : gr.spreadX * (0.65 + rnd() * 0.55);
+          bx = (gr.bx + (rnd() - 0.5) * 2 * spread + span) % span;
+          d = Math.max(d0, Math.min(d1, gr.d + (rnd() - 0.5) * (d1 - d0) * 0.48));
+        } else {
+          bx = rnd() * span;
+          d = d0 + rnd() * (d1 - d0);
+        }
         if (kClear(placed, span, bx, d, rad)) { ok = true; break; }
       }
       if (!ok) continue;
       const sp = picker.pick(kNearSpecies(placed, span, bx, d, rad));
       placed.push({ bx, d, r: rad, sp });
-      all.push({ sp, L, d, bx, s: RIGID[sp] ? Math.min(s, s1) : s, ph: rnd() * 6.28, c: rnd(), lean: (rnd() - 0.5) * 0.13 });
+      all.push({ sp, L, d, bx, s: RIGID[sp] ? Math.min(s, s1) : s, ph: rnd() * 6.28, c: rnd(), lean: (rnd() - 0.5) * 0.11 });
     }
   }
   // Dipwing 4.0 Distance-LOD: Low quality uses simplified LODQ=1 geometry with 0 LOD-splits & skips contactAO; High splits heavy species for far planes
@@ -2133,15 +2278,22 @@ function buildKit(R, key) {
     const hfGeo = R3D_VEG.createHorizonForestGeo(key, _hH);
     const fogCol = new T.Color(K.fog[0]);
     E.horizonItems = [];
-    for (let i = 0; i < 96; i++) {
-      const isFar1 = i >= 48;
+    for (let i = 0; i < 56; i++) {
+      const isFar1 = i >= 28;
       const L = isFar1 ? E.ridges[0] : E.ridges[1];
-      // Dipwing 4.0 Depth & Scale: Towering Giant Landmark Trees rising clearly above the far treeline in all 5 worlds
-      E.horizonItems.push({ L, bx: rnd() * L.userData.P, d: isFar1 ? (5750 + rnd() * 380) : (4320 + rnd() * 320), s: isFar1 ? (26 + rnd() * 12) : (18 + rnd() * 9), r: rnd() * 6.28, c: rnd() });
+      E.horizonItems.push({ L, bx: rnd() * L.userData.P, d: isFar1 ? (5780 + rnd() * 380) : (4360 + rnd() * 320), s: isFar1 ? (16 + rnd() * 8) : (12 + rnd() * 6), r: rnd() * 6.28, c: rnd() });
     }
     E.horizonForest = inst(hfGeo, key === "magic" ? glowVC : flatVC, E.horizonItems.length);
-    E.horizonItems.forEach((it, i) => E.horizonForest.setColorAt(i, new T.Color("#FFFFFF").lerp(fogCol, it.L === E.ridges[0] ? 0.34 : 0.22).multiplyScalar(0.90 + it.c * 0.20)));
+    E.horizonItems.forEach((it, i) => E.horizonForest.setColorAt(i, new T.Color("#FFFFFF").lerp(fogCol, it.L === E.ridges[0] ? 0.50 : 0.36).multiplyScalar(0.92 + it.c * 0.14)));
     E.horizonForest.instanceColor.needsUpdate = true;
+    if (!RIDGE_LO && R3D_VEG.createForestFloorPropsGeo) {
+      const stGeo = R3D_VEG.createForestFloorPropsGeo(key, _hH);
+      E.stumpItems = [];
+      for (let i = 0; i < 18; i++) E.stumpItems.push({ bx: (i + 0.18 + rnd() * 0.64) * (3600 / 18), d: 90 + rnd() * 330, s: 1.10 + rnd() * 0.70, r: rnd() * 6.28, c: rnd() });
+      E.stumps = inst(stGeo, key === "magic" ? glowVC : flatVC, E.stumpItems.length);
+      E.stumpItems.forEach((it, i) => E.stumps.setColorAt(i, new T.Color("#FFFFFF").multiplyScalar(0.90 + it.c * 0.18)));
+      E.stumps.instanceColor.needsUpdate = true;
+    }
     const isMagic = key === "magic", isWinter = key === "winter";
     E.rockFormItems = [];
     if (!RIDGE_LO) {
@@ -2450,6 +2602,7 @@ function updateKit(R, S, o, E) {
   if (E.contactAO) { E.contactAO.count = aoN; E.contactAO.instanceMatrix.needsUpdate = true; }
   if (E.horizonForest) { let hn = 0; for (let hi = 0; hi < E.horizonItems.length; hi++) { if (lo && hi % 2) continue; const it = E.horizonItems[hi], x = wrapX(it.bx, camx, it.L.userData.P), base = ridgeHeightAt(it.L, x) - 18; _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, base, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); E.horizonForest.setMatrixAt(hn++, _m); } E.horizonForest.count = hn; E.horizonForest.instanceMatrix.needsUpdate = true; }
   if (E.rockForm) { let rn = 0; for (let ri = 0; ri < E.rockFormItems.length; ri++) { if (lo && ri % 2) continue; const it = E.rockFormItems[ri], x = wrapX(it.bx, camx, it.floating ? 5600 : 3600), bob = it.floating ? Math.sin(t * 0.65 + it.ph) * 14 : 0; _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, -gy + it.yOff + bob, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); E.rockForm.setMatrixAt(rn++, _m); } E.rockForm.count = rn; E.rockForm.instanceMatrix.needsUpdate = true; }
+  if (E.stumps) { let sn = 0; for (let si = 0; si < E.stumpItems.length; si++) { if (lo && si % 2) continue; const it = E.stumpItems[si], x = wrapX(it.bx, camx, 3600); _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, -gy - 1, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); E.stumps.setMatrixAt(sn++, _m); } E.stumps.count = sn; E.stumps.instanceMatrix.needsUpdate = true; }
   if (E.feathers) E.feathers.update(t, camx, gy, visW, o.rm);
   if (E.waterfalls) E.waterfalls.update(t, camx, ridgeHeightAt, wrapX, o.rm);
   if (E.heatShimmer) E.heatShimmer.update(camx, gy, visW);

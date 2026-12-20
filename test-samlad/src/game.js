@@ -11388,7 +11388,7 @@ const HomeCalm = (() => {
     progPill.className = "hm-prog-pill";
     progPill.setAttribute("role", "button");
     progPill.setAttribute("tabindex", "0");
-    progPill.innerHTML = '<span class="hm-prog-lbl" data-p="vtt"></span><i class="hm-prog-dot" data-p="vtd" hidden aria-hidden="true"></i>';
+    progPill.innerHTML = '<span class="hm-prog-ico" aria-hidden="true">🌿</span><span class="hm-prog-lbl" data-p="vtt" data-no-dwi></span><i class="hm-prog-dot" data-p="vtd" hidden aria-hidden="true"></i>';
     const openVt = () => { try { AudioFX.click(); } catch (e) {} try { if (window.VingtradUI && VingtradUI.open) VingtradUI.open(); } catch (e) {} };
     progPill.addEventListener("click", openVt);
     progPill.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openVt(); } });
@@ -11422,10 +11422,10 @@ const HomeCalm = (() => {
       const spent = (window.Vingtrad && typeof Vingtrad.getSpentPoints === "function") ? (Vingtrad.getSpentPoints() | 0) : 0;
       const cap = (window.Vingtrad && Vingtrad.MAX_POINTS) || 34;
       const lbl = avail > 0
-        ? (isEn ? "🌿 Wingtree · " + avail + (avail === 1 ? " free pt" : " free pts") : "🌿 Vingträdet · " + avail + (avail === 1 ? " ledig poäng" : " lediga poäng"))
-        : (isEn ? "🌿 Wingtree · " + spent + "/" + cap : "🌿 Vingträdet · " + spent + "/" + cap);
+        ? (isEn ? "Wingtree · " + avail + (avail === 1 ? " free pt" : " free pts") : "Vingträdet · " + avail + (avail === 1 ? " ledig poäng" : " lediga poäng"))
+        : (isEn ? "Wingtree · " + spent + "/" + cap : "Vingträdet · " + spent + "/" + cap);
       setTxt(progPill.querySelector('[data-p="vtt"]'), lbl);
-      progPill.setAttribute("aria-label", lbl);
+      if (progPill.getAttribute("aria-label") !== lbl) progPill.setAttribute("aria-label", lbl);
       const vtd = progPill.querySelector('[data-p="vtd"]');
       if (vtd) vtd.hidden = !(avail > 0);
       progPill.classList.toggle("has-pts", avail > 0);
@@ -11706,7 +11706,7 @@ body.hm-menu #muteBtn{display:none!important}
 .hm-prog-pill{display:inline-flex;align-items:center;justify-content:center;gap:7px;align-self:center;max-width:100%;margin:0 auto 4px;padding:6px 14px;border-radius:999px;background:rgba(15,24,58,.82);border:1px solid rgba(165,190,255,.28);box-shadow:0 3px 10px rgba(0,0,0,.24);color:#eef3ff;font:800 12px/1.15 "Nunito",system-ui,sans-serif;box-sizing:border-box;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:background .15s ease,border-color .15s ease}
 .hm-prog-pill.has-pts{border-color:rgba(255,208,97,.48)}
 .hm-prog-pill:active{background:rgba(28,40,86,.92)}
-.hm-prog-lbl{display:inline-flex;align-items:center;gap:5px}
+.hm-prog-ico{display:inline-flex;align-items:center;flex:0 0 auto}.hm-prog-lbl{display:inline-flex;align-items:center;gap:5px}
 .hm-prog-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#ffd061;box-shadow:0 0 6px rgba(255,208,97,.85)}
 .hm-prog-dot[hidden]{display:none}
 body.hm.au-lv0 #hmProgPill,body.hm.bs-newbie #hmProgPill{display:none!important}

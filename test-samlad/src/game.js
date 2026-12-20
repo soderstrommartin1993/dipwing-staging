@@ -889,7 +889,10 @@ const PlacedCoins = {
       let tier = "normal", value = slot.risk ? Number(cfg.riskValue || 0) : Number(cfg.fixedValue || 0);
       if (!slot.risk && S.runMode !== "endless" && cfg.rare) {
         const roll = this._hash((S.runSeed >>> 0) ^ Math.imul(this.placed + i + 1, 0x2c1b3c6d) ^ 0xC01D) % 10000;
-        const pg = Math.round((cfg.rare.gold.p || 0) * 10000), ps = Math.round((cfg.rare.silver.p || 0) * 10000);
+        const vtRare = (window.Vingtrad && Vingtrad.getStats) ? Vingtrad.getStats(S.runMode, S.hardcore) : null;
+        const rMul = (vtRare && vtRare.active && vtRare.rareCoinMul > 1) ? Math.min(2.0, vtRare.rareCoinMul) : 1;
+        const pg = Math.min(1200, Math.round((cfg.rare.gold.p || 0) * 10000 * rMul));
+        const ps = Math.min(2300, Math.round((cfg.rare.silver.p || 0) * 10000 * rMul));
         if (roll < pg) { tier = "gold"; value = Number(cfg.rare.gold.value); } else if (roll < pg + ps) { tier = "silver"; value = Number(cfg.rare.silver.value); }
       }
       this.list.push({ id: tier === "normal" ? id : id + "-" + tier, x: gapLeft + gapWidth * fx, fx, y, baseY: y, minY: safeTop, maxY: safeBot, radius: tier === "normal" ? radius : radius + 1.5,
@@ -936,6 +939,36 @@ const PlacedCoins = {
       } else if (c.x < bx - 48) c.missed = true;
     }
     this.list = this.list.filter(c => !c.collected && !c.missed);
+  },
+  petCollectNearest(S, maxDist, vt) {
+    if (!this.list.length || !S || !S.bird) return null;
+    const bx = S.bird.x, by = S.bird.y, lim = maxDist || 260;
+    let best = null, bestD = lim * lim;
+    for (const c of this.list) {
+      if (c.collected || c.missed || c.x < 12 || c.x > S.W - 12) continue;
+      const dx = c.x - bx, dy = c.y - by, d2 = dx * dx + dy * dy;
+      if (d2 <= bestD) { bestD = d2; best = c; }
+    }
+    if (!best) return null;
+    const val = Math.max(1, Math.round(best.value * (vt ? vt.coinMul : 1)));
+    best.collected = true;
+    let delta = val;
+    if (!S.simMode) {
+      try {
+        const day = (Econ.econDay && Econ.econDay().day) || SaveV2.utcDateStr(new Date());
+        const r = SaveV2.claimPlacedCoin(day, this.runId, best.id, val);
+        if (r && r.ok) {
+          delta = r.delta;
+          Econ.noteInstantCoins(r.delta);
+          Econ.mission("collect", 1);
+          if (window.FeedbackFX) FeedbackFX.coins(r.delta, best.x, best.y);
+          if (best.tier === "gold" || best.tier === "silver") this.rareFx(best);
+          else AudioFX.score();
+        }
+      } catch (e) {}
+    }
+    this.list = this.list.filter(c => !c.collected && !c.missed);
+    return { kind: "coin", x: best.x, y: best.y, delta };
   },
   /* feedback1: distinct pickup for rare coins (gold: rising 3-note chime, sparkle burst, "Guldmynt!" popup; silver: 2 notes) */
   rareFx(c) {
@@ -1823,7 +1856,7 @@ function showReady(level, seedOverride, tierOverride, forceTier) {
   resetCrashMarkDistance(); // ny attempt: tidigare märken placeras om från banstart
   S.continueReady = false; S.state = "ready"; S.hardcore = false; // Hardcore Expedition never leaks into the campaign
   if ($("continueReadyCostNote")) $("continueReadyCostNote").hidden = true;
-  S.score = 0; S.pipes = []; S.particles = []; S.popups = []; S.nearStreak = 0; S.flowStreak = 0; S.nearFlash = 0; S.overShownAt = 0;
+  S.score = 0; S.bonusScore = 0; S.nearScore = 0; S.nearCount = 0; S.pipes = []; S.particles = []; S.popups = []; S.nearStreak = 0; S.flowStreak = 0; S.nearFlash = 0; S.windCutterT = 0; S.phoenixUsed = false; S.phoenixGraceT = 0; S.petSynergyT = 0; S.petDart = null; S.overShownAt = 0;
   S.camX = 0; S.shake = 0; S.prevGapY = null; // Gate A: null = mittenstart (0 kläms mot taket)
   S.ptime = 0; S.__stepIdx = 0; LIVE_ACC.acc = 0; // Gate B: fryst fysikklocka per försök
   S.spawnLastFam = null; S.spawnCount = 0; S.simResult = null;
@@ -3195,7 +3228,7 @@ const WeeklyChallenge = (() => {
       en: { name: "Speed-Ring Rush", rule: "Faster pace (+4%) & extra speed rings across 40 Summer Meadow gates." }
     },
     {
-      id: "mirror_wind", world: "tropic", baseLevel: 28, tier: 2, target: 40, speedMul: 1.03, ramp: 0.07, salt: 23,
+      id: "mirror_wind", world: "tropic", baseLevel: 28, tier: 2, target: 40, speedMul: 1.0, ramp: 0.06, salt: 23,
       icon: "🌬️",
       sv: { name: "Spegelvind", rule: "Växlande tropiska vindbyar & tätare svängar genom 40 portar." },
       en: { name: "Mirror Wind", rule: "Shifting tropical gusts & tighter turns across 40 gates." }
@@ -5623,6 +5656,21 @@ function renderShopShelfBar() {
   }
 }
 
+window.DW_nextCoinGoal = function () {
+  try {
+    if (!window.SaveV2 || typeof SaveV2.getCoins !== "function") return null;
+    const coins = SaveV2.getCoins();
+    const allRows = typeof shopCatalog === "function" ? shopCatalog() : [];
+    const unowned = allRows.filter(r => !shopOwned(r) && !r.def.prestige && !r.def.secret && !r.def.unlockCondition && SHOP_CURRENCY(r.currency) === "C" && Number(r.def.cost) > 0)
+      .sort((x, y) => Number(x.def.cost) - Number(y.def.cost));
+    const nextGoal = unowned.find(r => Number(r.def.cost) > coins) || null;
+    if (!nextGoal) return null;
+    const cost = Number(nextGoal.def.cost) || 1;
+    const left = Math.max(1, Math.ceil(cost - coins));
+    const name = typeof shopName === "function" ? shopName(nextGoal) : nextGoal.def.id;
+    return { id: nextGoal.def.id, name, cost, coins, left };
+  } catch (e) { return null; }
+};
 function renderAffordNudge() {
   const box = ensureShopMount("shopAfford", "shop-afford", "shopShelfModes");
   if (!box) return;
@@ -5914,8 +5962,11 @@ function renderKronorShelf() {
   const deluxePass = curSeason && curSeason.deluxeProductId ? MONET.product(curSeason.deluxeProductId) : null;
   if (deluxePass) productCard(deluxePass, false);
   for (const p of MONET.PRODUCTS.filter(x => x.group === "pack" && x.id !== "pack_supporter")) productCard(p, false);
-  section("shop_kr_items");
-  for (const p of MONET.PRODUCTS.filter(x => x.group === "item")) productCard(p);
+  const looseItems = MONET.PRODUCTS.filter(x => x.group === "item");
+  if (looseItems.length) {
+    section("shop_kr_items");
+    for (const p of looseItems) productCard(p);
+  }
   const catchup = MONET.catchupProducts();
   if (catchup.length) {
     section("shop_kr_catchup");
@@ -6163,7 +6214,7 @@ function renderSeasonTrack() {
   }
   if (!st.deluxe && s.deluxeProductId) {
     const del = document.createElement("button"); del.type = "button"; del.className = "wbtn sp2-cta-deluxe";
-    del.innerHTML = '<span class="sp2-cta-main">✦ ' + I18N.t("season_buy_deluxe", { n: 99 }) + '</span><small class="sp2-cta-sub">' + (isEnPass ? "+ Exclusive frame & FX" : "+ Exklusiv ram & effekt") + "</small>";
+    del.innerHTML = '<span class="sp2-cta-main">✦ ' + I18N.t("season_buy_deluxe", { n: 99 }) + '</span><small class="sp2-cta-sub">' + (isEnPass ? "+ Exclusive bird variant, Boet trophy, frame & FX" : "+ Exklusiv fågelvariant, Boet-trofé, ram & FX") + "</small>";
     del.addEventListener("click", () => monetOpenConfirm(MONET.product(s.deluxeProductId)));
     buyRow.appendChild(del);
   }
@@ -6439,7 +6490,7 @@ function renderQuestBlock(grid) {
   /* Forgiving 5-of-7 weekly stamp tracker (+8 F/v) */
   const st = q.stamps || { days: [], bonusClaimed: false };
   const stampCount = (st.days || []).length;
-  const stampF = MONET.WEEKLY_STAMP_FEATHERS || 8;
+  const stampF = MONET.WEEKLY_STAMP_FEATHERS || 10;
   const stampWrap = document.createElement("div"); stampWrap.className = "quest-row sp2-stamp-card";
   const sTop = document.createElement("div"); sTop.className = "sp2-stamp-top";
   sTop.innerHTML = "<b>" + I18N.t("quest_stamp_title") + "</b><small>" + I18N.t("quest_stamp_sub", { n: Math.min(5, stampCount) }) + "</small>";
@@ -11271,7 +11322,7 @@ const HomeCalm = (() => {
   const panels = {};      // tab -> overlay element
   const lastSig = {};
   const navs = [];
-  let todaySig = "", todayOv = null, hemRow = null, evTile = null, todayTile = null, shopPass = null;
+  let todaySig = "", todayOv = null, hemRow = null, progPill = null, evTile = null, todayTile = null, shopPass = null;
   const inMenu = () => { try { return S.state === "menu"; } catch (e) { return false; } };
   const vis = n => !!n && !n.hidden && n.isConnected;
 
@@ -11332,6 +11383,16 @@ const HomeCalm = (() => {
     todayTile.addEventListener("click", () => { try { AudioFX.click(); } catch (e) {} pending = null; showToday(); });
     hemRow.appendChild(evTile); hemRow.appendChild(todayTile);
     low.insertBefore(hemRow, pw);
+    progPill = document.createElement("div");
+    progPill.id = "hmProgPill";
+    progPill.className = "hm-prog-pill";
+    progPill.setAttribute("role", "button");
+    progPill.setAttribute("tabindex", "0");
+    progPill.innerHTML = '<span class="hm-prog-lbl" data-p="vtt"></span><i class="hm-prog-dot" data-p="vtd" hidden aria-hidden="true"></i>';
+    const openVt = () => { try { AudioFX.click(); } catch (e) {} try { if (window.VingtradUI && VingtradUI.open) VingtradUI.open(); } catch (e) {} };
+    progPill.addEventListener("click", openVt);
+    progPill.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openVt(); } });
+    low.insertBefore(progPill, pw);
     const nav = makeNav("menu"); low.appendChild(nav);
   }
   const R = (el, k) => el.querySelector('[data-r="' + k + '"]');
@@ -11355,6 +11416,20 @@ const HomeCalm = (() => {
     const dot = d.can || q.claimable > 0; R(todayTile, "dot").hidden = !dot;
     todayTile.classList.toggle("ready", dot);
     todayTile.setAttribute("aria-label", tr("hm_today") + ", " + sub + (dot ? " – " + tr("hm_today_dot") : ""));
+    if (progPill) {
+      const isEn = (window.I18N && I18N.lang === "en") || document.documentElement.lang === "en";
+      const avail = (window.Vingtrad && typeof Vingtrad.getAvailablePoints === "function") ? (Vingtrad.getAvailablePoints() | 0) : 0;
+      const spent = (window.Vingtrad && typeof Vingtrad.getSpentPoints === "function") ? (Vingtrad.getSpentPoints() | 0) : 0;
+      const cap = (window.Vingtrad && Vingtrad.MAX_POINTS) || 34;
+      const lbl = avail > 0
+        ? (isEn ? "🌿 Wingtree · " + avail + (avail === 1 ? " free pt" : " free pts") : "🌿 Vingträdet · " + avail + (avail === 1 ? " ledig poäng" : " lediga poäng"))
+        : (isEn ? "🌿 Wingtree · " + spent + "/" + cap : "🌿 Vingträdet · " + spent + "/" + cap);
+      setTxt(progPill.querySelector('[data-p="vtt"]'), lbl);
+      progPill.setAttribute("aria-label", lbl);
+      const vtd = progPill.querySelector('[data-p="vtd"]');
+      if (vtd) vtd.hidden = !(avail > 0);
+      progPill.classList.toggle("has-pts", avail > 0);
+    }
   }
 
   /* ---------- shared bottom bar ---------- */
@@ -11628,6 +11703,14 @@ body.hm-menu #muteBtn{display:none!important}
 .hm-dot{position:absolute;top:6px;right:8px;width:13px;height:13px;border-radius:50%;background:linear-gradient(#ff6a5a,#d4261a);border:2px solid #fff4df;box-shadow:0 1px 3px rgba(0,0,0,.5);pointer-events:none}
 .hm-dot[hidden]{display:none}
 .hm-row{display:flex;gap:8px;align-items:stretch;width:100%}
+.hm-prog-pill{display:inline-flex;align-items:center;justify-content:center;gap:7px;align-self:center;max-width:100%;margin:0 auto 4px;padding:6px 14px;border-radius:999px;background:rgba(15,24,58,.82);border:1px solid rgba(165,190,255,.28);box-shadow:0 3px 10px rgba(0,0,0,.24);color:#eef3ff;font:800 12px/1.15 "Nunito",system-ui,sans-serif;box-sizing:border-box;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:background .15s ease,border-color .15s ease}
+.hm-prog-pill.has-pts{border-color:rgba(255,208,97,.48)}
+.hm-prog-pill:active{background:rgba(28,40,86,.92)}
+.hm-prog-lbl{display:inline-flex;align-items:center;gap:5px}
+.hm-prog-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#ffd061;box-shadow:0 0 6px rgba(255,208,97,.85)}
+.hm-prog-dot[hidden]{display:none}
+body.hm.au-lv0 #hmProgPill,body.hm.bs-newbie #hmProgPill{display:none!important}
+body.hm #hmMoreOv #auLedgerBtn,body.hm #hmMoreOv #auMerShowAll{display:none!important}
 .hm-tile{position:relative;flex:1 1 0;min-width:0;display:flex;align-items:center;gap:8px;min-height:60px;margin:0;padding:6px 12px 6px 8px;border-radius:18px;border:1.5px solid #e9b84a;cursor:pointer;text-align:left;color:#fff4df;font-family:"Nunito",system-ui,sans-serif;background:linear-gradient(165deg,rgba(38,46,104,.94),rgba(15,19,52,.96));box-shadow:0 3px 0 rgba(8,10,30,.85),0 8px 16px rgba(5,8,28,.4),inset 0 1px 0 rgba(255,236,170,.38);-webkit-tap-highlight-color:transparent;touch-action:manipulation;box-sizing:border-box}
 .hm-tile[hidden]{display:none}
 .hm-tile:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(8,10,30,.85),inset 0 1px 0 rgba(255,236,170,.3)}
@@ -13068,6 +13151,18 @@ const VingtradUI = (() => {
       g.beginPath();
       g.moveTo(0, -s); g.lineTo(s * 0.85, -s * 0.45); g.lineTo(s * 0.65, s * 0.55); g.lineTo(0, s); g.lineTo(-s * 0.65, s * 0.55); g.lineTo(-s * 0.85, -s * 0.45);
       g.closePath(); g.stroke();
+    } else if (n.icon === "phoenix") {
+      g.beginPath();
+      g.moveTo(0, -s); g.quadraticCurveTo(s * 0.85, -s * 0.2, s * 0.45, s * 0.85);
+      g.quadraticCurveTo(0, s * 0.4, -s * 0.45, s * 0.85);
+      g.quadraticCurveTo(-s * 0.85, -s * 0.2, 0, -s);
+      g.closePath(); g.stroke();
+      g.beginPath(); g.moveTo(0, -s * 0.45); g.lineTo(0, s * 0.55); g.stroke();
+    } else if (n.icon === "paw") {
+      g.beginPath(); g.arc(0, s * 0.28, s * 0.42, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(-s * 0.52, -s * 0.28, s * 0.22, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(0, -s * 0.5, s * 0.24, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(s * 0.52, -s * 0.28, s * 0.22, 0, Math.PI * 2); g.fill();
     } else if (n.icon === "keystone" || n.icon === "star") {
       g.beginPath();
       for (let i = 0; i < 8; i++) {
@@ -13290,9 +13385,11 @@ const VingtradUI = (() => {
     const total = Vingtrad.getTotalPoints();
     const ptsEl = ov.querySelector(".vt-pts");
     if (ptsEl) {
-      ptsEl.textContent = "✦ " + avail + " " + t("poäng", "pts");
+      const ksUsed = typeof Vingtrad.getAllocatedKeystones === "function" ? Vingtrad.getAllocatedKeystones() : 0;
+      const ksMax = Vingtrad.MAX_KEYSTONES || 2;
+      ptsEl.textContent = "✦ " + avail + " " + t("poäng", "pts") + " · " + ksUsed + "/" + ksMax + " " + t("Nyckelstenar", "Keystones");
       ptsEl.classList.toggle("zero", avail <= 0);
-      ptsEl.title = t("Spelarnivå ", "Player level ") + Vingtrad.getPlayerLevel() + " (" + spent + "/" + total + ")";
+      ptsEl.title = t("Spelarnivå ", "Player level ") + Vingtrad.getPlayerLevel() + " (" + spent + "/" + total + ", max " + (Vingtrad.MAX_POINTS || 34) + " " + t("poäng, max ", "pts, max ") + ksMax + " " + t("Nyckelstenar", "Keystones") + ")";
     }
     const respecBtn = ov.querySelector(".vt-respec");
     if (respecBtn) {
@@ -13337,6 +13434,9 @@ const VingtradUI = (() => {
     } else if (chk.ok) {
       btn.disabled = false;
       btn.textContent = t("Aktivera (1 poäng)", "Allocate (1 point)");
+    } else if (chk.reason === "max_keystones") {
+      btn.disabled = true;
+      btn.textContent = t("Max 2 aktiva Nyckelstenar samtidigt (återställ för att byta)", "Max 2 active Keystones at once (respec to switch)");
     } else if (chk.reason === "nopoints") {
       btn.disabled = true;
       btn.textContent = t("Inga färdighetspoäng kvar", "No skill points left");
@@ -13525,7 +13625,7 @@ const VingtradUI = (() => {
       '<span class="vt-entry-ico" aria-hidden="true">' + TREE_SVG + '</span>' +
       '<span class="vt-entry-txt">' +
         '<b>' + t("Vingträdet", "Wingtree") + '</b>' +
-        '<small>' + t("63 passiva noder · 3 klasser · " + spent + "/" + total + " använda", "63 passive nodes · 3 classes · " + spent + "/" + total + " spent") + '</small>' +
+        '<small>' + t((window.Vingtrad ? Vingtrad.NODES.length : 67) + " passiva noder · 3 klasser · " + spent + "/" + total + " använda", (window.Vingtrad ? Vingtrad.NODES.length : 67) + " passive nodes · 3 classes · " + spent + "/" + total + " spent") + '</small>' +
       '</span>' +
       '<span class="vt-entry-pill ' + (avail > 0 ? "" : "dim") + '">' +
         (avail > 0 ? ("✦ " + avail + " " + t("nya", "new")) : t("Öppna ›", "Open ›")) +
@@ -13539,7 +13639,7 @@ const VingtradUI = (() => {
     const spent = window.Vingtrad ? Vingtrad.getSpentPoints() : 0;
     const total = window.Vingtrad ? Vingtrad.getTotalPoints() : 1;
     const sm = btn.querySelector("small");
-    const wantSub = t("63 passiva noder · 3 klasser · " + spent + "/" + total + " använda", "63 passive nodes · 3 classes · " + spent + "/" + total + " spent");
+    const wantSub = t((window.Vingtrad ? Vingtrad.NODES.length : 67) + " passiva noder · 3 klasser · " + spent + "/" + total + " använda", (window.Vingtrad ? Vingtrad.NODES.length : 67) + " passive nodes · 3 classes · " + spent + "/" + total + " spent");
     if (sm && sm.textContent !== wantSub) sm.textContent = wantSub;
     const pl = btn.querySelector(".vt-entry-pill");
     const wantPill = avail > 0 ? ("✦ " + avail + " " + t("nya", "new")) : t("Öppna ›", "Open ›");
@@ -14916,6 +15016,15 @@ function stepPlaying(dt) {
 
   // 3) fågel
   SIMC.integrateBird(S.bird, windA, dt, TUNE); // gravitation + vind, maxfall, position
+  if (S.phoenixGraceT > 0) S.phoenixGraceT = Math.max(0, S.phoenixGraceT - dt);
+  if (S.windCutterT > 0) {
+    S.windCutterT = Math.max(0, S.windCutterT - dt);
+    if (S.bird.vy > 0) S.bird.vy = Math.min(S.bird.vy * Math.max(0, 1 - 2.2 * dt), 265);
+  }
+  if (S.petDart) {
+    S.petDart.t += dt;
+    if (S.petDart.t >= S.petDart.dur) S.petDart = null;
+  }
   S.bird.wing += dt * (S.bird.vy < 0 ? 22 : 12);
   const targetRot = clamp(S.bird.vy / 700, -0.45, 1.35);
   S.bird.rot = lerp(S.bird.rot, targetRot, Math.min(1, dt * (S.bird.vy < 0 ? 18 : 8)));
@@ -14936,6 +15045,45 @@ function stepPlaying(dt) {
   if (window.Creeps) Creeps.update(dt, S, speed); // separate presentation/collection layer; never enters S/hash
   if ((S.spawnCount | 0) !== coinSpawnCount && window.Fartringar) Fartringar.onSpawn(S, newObstacles, previousObstacle);
   if (window.Fartringar) Fartringar.update(dt, S, speed);
+  if (vt && vt.active && vt.petSynergy) {
+    let activePetId = "seglarunge";
+    try {
+      if (window.PetEquip && PetEquip.read) activePetId = PetEquip.read().id;
+      else if (window.SafeStorage) {
+        const rawP = SafeStorage.get("pfb_pet_equipped_v1");
+        if (rawP) { const parsed = JSON.parse(rawP); if (parsed && "id" in parsed) activePetId = parsed.id; }
+      }
+    } catch (e) {}
+    if (activePetId) {
+      S.petSynergyT = Math.min(10, (S.petSynergyT || 0) + dt);
+      if (S.petSynergyT >= 10) {
+        let grabbed = null;
+        try { if (window.PlacedCoins && PlacedCoins.petCollectNearest) grabbed = PlacedCoins.petCollectNearest(S, 260, vt); } catch (e) {}
+        if (!grabbed) {
+          try { if (window.Creeps && Creeps.petCollectNearest) grabbed = Creeps.petCollectNearest(S, 260); } catch (e) {}
+        }
+        if (grabbed) {
+          S.petSynergyT = 0;
+          if (!S.simMode) {
+            const isEn = document.documentElement.lang === "en";
+            const pTxt = grabbed.kind === "coin"
+              ? ((isEn ? "Pet +" : "Husdjur +") + grabbed.delta + " C")
+              : (isEn ? "Pet +1 critter" : "Husdjur +1 kryp");
+            S.petDart = { x: S.bird.x - 22, y: S.bird.y + 8, tx: grabbed.x, ty: grabbed.y, t: 0, dur: 0.42 };
+            S.popups.push({ x: grabbed.x, y: grabbed.y - 24, t: 0, txt: pTxt, near: true });
+            for (let k = 0; k < 6; k++) {
+              const a = (k / 6) * Math.PI * 2;
+              S.particles.push({
+                x: grabbed.x, y: grabbed.y,
+                vx: Math.cos(a) * 85, vy: Math.sin(a) * 85,
+                r: 2.5, t: 0, life: 0.32, col: "255,228,122"
+              });
+            }
+          }
+        }
+      }
+    }
+  }
   // A5 (P1-1): nästa hinder skapas när det senaste når högerkanten (+90 px marginal) och placeras
   // exakt cfg.spacing (± var) efter det — utanför bild, så det konfigurerade avståndet gäller.
 
@@ -14945,7 +15093,13 @@ function stepPlaying(dt) {
       ob.passed = true;
       S.score++;
       if (window.Fartringar) Fartringar.onObstaclePassed(S);
-      if (!S.simMode) S.flowStreak = (S.flowStreak || 0) + 1;
+      if (!S.simMode) {
+        S.flowStreak = (S.flowStreak || 0) + 1;
+        if (vt && vt.active && vt.flowBonusMul > 1 && S.flowStreak >= 3) {
+          const flowPts = Math.max(1, Math.round(Math.min(5, S.flowStreak - 2) * (vt.flowBonusMul - 1) * 4));
+          S.bonusScore = (S.bonusScore || 0) + flowPts;
+        }
+      }
       if (S.runMode === "daily") Daily.onPassed(ob);
       if (S.runMode === "hardcore" && !S.simMode) Hardcore.onPassed();
       if (!S.simMode) {
@@ -14972,33 +15126,93 @@ function stepPlaying(dt) {
   const groundY = SIMC.groundY(S);
   if (S.runMode === "scout") { Scout.collide(br, groundY); return; } // E9: non-lethal practice
   if (SIMC.hitsGround(S.bird, br, groundY)) { S.bird.y = groundY - br; gameOver(true); return; }
-  if (SIMC.hitsObstacle(S, br)) { if (!(window.Fartringar && Fartringar.tryConsumeShield(S, false))) { gameOver(false); return; } }
+  if (SIMC.hitsObstacle(S, br)) {
+    const shieldSaved = !!(window.Fartringar && Fartringar.tryConsumeShield(S, false));
+    if (!shieldSaved) {
+      let phoenixSaved = false;
+      if (S.phoenixGraceT > 0) {
+        phoenixSaved = true;
+      } else if (vt && vt.active && vt.phoenixFeather && !S.phoenixUsed) {
+        phoenixSaved = true;
+        S.phoenixUsed = true;
+        S.phoenixGraceT = 0.65;
+        S.flowStreak = Math.floor((S.flowStreak || 0) / 2);
+        S.nearStreak = Math.floor((S.nearStreak || 0) / 2);
+        S.bird.vy = Math.min(S.bird.vy, -160);
+        // Spräng röret som träffades
+        let hitIdx = -1, bestDx = Infinity;
+        for (let i = 0; i < S.pipes.length; i++) {
+          const ob = S.pipes[i];
+          const cx = ob.x + (ob.w || 78) * 0.5;
+          const d = Math.abs(cx - S.bird.x);
+          if (d < bestDx) { bestDx = d; hitIdx = i; }
+        }
+        let burstX = S.bird.x + 18, burstY = S.bird.y;
+        if (hitIdx >= 0) {
+          const shOb = S.pipes[hitIdx];
+          burstX = shOb.x + (shOb.w || 78) * 0.5;
+          burstY = S.bird.y;
+          S.pipes.splice(hitIdx, 1);
+        }
+        if (!S.simMode) {
+          const isEn = document.documentElement.lang === "en";
+          S.shake = Math.max(S.shake || 0, 8);
+          S.shakeT = Math.max(S.shakeT || 0, 0.28);
+          S.popups.push({ x: S.bird.x + 14, y: S.bird.y - 34, t: 0, txt: isEn ? "Phoenix Feather!" : "Fenixfjäder!", near: true });
+          try { if (window.AudioFX) { if (AudioFX.play) AudioFX.play("speedRing"); AudioFX.tone(240, 0.22, "sawtooth", 0.14, 520); } } catch (e2) {}
+          try { if (window.GapsHaptics) GapsHaptics.play("speedRing"); } catch (e2) {}
+          for (let k = 0; k < 18; k++) {
+            const a = (k / 18) * Math.PI * 2;
+            const sp = 110 + (k % 4) * 45;
+            S.particles.push({
+              x: burstX, y: burstY,
+              vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+              r: 3.2 + (k % 3) * 1.2, t: 0, life: 0.44 + (k % 3) * 0.08,
+              col: k % 3 === 0 ? "255,96,42" : (k % 3 === 1 ? "255,184,56" : "255,240,148")
+            });
+          }
+        }
+      }
+      if (!phoenixSaved) { gameOver(false); return; }
+    }
+  }
   if (!S.simMode) AudioFX.nearStep(br); // v2 audio near-miss (live only, after collisions ⇒ never on the death frame; not hashed)
   if (S.runMode === "daily") Daily.track(br); // near-miss marks for the share squares (render/share only)
   if (!S.simMode) {
     try { if (window.GapsSocial) GapsSocial.sample(S.bird.y, S.score, (window.Econ && Econ.runEarned) || 0, Math.round(S.camX || 0)); } catch (e) {}
-    // Team Top 3: Near-miss presentation feedback (sparks + swoosh + haptics + "+Nära!" + visual streak; 0 physics change)
-    try {
-      if (S.nearFlash > 0) S.nearFlash = Math.max(0, S.nearFlash - STEP * 2.4);
-      for (const ob of S.pipes) {
-        if (ob._nmDone) continue;
-        if (S.bird.x + br > ob.x + 2 && S.bird.x - br < ob.x + ob.w - 2) {
-          const mod = window.OBSTACLES && window.OBSTACLES[ob.fam];
-          const g = mod && mod.gapNow ? mod.gapNow(ob) : { top: ob.gapY - ob.gap / 2, bot: ob.gapY + ob.gap / 2 };
-          const clr = Math.min((S.bird.y - br) - (g.top + 3), (g.bot - 3) - (S.bird.y + br));
-          ob._nmClr = ob._nmClr == null ? clr : Math.min(ob._nmClr, clr);
-        }
-        if (ob.passed) {
-          ob._nmDone = true;
-          const clr = ob._nmClr != null ? ob._nmClr : (ob._aclr != null ? ob._aclr : ob._clr);
-          const nmLim = 22 * (vt ? vt.nearMissZoneMul : 1);
-          if (clr != null && clr > 0 && clr <= nmLim) {
-            S.nearStreak = (S.nearStreak || 0) + 1;
-            S.flowStreak = (S.flowStreak || 0) + (vt && vt.flowDouble ? 4 : 2);
+  }
+  // Near-miss: riktig bonuspoäng (skalad med streak & Vingträdets nearMissMul), korrekt streak-nollställning + Vindskärare
+  try {
+    if (!S.simMode && S.nearFlash > 0) S.nearFlash = Math.max(0, S.nearFlash - STEP * 2.4);
+    for (const ob of S.pipes) {
+      if (ob._nmDone) continue;
+      if (S.bird.x + br > ob.x + 2 && S.bird.x - br < ob.x + ob.w - 2) {
+        const mod = window.OBSTACLES && window.OBSTACLES[ob.fam];
+        const g = mod && mod.gapNow ? mod.gapNow(ob) : { top: ob.gapY - ob.gap / 2, bot: ob.gapY + ob.gap / 2 };
+        const clr = Math.min((S.bird.y - br) - (g.top + 3), (g.bot - 3) - (S.bird.y + br));
+        ob._nmClr = ob._nmClr == null ? clr : Math.min(ob._nmClr, clr);
+      }
+      if (ob.passed) {
+        ob._nmDone = true;
+        const clr = ob._nmClr != null ? ob._nmClr : (ob._aclr != null ? ob._aclr : ob._clr);
+        const nmLim = 28 * (vt ? vt.nearMissZoneMul : 1);
+        if (clr != null && clr > 0 && clr <= nmLim) {
+          S.nearStreak = (S.nearStreak || 0) + 1;
+          S.nearCount = (S.nearCount || 0) + 1;
+          S.flowStreak = (S.flowStreak || 0) + (vt && vt.flowDouble ? 4 : 2);
+          const nmMul = vt ? vt.nearMissMul : 1;
+          const flMul = (vt && vt.active && vt.flowBonusMul > 1 && (S.flowStreak || 0) >= 3) ? vt.flowBonusMul : 1;
+          const streakFactor = Math.min(S.nearStreak, 5);
+          const nmPts = Math.max(1, Math.round(15 * streakFactor * nmMul * flMul));
+          S.nearScore = (S.nearScore || 0) + nmPts;
+          S.bonusScore = (S.bonusScore || 0) + nmPts;
+          const trigWindCutter = !!(vt && vt.active && vt.windCutter && S.nearStreak > 0 && S.nearStreak % 3 === 0);
+          if (trigWindCutter) S.windCutterT = 2.5;
+          if (!S.simMode) {
             S.nearFlash = 1;
             try { AudioFX.play("near"); } catch (e2) {}
             try { if (window.GapsHaptics) GapsHaptics.play("near"); } catch (e2) {}
-            const lbl = (window.I18N ? I18N.t("near_miss_txt") : "+Nära!") + (S.nearStreak > 1 ? " ×" + S.nearStreak : "");
+            const lbl = (window.I18N ? I18N.t("near_miss_txt") : "+Nära!") + (S.nearStreak > 1 ? " ×" + S.nearStreak : "") + " +" + nmPts;
             S.popups.push({ x: S.bird.x + 18, y: S.bird.y - 26, t: 0, txt: lbl, near: true });
             for (let k = 0; k < 8; k++) {
               const a = -Math.PI * 0.75 + (k / 7) * Math.PI * 1.5;
@@ -15009,11 +15223,18 @@ function stepPlaying(dt) {
                 col: k % 2 === 0 ? "103,232,249" : "255,228,122"
               });
             }
+            if (trigWindCutter) {
+              const isEn = document.documentElement.lang === "en";
+              S.popups.push({ x: S.bird.x + 14, y: S.bird.y - 48, t: 0, txt: isEn ? "Wind Cutter!" : "Vindskärare!", near: true });
+              try { AudioFX.play("wind"); } catch (e2) {}
+            }
           }
+        } else {
+          S.nearStreak = 0;
         }
       }
-    } catch (e) {}
-  }
+    }
+  } catch (e) {}
 }
 
 function updateAmbient(dt) {
@@ -16374,6 +16595,8 @@ const Sim = {
       shake: S.shake, shakeT: S.shakeT, deathT: S.deathT, clearT: S.clearT,
       particlesN: S.particles.length, popupsN: S.popups.length,
       H: S.H, simMode: S.simMode, simResult: S.simResult,
+      bonusScore: S.bonusScore, nearScore: S.nearScore, nearCount: S.nearCount, nearStreak: S.nearStreak, flowStreak: S.flowStreak,
+      windCutterT: S.windCutterT, phoenixUsed: S.phoenixUsed, phoenixGraceT: S.phoenixGraceT, petSynergyT: S.petSynergyT, petDart: S.petDart,
       runMode: S.runMode, diff: S.diff, overdrive: S.overdrive, tier: ACTIVE_LEVEL_TIER, // Gate D
       flag: window.__DW_SIM
     };
@@ -16390,6 +16613,8 @@ const Sim = {
     S.shake = s.shake; S.shakeT = s.shakeT; S.deathT = s.deathT; S.clearT = s.clearT;
     S.particles.length = s.particlesN; S.popups.length = s.popupsN;
     S.H = s.H; S.simMode = s.simMode; S.simResult = s.simResult;
+    S.bonusScore = s.bonusScore; S.nearScore = s.nearScore; S.nearCount = s.nearCount; S.nearStreak = s.nearStreak; S.flowStreak = s.flowStreak;
+    S.windCutterT = s.windCutterT; S.phoenixUsed = s.phoenixUsed; S.phoenixGraceT = s.phoenixGraceT; S.petSynergyT = s.petSynergyT; S.petDart = s.petDart;
     S.runMode = s.runMode; S.diff = s.diff; S.overdrive = s.overdrive; setLevelTier(s.tier || 1); // Gate D
     window.__DW_SIM = s.flag;
   },
@@ -16410,7 +16635,7 @@ const Sim = {
     // Global IDs 1–200 are only for persistence and campaign routing.
     S.diff = (S.cfg && S.cfg.dlv) || S.levelLocal || level; // ★★/★★★ play with a later level's obstacle behaviour
     S.state = "playing";
-    S.score = 0; S.pipes = []; S.camX = 0; S.shake = 0;
+    S.score = 0; S.bonusScore = 0; S.nearScore = 0; S.nearCount = 0; S.nearStreak = 0; S.flowStreak = 0; S.windCutterT = 0; S.phoenixUsed = false; S.phoenixGraceT = 0; S.petSynergyT = 0; S.petDart = null; S.pipes = []; S.camX = 0; S.shake = 0;
     S.prevGapY = null; S.spawnLastFam = null; S.spawnCount = 0; // Gate A: null = mittenstart
     S.runSeed = seed >>> 0;
     window.RNG.reset(S.runSeed);

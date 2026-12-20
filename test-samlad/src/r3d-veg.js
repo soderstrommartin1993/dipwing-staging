@@ -1068,7 +1068,7 @@ function createTropicWaterfallSystem(parent, ridges, helpers, rnd) {
 
   const N = 3;
   const L = ridges[2] || ridges[3];
-  const span = L.userData.P * 0.5;
+  const span = L.userData.P;
   const items = [];
   for (let i = 0; i < N; i++) {
     items.push({ bx: (i + 0.35 + rnd() * 0.3) * (span / N), d: 2280 + (i % 2) * 260, s: 2.35 + rnd() * 0.55, ph: rnd() * 6.28 });

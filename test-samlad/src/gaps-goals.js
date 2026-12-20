@@ -61,9 +61,40 @@ function fromProgress() {
   return { kind: "retry", text: t("goal_retry"), meta: "", plug: "retry" };
 }
 
-function next() {
-  return fromMonet() || fromChallenge() || fromMandate() || fromProgress();
+function fromNearPB() {
+  try {
+    const S = window.S;
+    if (!S || S.runMode === "scout") return null;
+    const score = Math.max(0, S.score | 0);
+    let best = 0;
+    if (S.runMode === "daily" && window.Daily && typeof Daily.load === "function") {
+      best = (Daily.load().best && Daily.load().best.score) | 0;
+    } else if (window.store && typeof store.bestFor === "function") {
+      best = store.bestFor(S.mode, S.level) | 0;
+    }
+    const left = best - score;
+    if (best > 0 && left > 0 && left <= Math.max(5, Math.ceil(best * 0.25))) {
+      const isEn = (window.I18N && I18N.lang === "en") || document.documentElement.lang === "en";
+      return { kind: "pb", text: isEn ? (left + " m from your record") : (left + " m från ditt rekord"), meta: "", plug: "near-pb" };
+    }
+  } catch (e) {}
+  return null;
 }
 
-window.GapsGoals = { next, fromMonet };
+function fromNextCosmetic() {
+  try {
+    if (typeof window.DW_nextCoinGoal !== "function") return null;
+    const g = window.DW_nextCoinGoal();
+    if (!g || !(g.left > 0)) return null;
+    const isEn = (window.I18N && I18N.lang === "en") || document.documentElement.lang === "en";
+    return { kind: "cosmetic", text: isEn ? (g.left + " C left to " + g.name) : (g.left + " C kvar till " + g.name), meta: "", plug: "next-cosmetic" };
+  } catch (e) {}
+  return null;
+}
+
+function next() {
+  return fromNearPB() || fromNextCosmetic() || fromMonet() || fromChallenge() || fromMandate() || fromProgress();
+}
+
+window.GapsGoals = { next, fromMonet, fromNearPB, fromNextCosmetic };
 })();

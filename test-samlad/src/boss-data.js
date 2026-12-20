@@ -389,18 +389,53 @@ function bossObj(bossId) {
   return b ? b.data : ALMOR;
 }
 
-function makeTimeline(phaseNo, seed, mercy, bossId) {
+const WORLD_DIFF_SCALE = Object.freeze({ meadow: 1.00, tropic: 0.96, sunset: 0.92, winter: 0.88, magic: 0.84 });
+const TIER_DIFF_SCALE = Object.freeze({ 1: 1.00, 2: 0.93, 3: 0.86 });
+const MIN_SCALED_WARNING = 0.72;
+const MIN_SCALED_SPACING = 0.95;
+function bossDiffScale(bossId, starTier) {
+  const B = bossObj(bossId);
+  const ws = WORLD_DIFF_SCALE[B.worldKey] || 1.0;
+  const t = Math.max(1, Math.min(3, Math.floor(Number(starTier) || 1)));
+  const ts = TIER_DIFF_SCALE[t] || 1.0;
+  return Number((ws * ts).toFixed(4));
+}
+
+function makeTimeline(phaseNo, seed, mercy, bossId, starTier) {
   const B = bossObj(bossId);
   const maxP = B.phases.length;
   const pIdx = Math.max(0, Math.min(maxP - 1, (Number(phaseNo) || 1) - 1));
   const p = B.phases[pIdx];
+  const sc = bossDiffScale(bossId, starTier);
+  const scaled = sc < 0.9999;
   const rnd = rng((Number(seed) >>> 0) ^ ((pIdx + 1) * 0x9e3779b9));
   let base;
   if (p.attacks.kind === "sequence") {
-    base = p.attacks.items.map((a, i) => Object.assign({}, a, { id: `p${pIdx + 1}-a${i + 1}`, duration: p.attacks.duration,
-      rect: Object.assign({}, a.rect) }));
+    const items = p.attacks.items;
+    let prevOrig = items.length ? items[0].impactAt : 0;
+    let prevScaled = prevOrig;
+    base = items.map((a, i) => {
+      const w = scaled ? Math.max(MIN_SCALED_WARNING, a.warning * (1 - (1 - sc) * 0.55)) : a.warning;
+      let imp = a.impactAt;
+      const spSc = 1 - (1 - sc) * 0.25;
+      if (scaled && i > 0) {
+        const gap = Math.max(MIN_SCALED_SPACING + 0.05, (a.impactAt - prevOrig) * spSc);
+        imp = prevScaled + gap;
+        prevOrig = a.impactAt;
+        prevScaled = imp;
+      } else if (i === 0) {
+        prevOrig = a.impactAt;
+        prevScaled = imp;
+      }
+      return Object.assign({}, a, { id: `p${pIdx + 1}-a${i + 1}`, impactAt: imp, warning: w, duration: p.attacks.duration,
+        rect: Object.assign({}, a.rect) });
+    });
   } else {
     const a = p.attacks;
+    const spSc = 1 - (1 - sc) * 0.40;
+    const effSpacing = scaled ? Math.max(MIN_SCALED_SPACING + 0.06, a.spacing * spSc) : a.spacing;
+    const effWarning = scaled ? Math.max(MIN_SCALED_WARNING, p.warning * sc) : p.warning;
+    const jitA = scaled ? 0.04 : 0.10;
     base = Array.from({ length: a.count }, (_, i) => {
       const rect = Object.assign({}, a.rect); let lane;
       const r = rnd();
@@ -409,29 +444,50 @@ function makeTimeline(phaseNo, seed, mercy, bossId) {
         const L = a.lanes[lane], pick = rg => Math.round(rg[0] + r * (rg[1] - rg[0]));
         rect.y0 = pick(L.y0); rect.y1 = pick(L.y1);
       }
-      return { id: `p${pIdx + 1}-a${i + 1}`, kind: a.kind, impactAt: a.firstImpact + i * a.spacing + (rnd() - 0.5) * 0.10,
-        warning: p.warning, duration: a.duration, rect, shape: a.shape, symbol: a.symbol, lane };
+      return { id: `p${pIdx + 1}-a${i + 1}`, kind: a.kind, impactAt: a.firstImpact + i * effSpacing + (rnd() - 0.5) * jitA,
+        warning: effWarning, duration: a.duration, rect, shape: a.shape, symbol: a.symbol, lane };
     });
   }
-  const attacks = base.map(a => Object.assign({}, a, {
-    warning: Number(a.warning.toFixed(3)),
-    impactAt: Number((a.impactAt + (rnd() - 0.5) * 0.08).toFixed(3)),
-    duration: a.duration || 0.44
-  }));
+  const jitB = scaled ? 0.03 : 0.08;
+  let lastImp = -Infinity;
+  const attacks = base.map(a => {
+    let imp = Number((a.impactAt + (rnd() - 0.5) * jitB).toFixed(3));
+    if (scaled && Number.isFinite(lastImp) && imp - lastImp < MIN_SCALED_SPACING) {
+      imp = Number((lastImp + MIN_SCALED_SPACING).toFixed(3));
+    }
+    lastImp = imp;
+    const baseDur = a.duration || 0.44;
+    const dur = scaled ? Number(Math.max(0.32, baseDur * sc).toFixed(3)) : baseDur;
+    return Object.assign({}, a, {
+      warning: Number(a.warning.toFixed(3)),
+      impactAt: imp,
+      duration: dur
+    });
+  });
   return attacks;
 }
-function makeWeakPoints(phaseNo, bossId) {
+function makeWeakPoints(phaseNo, bossId, starTier) {
   const B = bossObj(bossId);
   const w = B.weakPoints;
   const maxP = B.phases.length;
   const p = Math.max(1, Math.min(maxP, Number(phaseNo) || 1));
+  const ph = B.phases[p - 1];
+  const sc = bossDiffScale(bossId, starTier);
+  const scaled = sc < 0.9999;
+  const anchor = (ph && ph.attacks && typeof ph.attacks.firstImpact === "number") ? ph.attacks.firstImpact : (ph && ph.attacks && ph.attacks.items && ph.attacks.items[0] ? ph.attacks.items[0].impactAt : 2.25);
   const seq = (p === 3 && w.phase3Sequence) ? w.phase3Sequence : [0, 1, 2];
-  return w.starts.map((bornAt, i) => ({
-    id: `p${p}-w${seq[i]}`, order: seq[i], bornAt, reachAt: bornAt + w.travelDuration,
-    expireAt: bornAt + w.travelDuration + 0.6,
-    y: (w.yByPhase && w.yByPhase[p - 1] && w.yByPhase[p - 1][i]) || w.y,
-    x0: w.travelStartX, x1: w.travelEndX, collected: false, missed: false
-  }));
+  const spSc = 1 - (1 - sc) * 0.40;
+  const travel = scaled ? Number((w.travelDuration * spSc).toFixed(3)) : w.travelDuration;
+  const expPad = scaled ? Number((0.6 * spSc).toFixed(3)) : 0.6;
+  return w.starts.map((origBornAt, i) => {
+    const bornAt = scaled ? Number(Math.max(0.6, anchor + (origBornAt - anchor) * spSc + (w.travelDuration - travel)).toFixed(3)) : origBornAt;
+    return {
+      id: `p${p}-w${seq[i]}`, order: seq[i], bornAt, reachAt: Number((bornAt + travel).toFixed(3)),
+      expireAt: Number((bornAt + travel + expPad).toFixed(3)),
+      y: (w.yByPhase && w.yByPhase[p - 1] && w.yByPhase[p - 1][i]) || w.y,
+      x0: w.travelStartX, x1: w.travelEndX, collected: false, missed: false
+    };
+  });
 }
 function checkpointAfterDeath(phase, deathsInPhase) {
   return { phase: Math.max(1, Math.min(3, Number(phase) || 1)),
@@ -480,8 +536,12 @@ function migrateLegacyProgress(rawKeys, migratedAt, bossSave) {
    before every fight. Combines DipwingSim.validateBossAttacks with plane/passage rules. */
 const PLANE = Object.freeze({ w: 480, h: 800, ceil: 24, floor: 708, tideFloor: 600, minPassage: 66 });
 
-function validateTimeline(attacks, Sim, bossId) {
+function validateTimeline(attacks, Sim, bossId, starTier) {
   const B = bossObj(bossId);
+  const sc = bossDiffScale(bossId, starTier);
+  const scaled = sc < 0.9999;
+  const minWarn = scaled ? MIN_SCALED_WARNING : B.rules.warningMin;
+  const minBeat = scaled ? MIN_SCALED_SPACING : B.rules.beatMin;
   const errors = [];
   if (!Array.isArray(attacks) || !attacks.length) return ["empty timeline"];
   const tide = attacks.find(a => a.kind === "tide");
@@ -489,7 +549,7 @@ function validateTimeline(attacks, Sim, bossId) {
   for (let i = 0; i < attacks.length; i++) {
     const a = attacks[i], id = String(a && a.id || ("attack-" + i));
     const w = Number(a && a.warning);
-    if (!Number.isFinite(w) || w < B.rules.warningMin || w > 1.5) errors.push(id + ": warning must be 1.0–1.5 s");
+    if (!Number.isFinite(w) || w < minWarn - 1e-6 || w > 1.5) errors.push(id + ": warning must be " + minWarn + "–1.5 s");
     const r = a && a.rect;
     if (!r) { errors.push(id + ": missing rect"); continue; }
     const x0 = Number(r.x0), x1 = Number(r.x1), y0 = Number(r.y0), y1 = Number(r.y1);
@@ -500,17 +560,17 @@ function validateTimeline(attacks, Sim, bossId) {
     if (Math.max(above, below) < PLANE.minPassage) errors.push(id + ": no readable gap (≥ " + PLANE.minPassage + " px) at the bird's column");
   }
   const sorted = attacks.slice().sort((p, q) => Number(p.impactAt) - Number(q.impactAt));
-  for (let i = 1; i < sorted.length; i++) if (Number(sorted[i].impactAt) - Number(sorted[i - 1].impactAt) < B.rules.beatMin) errors.push(String(sorted[i].id) + ": beats < 1.15 s apart");
+  for (let i = 1; i < sorted.length; i++) if (Number(sorted[i].impactAt) - Number(sorted[i - 1].impactAt) < minBeat - 1e-6) errors.push(String(sorted[i].id) + ": beats < " + minBeat + " s apart");
   if (Sim && Sim.validateBossAttacks) {
     const norm = attacks.filter(a => a.kind !== "tide").map(a => ({ id: a.id, kind: "rect", warning: a.warning, impactAt: a.impactAt, x0: a.rect.x0, x1: a.rect.x1, y0: a.rect.y0, y1: a.rect.y1 }));
-    for (const e of Sim.validateBossAttacks(norm)) if (!/beats/.test(e)) errors.push(e);
+    for (const e of Sim.validateBossAttacks(norm)) if (!/beats/.test(e) && !(scaled && /warning < 1\.0s/.test(e))) errors.push(e);
   }
   return errors;
 }
 
-function validateWeakPoints(phaseNo, attacks, bossId) {
+function validateWeakPoints(phaseNo, attacks, bossId, starTier) {
   const errors = [];
-  for (const w of makeWeakPoints(phaseNo, bossId)) for (const a of attacks) {
+  for (const w of makeWeakPoints(phaseNo, bossId, starTier)) for (const a of attacks) {
     if (a.kind === "tide") { if (w.y + 11 >= PLANE.tideFloor && w.expireAt >= a.impactAt) errors.push(w.id + ": below the tide"); continue; }
     const overlapT = w.reachAt - 0.15 <= a.impactAt + a.duration && w.expireAt >= a.impactAt;
     if (overlapT && w.y + 11 > a.rect.y0 && w.y - 11 < a.rect.y1) errors.push(w.id + ": inside " + a.id);
@@ -523,6 +583,7 @@ window.DipwingBossData = Object.freeze({
   BOSSES, BOSS_ORDER, getBoss, getBossForLevel,
   BOSS_SETS, cosmeticDef, rewardsForBoss, activeBossSet,
   LEVELS: Object.freeze(LEVELS), WORLD_NAMES, WORLD_NAMES_SV, ALMOR,
+  WORLD_DIFF_SCALE, TIER_DIFF_SCALE, bossDiffScale,
   makeTimeline, makeWeakPoints, validateTimeline, validateWeakPoints,
   PLANE, checkpointAfterDeath, worldTwoUnlocked, worldOneComplete, migrateLegacyProgress
 });

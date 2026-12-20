@@ -73,7 +73,7 @@ const TXT = {
 const L = () => TXT[(window.I18N && I18N.lang === "en") ? "en" : "sv"];
 function build() { return window.GAME_BUILD || {}; }
 function shortDate(iso) { return iso ? String(iso).slice(0, 10) : "?"; }
-function label() { const b = build(); return "SAMLAD TESTVERSION v" + (b.testVersion || "?") + " · spel " + (b.gameCommit || "?") + " · bygge " + String(b.commit || "?") + " · " + shortDate(b.builtAt); }
+function label() { const b = build(); return "3D-CORE TESTVERSION v" + (b.testVersion || "?") + " · spel " + (b.gameCommit || "?") + " · bygge " + String(b.commit || "?") + " · " + shortDate(b.builtAt); }
 
 function css() {
   const s = document.createElement("style");

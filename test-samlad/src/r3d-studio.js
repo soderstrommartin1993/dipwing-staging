@@ -1382,10 +1382,10 @@ function buildGV(R) {
     return ex;
   };
   const addTrees = (n, layer, dMin, dMax, sMin, sMax, w, minGap) => {
-    const span = layer ? layer.userData.P * 0.5 : 1800, nCl = Math.max(4, Math.floor(n / 7)), centers = [], placed = [];
+    const span = layer ? layer.userData.P : 3600, nTot = Math.round(n * 1.45), nCl = Math.max(6, Math.floor(nTot / 7)), centers = [], placed = [];
     for (let c = 0; c < nCl; c++) centers.push((c + 0.18 + rnd() * 0.64) * (span / nCl));
     const picker = (window.R3D_VEG && R3D_VEG.createAntiRepeatPicker) ? R3D_VEG.createAntiRepeatPicker(w, rnd) : { pick: () => pick(rnd(), w) };
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < nTot; i++) {
       // Dipwing 4.0 anti-repetition: wide 0.72x-1.42x organic scale variance + spatial species cooldown
       const varScale = 0.72 + rnd() * 0.70;
       const s = (sMin + rnd() * (sMax - sMin)) * varScale;
@@ -1450,11 +1450,11 @@ function buildGV(R) {
     const _hH = { part, merge, trs, lumpy, jaggedCone, slabPart, cy, cone, ico, shadeFoliage };
     const hfGeo = R3D_VEG.createHorizonForestGeo("meadow", _hH);
     GV.horizonItems = [];
-    for (let i = 0; i < 64; i++) {
-      const isFar1 = i >= 32;
+    for (let i = 0; i < 96; i++) {
+      const isFar1 = i >= 48;
       const L = isFar1 ? GV.far1 : GV.far2;
       // Dipwing 4.0 Depth & Scale: Towering Giant Landmark Oaks clearly rising above the far skyline
-      GV.horizonItems.push({ L, bx: rnd() * (L.userData.P * 0.5), d: isFar1 ? (5750 + rnd() * 380) : (4320 + rnd() * 320), s: isFar1 ? (26 + rnd() * 12) : (18 + rnd() * 9), r: rnd() * 6.28, c: rnd() });
+      GV.horizonItems.push({ L, bx: rnd() * L.userData.P, d: isFar1 ? (5750 + rnd() * 380) : (4320 + rnd() * 320), s: isFar1 ? (26 + rnd() * 12) : (18 + rnd() * 9), r: rnd() * 6.28, c: rnd() });
     }
     GV.horizonForest = inst(hfGeo, new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }), GV.horizonItems.length);
     GV.horizonItems.forEach((it, i) => GV.horizonForest.setColorAt(i, new T.Color("#FFFFFF").lerp(HAZE, it.L === GV.far1 ? 0.38 : 0.26).multiplyScalar(0.90 + it.c * 0.20)));
@@ -1462,7 +1462,7 @@ function buildGV(R) {
     if (!RIDGE_LO) {
       const rfGeo = R3D_VEG.createRockFormationGeo("meadow", _hH);
       GV.rockFormItems = [];
-      for (let i = 0; i < 34; i++) GV.rockFormItems.push({ bx: rnd() * 2400, d: 80 + rnd() * 480, s: 1.25 + rnd() * 1.55, r: rnd() * 6.28, c: rnd() });
+      for (let i = 0; i < 46; i++) GV.rockFormItems.push({ bx: rnd() * 3600, d: 80 + rnd() * 480, s: 1.25 + rnd() * 1.55, r: rnd() * 6.28, c: rnd() });
       GV.rockForm = inst(rfGeo, new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }), GV.rockFormItems.length);
       GV.rockFormItems.forEach((it, i) => GV.rockForm.setColorAt(i, new T.Color("#FFFFFF").multiplyScalar(0.88 + it.c * 0.22)));
       GV.rockForm.instanceColor.needsUpdate = true;
@@ -1470,11 +1470,11 @@ function buildGV(R) {
     if (R3D_VEG.createFloatingFeathers) GV.feathers = R3D_VEG.createFloatingFeathers(G, "meadow", _hH, { low: RIDGE_LO });
   }
   const bushPlaced = [];
-  GV.bushes = []; for (const k of ["plain", "berry", "bloom"]) { const n = k === "plain" ? 48 : 26, items = [];
+  GV.bushes = []; for (const k of ["plain", "berry", "bloom"]) { const n = k === "plain" ? 68 : 38, items = [];
     for (let i = 0; i < n; i++) {
       const s = 10.0 + rnd() * 11.5, rad = 14 + s * 0.7;
       let bx = 0, d = 0, ok = false;
-      for (let t = 0; t < 18; t++) { bx = rnd() * 2000; d = 95 + rnd() * 370; if (clearFit(bushPlaced, 2000, bx, d, rad)) { ok = true; break; } }
+      for (let t = 0; t < 18; t++) { bx = rnd() * 3600; d = 95 + rnd() * 370; if (clearFit(bushPlaced, 3600, bx, d, rad)) { ok = true; break; } }
       if (ok) { bushPlaced.push({ bx, d, r: rad }); items.push({ d, bx, s }); }
     }
     const m = inst(bushG[k], groundWindMat, Math.max(1, items.length)); items.forEach((b, i) => m.setColorAt(i, new T.Color("#FFFFFF").lerp(HAZE, 0.06))); m.instanceColor.needsUpdate = true; GV.bushes.push({ m, items }); }
@@ -1484,13 +1484,13 @@ function buildGV(R) {
     const tex = new T.CanvasTexture(c), geo = new T.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
     GV.cshadow = inst(geo, new T.MeshBasicMaterial({ map: tex, color: new T.Color("#1C2A12"), transparent: true, opacity: 0.42, depthWrite: false }), 96); GV.cshadow.renderOrder = -1; }
   // meadow texture: soft patches of lighter/darker grass on the valley floor (one instanced draw)
-  GV.patchItems = []; for (let i = 0; i < 40; i++) GV.patchItems.push({ d: 60 + rnd() * 600, bx: rnd() * 2600, w: 36 + rnd() * 120, l: 16 + rnd() * 48, c: i % 5 });
+  GV.patchItems = []; for (let i = 0; i < 52; i++) GV.patchItems.push({ d: 60 + rnd() * 600, bx: rnd() * 3600, w: 36 + rnd() * 120, l: 16 + rnd() * 48, c: i % 5 });
   GV.patches = inst(new T.CylinderGeometry(1, 1, 0.35, 12), new T.MeshLambertMaterial({}), GV.patchItems.length);
   // PRES (t277u): patches are a soft ±4–7 % shade of the live ground colour (material colour follows the ground each frame)
   GV.patchItems.forEach((p2, i) => { const f = [0.94, 0.97, 1.04, 1.07, 0.96][p2.c]; GV.patches.setColorAt(i, new T.Color(f * 0.985, f, f * 0.975)); }); GV.patches.instanceColor.needsUpdate = true;
   // ferns at the forest foot (fan of 5 fronds)
   const fr = []; for (let k = 0; k < 5; k++) fr.push(slabPart([[0, 0], [0.5, 0.6], [1.6, 1.1]], [[0, 0], [0.7, 0.3], [1.6, 1.1]], 0.05, trs(0, 0, 0, 0, k * 1.256, 0), "#4F9A44"));
-  GV.fernItems = []; { const fp = []; for (let i = 0; i < 64; i++) { let bx = 0, d = 0, ok = false; for (let t = 0; t < 14; t++) { bx = rnd() * 2400; d = 80 + rnd() * 400; if (clearFit(fp, 2400, bx, d, 18)) { ok = true; break; } } if (ok) { fp.push({ bx, d, r: 18 }); GV.fernItems.push({ d, bx, s: 11 + rnd() * 9, r: rnd() * 6 }); } } }
+  GV.fernItems = []; { const fp = []; for (let i = 0; i < 80; i++) { let bx = 0, d = 0, ok = false; for (let t = 0; t < 14; t++) { bx = rnd() * 3600; d = 80 + rnd() * 400; if (clearFit(fp, 3600, bx, d, 18)) { ok = true; break; } } if (ok) { fp.push({ bx, d, r: 18 }); GV.fernItems.push({ d, bx, s: 11 + rnd() * 9, r: rnd() * 6 }); } } }
   GV.ferns = inst(merge(fr), new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), GV.fernItems.length);
   // wildflower species (stem + head, vertex coloured): daisy, buttercup, poppy, lupine spike, cornflower
   const stem = h => part(new T.CylinderGeometry(0.06, 0.08, h, 3), trs(0, h / 2, 0), "#4E8F3A");
@@ -1505,10 +1505,10 @@ function buildGV(R) {
   // optimisation: flowers are merged into mixed PATCH geometries (8–9 flowers each, 2 variants) → 2 instanced draws instead of 5
   const patchOf = (mix, seed) => { const q = lcg(seed), o = []; mix.forEach(k => { const g = FL[k].clone(); g.scale(1, 0.85 + q() * 0.4, 1); g.rotateY(q() * 6.28); g.translate((q() - 0.5) * 9, 0, (q() - 0.5) * 6); o.push(g); }); return merge(o); };
   const PV = [patchOf(["daisy", "daisy", "buttercup", "buttercup", "daisy", "cornflower", "buttercup", "daisy"], 7), patchOf(["poppy", "lupine", "poppy", "daisy", "lupine", "cornflower", "poppy", "buttercup", "lupine"], 13)];
-  GV.flowers = PV.map((geo, vi) => { const n = vi ? 74 : 108, items = []; for (let i = 0; i < n; i++) { const near = i < n * 0.60; items.push({ d: near ? 30 + rnd() * 155 : 155 + rnd() * 285, bx: rnd() * 1500, s: (near ? 7.2 : 5.8) + rnd() * 3.8, ph: rnd() * 6 }); }
+  GV.flowers = PV.map((geo, vi) => { const n = vi ? 112 : 164, items = []; for (let i = 0; i < n; i++) { const near = i < n * 0.60; items.push({ d: near ? 30 + rnd() * 155 : 155 + rnd() * 285, bx: rnd() * 3200, s: (near ? 7.2 : 5.8) + rnd() * 3.8, ph: rnd() * 6 }); }
     return { m: inst(geo, groundWindMat, items.length), items, k: "patch" + vi }; });
   // meadow grass clumps (tall dense grass tufts) + a meandering stream ribbon toward the waterfall pool
-  GV.grassItems = []; for (let i = 0; i < 240; i++) GV.grassItems.push({ d: 32 + Math.pow(rnd(), 1.65) * 560, bx: rnd() * 2200, s: 8.5 + rnd() * 8.5, r: rnd() * 3 });
+  GV.grassItems = []; for (let i = 0; i < 340; i++) GV.grassItems.push({ d: 32 + Math.pow(rnd(), 1.65) * 560, bx: rnd() * 3600, s: 8.5 + rnd() * 8.5, r: rnd() * 3 });
   const gb = [];
   const gCols = ["#3A5A32", "#5A7A40", "#6A8A48", "#8A9A52", "#4A6A38"];
   for (let k = 0; k < 7; k++) {
@@ -1524,7 +1524,7 @@ function buildGV(R) {
     const col = i === 2 ? "#6A8A58" : (i === 3 ? "#5A7A4A" : (i % 2 ? "#8A8A80" : "#9A958A"));
     rockParts.push(part(new T.IcosahedronGeometry(1, 0), trs((rq0() - 0.5) * 1.2, 0.25 + rq0() * 0.2, (rq0() - 0.5) * 1.0, rq0(), rq0(), rq0(), 0.7 + rq0() * 0.6, 0.35 + rq0() * 0.3, 0.55 + rq0() * 0.5), col));
   }
-  GV.rockItems = []; for (let i = 0; i < 92; i++) GV.rockItems.push({ d: 42 + rnd() * 450, bx: rnd() * 2200, s: (i < 24 ? 17 : 10) + rnd() * 15, r: rnd() * 6.28, c: rnd() });
+  GV.rockItems = []; for (let i = 0; i < 120; i++) GV.rockItems.push({ d: 42 + rnd() * 450, bx: rnd() * 3600, s: (i < 32 ? 17 : 10) + rnd() * 15, r: rnd() * 6.28, c: rnd() });
   GV.rocks = inst(merge(rockParts), new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }), GV.rockItems.length);
   GV.rockItems.forEach((rk, i) => GV.rocks.setColorAt(i, new T.Color("#ffffff").offsetHSL(0, 0, (rk.c - 0.5) * 0.1))); GV.rocks.instanceColor.needsUpdate = true;
   // waterfall: cliff + falling water (scrolling texture) + mist + pool, on the mid2 layer (one per period)
@@ -1643,8 +1643,8 @@ function buildGV(R) {
   // scenery behind the gameplay plane. Screening them shrank ~80 % of all trees every frame (the approach zones of the
   // gates on screen cover most of the ridge band), so trees visibly shrank away and vanished. They are now exempt, the
   // same as the world kits, which never screened their trees; fauna, ground cover, motes and set-pieces stay guarded.
-  const gvGapExempt = new Set([GV.clouds, GV.shaftI, GV.flockI, GV.mistI, GV.ringI, GV.trunk, GV.grass, GV.rocks, GV.patches, ...(GV.flowers||[]).map(f => f.m), ...(GV.bushes||[]).map(b => b.m), ...Object.values(GV.spec).map(s => s.mesh)]);
-  GV.guardMeshes = []; G.traverse(n => { if (n.isInstancedMesh && !gvGapExempt.has(n)) GV.guardMeshes.push(n); });
+  const gvGapExempt = new Set([GV.clouds, GV.shaftI, GV.flockI, GV.mistI, GV.ringI, GV.trunk, GV.grass, GV.rocks, GV.patches, GV.contactAO, GV.cshadow, GV.ferns, GV.horizonForest, GV.rockForm, GV.feathers && GV.feathers.mesh, ...(GV.flowers||[]).map(f => f.m), ...(GV.bushes||[]).map(b => b.m), ...Object.values(GV.spec).map(s => s.mesh)].filter(Boolean));
+  GV.guardMeshes = []; G.traverse(n => { if (n.isInstancedMesh && n.name !== "gfx3Hills" && !gvGapExempt.has(n)) GV.guardMeshes.push(n); });
   // Fixed waterfall components are not InstancedMesh; guard each component independently so the entire set-piece
   // does not disappear just because one small piece approaches an opening.
   GV.guardStatic = []; // Background landmark: waterfall must remain visible through gate openings.
@@ -1674,32 +1674,34 @@ function updateGV(R, S, o) {
   if (window.R3D_VEG && R3D_VEG.setTime) R3D_VEG.setTime(t, o.rm ? 0 : windSway());
   let aoN = 0;
   for (const k in GV.spec) { const S2 = GV.spec[k], m = S2.mesh, def = S2.def; let n = 0;
-    for (const tr of S2.list) { if (lo && (tr.c > 0.55)) continue; const L = tr.layer, span = L ? L.userData.P * 0.5 : 1800, x = wrapX(tr.bx, camx, span), base = L ? ridgeHeightAt(L, x) - 6 : -gy, s = tr.s; if (cleared(tr, x)) continue;
+    for (const tr of S2.list) { if (lo && (tr.c > 0.55)) continue; const L = tr.layer, span = L ? L.userData.P : 3600, x = wrapX(tr.bx, camx, span), base = L ? ridgeHeightAt(L, x) - 6 : -gy, s = tr.s;
+      if (cleared(tr, x)) { _q.identity(); _p.set(0, -1e5, 0); _s.setScalar(0.0001); _m.compose(_p, _q, _s); m.setMatrixAt(n, _m); if (GV.contactAO && aoN < GV.trees.length) GV.contactAO.setMatrixAt(aoN++, _m); n++; continue; }
       _e.set(0, tr.ph, tr.lean); _q.setFromEuler(_e);
       _p.set(x, base + def.trunkH * def.crownH * s * 0.6, -tr.d); _s.set(def.crownW * s, def.crownH * s, def.crownW * s); _m.compose(_p, _q, _s); m.setMatrixAt(n, _m); m.setColorAt(n, _c0.copy(tr.col).multiply(todTint(S)));
       if (GV.contactAO && aoN < GV.trees.length) { _q.identity(); _p.set(x + 6 * s, base + 5, -tr.d); _s.set(def.crownW * s * 2.1, 1, def.crownW * s * 1.45); _m.compose(_p, _q, _s); GV.contactAO.setMatrixAt(aoN++, _m); }
       n++; }
     m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
   if (GV.contactAO) { GV.contactAO.count = aoN; GV.contactAO.instanceMatrix.needsUpdate = true; }
-  if (GV.horizonForest) { let hn = 0; for (let hi = 0; hi < GV.horizonItems.length; hi++) { if (lo && hi % 2) continue; const it = GV.horizonItems[hi], x = wrapX(it.bx, camx, it.L.userData.P * 0.5), base = ridgeHeightAt(it.L, x) - 18; _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, base, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); GV.horizonForest.setMatrixAt(hn++, _m); } GV.horizonForest.count = hn; GV.horizonForest.instanceMatrix.needsUpdate = true; }
-  if (GV.rockForm) { let rn = 0; for (let ri = 0; ri < GV.rockFormItems.length; ri++) { if (lo && ri % 2) continue; const it = GV.rockFormItems[ri], x = wrapX(it.bx, camx, 2400); _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, -gy - 2, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); GV.rockForm.setMatrixAt(rn++, _m); } GV.rockForm.count = rn; GV.rockForm.instanceMatrix.needsUpdate = true; }
+  if (GV.horizonForest) { let hn = 0; for (let hi = 0; hi < GV.horizonItems.length; hi++) { if (lo && hi % 2) continue; const it = GV.horizonItems[hi], x = wrapX(it.bx, camx, it.L.userData.P), base = ridgeHeightAt(it.L, x) - 18; _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, base, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); GV.horizonForest.setMatrixAt(hn++, _m); } GV.horizonForest.count = hn; GV.horizonForest.instanceMatrix.needsUpdate = true; }
+  if (GV.rockForm) { let rn = 0; for (let ri = 0; ri < GV.rockFormItems.length; ri++) { if (lo && ri % 2) continue; const it = GV.rockFormItems[ri], x = wrapX(it.bx, camx, 3600); _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, -gy - 2, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); GV.rockForm.setMatrixAt(rn++, _m); } GV.rockForm.count = rn; GV.rockForm.instanceMatrix.needsUpdate = true; }
   let ti = 0; _q.identity();
-  for (const tr of GV.trees) { if (lo && tr.c > 0.55) continue; const _sr = GV.spec[tr.sp] || GV.spec[tr.sp + "~far"]; if (!_sr) continue; const def = _sr.def, L = tr.layer, span = L ? L.userData.P * 0.5 : 1800, x = wrapX(tr.bx, camx, span), base = L ? ridgeHeightAt(L, x) - 6 : -gy, s = tr.s, h = def.trunkH * def.crownH * s * 0.75 + 4 * s; if (cleared(tr, x)) continue;
+  for (const tr of GV.trees) { if (lo && tr.c > 0.55) continue; const _sr = GV.spec[tr.sp] || GV.spec[tr.sp + "~far"]; if (!_sr) continue; const def = _sr.def, L = tr.layer, span = L ? L.userData.P : 3600, x = wrapX(tr.bx, camx, span), base = L ? ridgeHeightAt(L, x) - 6 : -gy, s = tr.s, h = def.trunkH * def.crownH * s * 0.75 + 4 * s;
+    if (cleared(tr, x)) { _p.set(0, -1e5, 0); _s.setScalar(0.0001); _m.compose(_p, _q, _s); GV.trunk.setMatrixAt(ti++, _m); continue; }
     _p.set(x, base + h / 2, -tr.d); _s.set((def.birch ? 2.1 : 2.4) * s, h, (def.birch ? 2.1 : 2.4) * s); _m.compose(_p, _q, _s); GV.trunk.setMatrixAt(ti, _m); GV.trunk.setColorAt(ti, _c0.copy(GV.trunkCol(tr)).multiply(todTint(S))); ti++; }
   GV.trunk.count = ti; GV.trunk.instanceMatrix.needsUpdate = true; GV.trunk.instanceColor.needsUpdate = true;
-  for (const B of GV.bushes) { let n = 0; B.items.forEach((b, k) => { if (lo && k % 2) return; const x = wrapX(b.bx, camx, 2000); _p.set(x, -gy + b.s * 0.3, -b.d); _s.set(b.s * 1.3, b.s, b.s); _m.compose(_p, _q, _s); B.m.setMatrixAt(n++, _m); }); B.m.count = n; B.m.instanceMatrix.needsUpdate = true; }
+  for (const B of GV.bushes) { let n = 0; B.items.forEach((b, k) => { if (lo && k % 2) return; const x = wrapX(b.bx, camx, 3600); _p.set(x, -gy + b.s * 0.3, -b.d); _s.set(b.s * 1.3, b.s, b.s); _m.compose(_p, _q, _s); B.m.setMatrixAt(n++, _m); }); B.m.count = n; B.m.instanceMatrix.needsUpdate = true; }
   if (GV.cshadow) { let n = 0; const sh = GV.cshadow; _q.identity(); // gfx2 contact shadows (bushes + near trees)
-    for (const B of GV.bushes) B.items.forEach((b, k) => { if ((lo && k % 2) || n >= 96) return; _p.set(wrapX(b.bx, camx, 2000) + b.s * 0.25, -gy + 0.35, -b.d + 0.5); _s.set(b.s * 3.0, 1, b.s * 2.2); _m.compose(_p, _q, _s); sh.setMatrixAt(n++, _m); });
-    for (const k in GV.spec) { const def = GV.spec[k].def; for (const tr of GV.spec[k].list) { if (tr.layer !== GV.near || (lo && tr.c > 0.6) || n >= 96) continue; const x = wrapX(tr.bx, camx, tr.layer.userData.P * 0.5);
+    for (const B of GV.bushes) B.items.forEach((b, k) => { if ((lo && k % 2) || n >= 96) return; _p.set(wrapX(b.bx, camx, 3600) + b.s * 0.25, -gy + 0.35, -b.d + 0.5); _s.set(b.s * 3.0, 1, b.s * 2.2); _m.compose(_p, _q, _s); sh.setMatrixAt(n++, _m); });
+    for (const k in GV.spec) { const def = GV.spec[k].def; for (const tr of GV.spec[k].list) { if (tr.layer !== GV.near || (lo && tr.c > 0.6) || n >= 96) continue; const x = wrapX(tr.bx, camx, tr.layer.userData.P);
       _p.set(x + def.crownW * tr.s * 0.15, ridgeHeightAt(tr.layer, x) - 5, -tr.d + 1); _s.set(def.crownW * tr.s * 1.5, 1, def.crownW * tr.s * 0.9); _m.compose(_p, _q, _s); sh.setMatrixAt(n++, _m); } }
     sh.count = n; sh.instanceMatrix.needsUpdate = true; }
   { const gp = R.world && R.world.groundPlane; if (gp && gp.material && gp.material.color) GV.patches.material.color.copy(gp.material.color); }
-  GV.patchItems.forEach((p2, k) => { const x = wrapX(p2.bx, camx, 2600); _p.set(x, -gy + 0.15, -p2.d); _s.set(p2.w, 0.18, p2.l); _m.compose(_p, _q, _s); GV.patches.setMatrixAt(k, _m); }); GV.patches.instanceMatrix.needsUpdate = true;
-  if (GV.rocks) { let rn = 0; GV.rockItems.forEach((rk, k) => { if (lo && k % 2) return; const x = wrapX(rk.bx, camx, 2200); _e.set(0, rk.r, 0); _q.setFromEuler(_e); _p.set(x, -gy + 1.2, -rk.d); _s.set(rk.s, rk.s * 0.7, rk.s * 0.85); _m.compose(_p, _q, _s); GV.rocks.setMatrixAt(rn++, _m); }); GV.rocks.count = rn; GV.rocks.instanceMatrix.needsUpdate = true; _q.identity(); }
-  GV.fernItems.forEach((f, k) => { const x = wrapX(f.bx, camx, 2400); _e.set(0, f.r, 0); _q.setFromEuler(_e); _p.set(x, ridgeHeightAt(GV.near, x) - 6, -f.d); _s.setScalar(f.s); _m.compose(_p, _q, _s); GV.ferns.setMatrixAt(k, _m); });
+  GV.patchItems.forEach((p2, k) => { const x = wrapX(p2.bx, camx, 3600); _p.set(x, -gy + 0.15, -p2.d); _s.set(p2.w, 0.18, p2.l); _m.compose(_p, _q, _s); GV.patches.setMatrixAt(k, _m); }); GV.patches.instanceMatrix.needsUpdate = true;
+  if (GV.rocks) { let rn = 0; GV.rockItems.forEach((rk, k) => { if (lo && k % 2) return; const x = wrapX(rk.bx, camx, 3600); _e.set(0, rk.r, 0); _q.setFromEuler(_e); _p.set(x, -gy + 1.2, -rk.d); _s.set(rk.s, rk.s * 0.7, rk.s * 0.85); _m.compose(_p, _q, _s); GV.rocks.setMatrixAt(rn++, _m); }); GV.rocks.count = rn; GV.rocks.instanceMatrix.needsUpdate = true; _q.identity(); }
+  GV.fernItems.forEach((f, k) => { const x = wrapX(f.bx, camx, 3600); _e.set(0, f.r, 0); _q.setFromEuler(_e); _p.set(x, ridgeHeightAt(GV.near, x) - 6, -f.d); _s.setScalar(f.s); _m.compose(_p, _q, _s); GV.ferns.setMatrixAt(k, _m); });
   GV.ferns.visible = !lo; GV.flowers[1].m.visible = !lo; GV.bushes[2].m.visible = !lo; GV.ducks.visible = !lo; // low tier drops whole draws
   GV.ferns.count = GV.fernItems.length; GV.ferns.instanceMatrix.needsUpdate = true; _q.identity();
-  for (const F of GV.flowers) { let n = 0; F.items.forEach((f, k) => { if (lo && k % 2) return; const x = wrapX(f.bx, camx, 1500); _e.set(0, f.ph, Math.sin(t * 1.6 + f.ph) * 0.12); _q.setFromEuler(_e); _p.set(x, -gy, -f.d); _s.setScalar(f.s); _m.compose(_p, _q, _s); F.m.setMatrixAt(n++, _m); });
+  for (const F of GV.flowers) { let n = 0; F.items.forEach((f, k) => { if (lo && k % 2) return; const x = wrapX(f.bx, camx, 3200); _e.set(0, f.ph, Math.sin(t * 1.6 + f.ph) * 0.12); _q.setFromEuler(_e); _p.set(x, -gy, -f.d); _s.setScalar(f.s); _m.compose(_p, _q, _s); F.m.setMatrixAt(n++, _m); });
     F.m.count = n; F.m.instanceMatrix.needsUpdate = true; }
   _q.identity();
   // fauna
@@ -1715,7 +1717,7 @@ function updateGV(R, S, o) {
   GV.bfItems.forEach((b, k) => { const x = wrapX(b.bx + Math.sin(t * 0.3 + b.ph) * 60 + t * b.v, camx, 1500), y = -gy + b.y + Math.sin(t * 1.3 + b.ph) * 6;
     const flap = 0.25 + Math.abs(Math.sin(t * b.f + b.ph)); _e.set(0.3, Math.sin(t * 0.5 + b.ph), 0); _q.setFromEuler(_e); _p.set(x, y, -b.d); _s.set(2.6, 2.6, 2.6 * flap); _m.compose(_p, _q, _s); GV.bflies.setMatrixAt(k, _m); });
   GV.bflies.count = lo ? 6 : 14; GV.bflies.instanceMatrix.needsUpdate = true; _q.identity();
-  GV.grassItems.forEach((g, k) => { const x = wrapX(g.bx, camx, 2200); _e.set(0, g.r, Math.sin(t * 1.3 + g.bx) * 0.08); _q.setFromEuler(_e); _p.set(x, -gy, -g.d); _s.set(g.s * 1.4, g.s * 1.6, g.s); _m.compose(_p, _q, _s); GV.grass.setMatrixAt(k, _m); });
+  GV.grassItems.forEach((g, k) => { const x = wrapX(g.bx, camx, 3600); _e.set(0, g.r, Math.sin(t * 1.3 + g.bx) * 0.08); _q.setFromEuler(_e); _p.set(x, -gy, -g.d); _s.set(g.s * 1.4, g.s * 1.6, g.s); _m.compose(_p, _q, _s); GV.grass.setMatrixAt(k, _m); });
   GV.grass.instanceMatrix.needsUpdate = true; _q.identity();
   // waterfall
   // PRES 7: placement varies per level (seeded offset along the range + size), kept clear of the mill's landmark spot
@@ -2072,11 +2074,11 @@ function buildKit(R, key) {
     return ex;
   };
   for (const [n, li, d0, d1, s0, s1, w, minGap] of K.groves) {
-    const L = li < 0 ? null : E.ridges[li], span = L ? L.userData.P * 0.5 : 1800;
-    const nCl = Math.max(4, Math.floor(n / 7)), centers = [], placed = [];
+    const L = li < 0 ? null : E.ridges[li], span = L ? L.userData.P : 3600, nTot = Math.round(n * 1.45);
+    const nCl = Math.max(6, Math.floor(nTot / 7)), centers = [], placed = [];
     for (let c = 0; c < nCl; c++) centers.push((c + 0.18 + rnd() * 0.64) * (span / nCl));
     const picker = (window.R3D_VEG && R3D_VEG.createAntiRepeatPicker) ? R3D_VEG.createAntiRepeatPicker(w, rnd) : { pick: () => pick(rnd(), w) };
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < nTot; i++) {
       // Dipwing 4.0 anti-repetition: 0.72x-1.42x scale spread + spatial species cooldown
       const varScale = 0.72 + rnd() * 0.70;
       const s = (s0 + rnd() * (s1 - s0)) * varScale, rad = (minGap || 64) * 0.42 * (0.76 + 0.24 * (s / Math.max(1, s1)));
@@ -2131,11 +2133,11 @@ function buildKit(R, key) {
     const hfGeo = R3D_VEG.createHorizonForestGeo(key, _hH);
     const fogCol = new T.Color(K.fog[0]);
     E.horizonItems = [];
-    for (let i = 0; i < 64; i++) {
-      const isFar1 = i >= 32;
+    for (let i = 0; i < 96; i++) {
+      const isFar1 = i >= 48;
       const L = isFar1 ? E.ridges[0] : E.ridges[1];
       // Dipwing 4.0 Depth & Scale: Towering Giant Landmark Trees rising clearly above the far treeline in all 5 worlds
-      E.horizonItems.push({ L, bx: rnd() * (L.userData.P * 0.5), d: isFar1 ? (5750 + rnd() * 380) : (4320 + rnd() * 320), s: isFar1 ? (26 + rnd() * 12) : (18 + rnd() * 9), r: rnd() * 6.28, c: rnd() });
+      E.horizonItems.push({ L, bx: rnd() * L.userData.P, d: isFar1 ? (5750 + rnd() * 380) : (4320 + rnd() * 320), s: isFar1 ? (26 + rnd() * 12) : (18 + rnd() * 9), r: rnd() * 6.28, c: rnd() });
     }
     E.horizonForest = inst(hfGeo, key === "magic" ? glowVC : flatVC, E.horizonItems.length);
     E.horizonItems.forEach((it, i) => E.horizonForest.setColorAt(i, new T.Color("#FFFFFF").lerp(fogCol, it.L === E.ridges[0] ? 0.34 : 0.22).multiplyScalar(0.90 + it.c * 0.20)));
@@ -2149,7 +2151,7 @@ function buildKit(R, key) {
         const floating = isMagic && i < 18;
         const isTropic = key === "tropic", isSunset = key === "sunset";
         E.rockFormItems.push({
-          bx: rnd() * 2400,
+          bx: rnd() * (floating ? 5600 : 3600),
           d: floating ? (1350 + rnd() * 1950) : (isTropic ? (48 + rnd() * 290) : (isSunset ? (75 + rnd() * 420) : (isWinter ? (65 + rnd() * 400) : (95 + rnd() * 320)))),
           yOff: floating ? (430 + rnd() * 290) : -2,
           s: floating ? (3.4 + rnd() * 2.8) : (isSunset ? (1.55 + rnd() * 1.55) : (isWinter ? (1.45 + rnd() * 1.55) : (isTropic ? (1.35 + rnd() * 1.40) : (1.20 + rnd() * 1.35)))),
@@ -2169,7 +2171,7 @@ function buildKit(R, key) {
       for (let ci = 0; ci < 10; ci++) {
         const isFar = ci >= 5;
         const L = isFar ? E.ridges[2] : E.ridges[3];
-        E.cabinItems.push({ L, bx: (ci + 0.25 + rnd() * 0.5) * ((L.userData.P * 0.5) / 5), d: isFar ? (2400 + rnd() * 320) : (1360 + rnd() * 260), s: isFar ? (5.2 + rnd() * 1.8) : (3.4 + rnd() * 1.3), r: (rnd() - 0.5) * 0.45 });
+        E.cabinItems.push({ L, bx: (ci + 0.25 + rnd() * 0.5) * (L.userData.P / 5), d: isFar ? (2400 + rnd() * 320) : (1360 + rnd() * 260), s: isFar ? (5.2 + rnd() * 1.8) : (3.4 + rnd() * 1.3), r: (rnd() - 0.5) * 0.45 });
       }
       E.cabinBody = inst(cab.body, flatVC, E.cabinItems.length);
       E.cabinGlow = inst(cab.glow, glowVC, E.cabinItems.length);
@@ -2185,15 +2187,15 @@ function buildKit(R, key) {
   }
   // ground cover: organic clusters (never grid-like!)
   E.ground = K.ground.map(([gk, n, d0, d1, s0, s1, lowDrop, dim]) => {
-    const items = [], nCl = Math.max(5, Math.floor(n / 6)), clX = [];
-    for (let c = 0; c < nCl; c++) clX.push(rnd() * 2400);
-    for (let i = 0; i < n; i++) {
-      const bx = (rnd() < 0.72 ? (clX[i % nCl] + (rnd() - 0.5) * 190 + 2400) % 2400 : rnd() * 2400);
+    const nG = Math.round(n * 1.4), items = [], nCl = Math.max(7, Math.floor(nG / 6)), clX = [];
+    for (let c = 0; c < nCl; c++) clX.push(rnd() * 3600);
+    for (let i = 0; i < nG; i++) {
+      const bx = (rnd() < 0.72 ? (clX[i % nCl] + (rnd() - 0.5) * 220 + 3600) % 3600 : rnd() * 3600);
       items.push({ bx, d: d0 + Math.pow(rnd(), 1.25) * (d1 - d0), s: 1.7 * (s0 + rnd() * (s1 - s0)), r: rnd() * 6.28, ph: rnd() * 6 });
     }
     const doesSway = gk !== "shells" && gk !== "drift" && gk !== "haybale" && gk !== "glowmoss" && gk !== "crate" && gk !== "bollard" && gk !== "barrel" && gk !== "graniteRock" && gk !== "coralRock" && gk !== "snowBoulder" && gk !== "icicleCluster" && gk !== "icecrystal" && gk !== "floatRock" && gk !== "shard";
     const gMat = dim ? glowDim : (doesSway && window.R3D_VEG && R3D_VEG.createFoliageMat ? R3D_VEG.createFoliageMat({ amp: 0.34, freq: 1.85, invH: 0.16, sss: key === "sunset" ? 0.24 : 0.14 }) : flatVC);
-    return { m: inst(GROUND[gk](), gMat, n), items, lowDrop: !!lowDrop, sway: doesSway };
+    return { m: inst(GROUND[gk](), gMat, items.length), items, lowDrop: !!lowDrop, sway: doesSway };
   });
   // fauna
   E.fauna = K.fauna.map(([ak, kind, n, nLo, P]) => { const items = []; for (let i = 0; i < n; i++) items.push({ bx: rnd() * 1800, d: P.d ? P.d[0] + rnd() * (P.d[1] - P.d[0]) : 0, y: P.y ? P.y[0] + rnd() * (P.y[1] - P.y[0]) : 0, ph: rnd() * 6.28, v: (P.v || 8) * (0.7 + rnd() * 0.6), dir: rnd() > 0.5 ? 1 : -1 });
@@ -2439,20 +2441,21 @@ function updateKit(R, S, o, E) {
   if (window.R3D_VEG && R3D_VEG.setTime) R3D_VEG.setTime(t, o.rm ? 0 : windSway());
   let aoN = 0; const sunLong = E.key === "sunset";
   for (const sp in E.trees) { const { m, list } = E.trees[sp]; let n = 0;
-    for (const tr of list) { if (lo && tr.c > 0.6) continue; const L = tr.L, x = wrapX(tr.bx, camx, L ? L.userData.P * 0.5 : 1800), base = L ? ridgeHeightAt(L, x) - 6 : -gy; if (kCleared(tr, x)) continue;
+    for (const tr of list) { if (lo && tr.c > 0.6) continue; const L = tr.L, x = wrapX(tr.bx, camx, L ? L.userData.P : 3600), base = L ? ridgeHeightAt(L, x) - 6 : -gy;
+      if (kCleared(tr, x)) { _q.identity(); _p.set(0, -1e5, 0); _s.setScalar(0.0001); _m.compose(_p, _q, _s); m.setMatrixAt(n, _m); if (E.contactAO && aoN < E.aoMax) E.contactAO.setMatrixAt(aoN++, _m); n++; continue; }
       _e.set(0, tr.ph, RIGID[tr.sp] ? 0 : tr.lean); _q.setFromEuler(_e); _p.set(x, base, -tr.d); _s.setScalar(tr.s); _m.compose(_p, _q, _s); m.setMatrixAt(n, _m); if (tr.tint) _c0.copy(tr.tint); else _c0.setScalar(0.90 + tr.c * 0.18); m.setColorAt(n, _c0.multiply(todTint(S)));
       if (E.contactAO && aoN < E.aoMax) { _q.identity(); _p.set(x + (sunLong ? 22 * tr.s : 5 * tr.s), base + 4, -tr.d); _s.set((sunLong ? 74 : 42) * tr.s, 1, (sunLong ? 28 : 30) * tr.s); _m.compose(_p, _q, _s); E.contactAO.setMatrixAt(aoN++, _m); }
       n++; }
     m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
   if (E.contactAO) { E.contactAO.count = aoN; E.contactAO.instanceMatrix.needsUpdate = true; }
-  if (E.horizonForest) { let hn = 0; for (let hi = 0; hi < E.horizonItems.length; hi++) { if (lo && hi % 2) continue; const it = E.horizonItems[hi], x = wrapX(it.bx, camx, it.L.userData.P * 0.5), base = ridgeHeightAt(it.L, x) - 18; _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, base, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); E.horizonForest.setMatrixAt(hn++, _m); } E.horizonForest.count = hn; E.horizonForest.instanceMatrix.needsUpdate = true; }
-  if (E.rockForm) { let rn = 0; for (let ri = 0; ri < E.rockFormItems.length; ri++) { if (lo && ri % 2) continue; const it = E.rockFormItems[ri], x = wrapX(it.bx, camx, 2400), bob = it.floating ? Math.sin(t * 0.65 + it.ph) * 14 : 0; _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, -gy + it.yOff + bob, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); E.rockForm.setMatrixAt(rn++, _m); } E.rockForm.count = rn; E.rockForm.instanceMatrix.needsUpdate = true; }
+  if (E.horizonForest) { let hn = 0; for (let hi = 0; hi < E.horizonItems.length; hi++) { if (lo && hi % 2) continue; const it = E.horizonItems[hi], x = wrapX(it.bx, camx, it.L.userData.P), base = ridgeHeightAt(it.L, x) - 18; _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, base, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); E.horizonForest.setMatrixAt(hn++, _m); } E.horizonForest.count = hn; E.horizonForest.instanceMatrix.needsUpdate = true; }
+  if (E.rockForm) { let rn = 0; for (let ri = 0; ri < E.rockFormItems.length; ri++) { if (lo && ri % 2) continue; const it = E.rockFormItems[ri], x = wrapX(it.bx, camx, it.floating ? 5600 : 3600), bob = it.floating ? Math.sin(t * 0.65 + it.ph) * 14 : 0; _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, -gy + it.yOff + bob, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); E.rockForm.setMatrixAt(rn++, _m); } E.rockForm.count = rn; E.rockForm.instanceMatrix.needsUpdate = true; }
   if (E.feathers) E.feathers.update(t, camx, gy, visW, o.rm);
   if (E.waterfalls) E.waterfalls.update(t, camx, ridgeHeightAt, wrapX, o.rm);
   if (E.heatShimmer) E.heatShimmer.update(camx, gy, visW);
-  if (E.cabinBody && E.cabinGlow && E.cabinItems) { const showC = !lo; E.cabinBody.visible = showC; E.cabinGlow.visible = showC; if (showC) { for (let ci = 0; ci < E.cabinItems.length; ci++) { const it = E.cabinItems[ci], x = wrapX(it.bx, camx, it.L.userData.P * 0.5), base = ridgeHeightAt(it.L, x) - 8; _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, base, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); E.cabinBody.setMatrixAt(ci, _m); E.cabinGlow.setMatrixAt(ci, _m); } E.cabinBody.count = E.cabinItems.length; E.cabinGlow.count = E.cabinItems.length; E.cabinBody.instanceMatrix.needsUpdate = true; E.cabinGlow.instanceMatrix.needsUpdate = true; } }
+  if (E.cabinBody && E.cabinGlow && E.cabinItems) { const showC = !lo; E.cabinBody.visible = showC; E.cabinGlow.visible = showC; if (showC) { for (let ci = 0; ci < E.cabinItems.length; ci++) { const it = E.cabinItems[ci], x = wrapX(it.bx, camx, it.L.userData.P), base = ridgeHeightAt(it.L, x) - 8; _e.set(0, it.r, 0); _q.setFromEuler(_e); _p.set(x, base, -it.d); _s.setScalar(it.s); _m.compose(_p, _q, _s); E.cabinBody.setMatrixAt(ci, _m); E.cabinGlow.setMatrixAt(ci, _m); } E.cabinBody.count = E.cabinItems.length; E.cabinGlow.count = E.cabinItems.length; E.cabinBody.instanceMatrix.needsUpdate = true; E.cabinGlow.instanceMatrix.needsUpdate = true; } }
   for (const Gc of E.ground) { if (lo && Gc.lowDrop) { Gc.m.visible = false; continue; } Gc.m.visible = true; let n = 0;
-    Gc.items.forEach((g, k) => { if (lo && k % 2) return; const x = wrapX(g.bx, camx, 2400); _e.set(0, g.r, Gc.sway ? Math.sin(t * 1.5 + g.ph) * 0.1 : 0); _q.setFromEuler(_e); _p.set(x, -gy, -g.d); _s.setScalar(g.s); _m.compose(_p, _q, _s); Gc.m.setMatrixAt(n++, _m); });
+    Gc.items.forEach((g, k) => { if (lo && k % 2) return; const x = wrapX(g.bx, camx, 3600); _e.set(0, g.r, Gc.sway ? Math.sin(t * 1.5 + g.ph) * 0.1 : 0); _q.setFromEuler(_e); _p.set(x, -gy, -g.d); _s.setScalar(g.s); _m.compose(_p, _q, _s); Gc.m.setMatrixAt(n++, _m); });
     Gc.m.count = n; Gc.m.instanceMatrix.needsUpdate = true; }
   cam.updateMatrixWorld(); // fresh view matrix for the gap guard projections
   for (const F of E.fauna) { const n = lo ? F.nLo : F.n; F.m.visible = n > 0; if (!n) continue;

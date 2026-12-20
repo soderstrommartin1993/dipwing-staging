@@ -71,8 +71,55 @@
     } catch (e) { return false; }
   }
 
-  /* Albums are not built yet, so album pets stay locked in normal play (documented default). */
-  function albumComplete(/* world */) { return false; }
+  const ALBUM_GOALS = {
+    meadow: { species: "gnat", count: 25, golden: 1, sv: "Knott", en: "Gnats", worldSv: "Sommaräng", worldEn: "Meadow" },
+    sunset: { species: "neon-midge", count: 25, golden: 1, sv: "Neonmygg", en: "Neon midges", worldSv: "Solnedgång", worldEn: "Sunset" }
+  };
+
+  function readCreepCollection() {
+    try {
+      if (root.Creeps && typeof root.Creeps.collection === "function") return root.Creeps.collection();
+    } catch (e) {}
+    try {
+      const raw = root.SafeStorage ? root.SafeStorage.get("pfb_creeps_collection_v1") : (root.localStorage && root.localStorage.getItem("pfb_creeps_collection_v1"));
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p && p.v === 1 && typeof p === "object") return p;
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function albumProgressForWorld(world) {
+    const g = ALBUM_GOALS[world];
+    if (!g) return null;
+    const col = readCreepCollection();
+    const count = Math.max(0, Math.floor(Number(col && col.bySpecies && col.bySpecies[g.species]) || 0));
+    const golden = Math.max(0, Math.floor(Number(col && col.goldenBySpecies && col.goldenBySpecies[g.species]) || 0));
+    const leftCount = Math.max(0, g.count - count);
+    const leftGolden = Math.max(0, g.golden - golden);
+    const complete = leftCount === 0 && leftGolden === 0;
+    const partsSv = [], partsEn = [];
+    if (leftCount > 0) { partsSv.push(leftCount + " " + g.sv); partsEn.push(leftCount + " " + g.en); }
+    if (leftGolden > 0) { partsSv.push(leftGolden + " gyllene"); partsEn.push(leftGolden + " golden"); }
+    const textSv = complete
+      ? (g.worldSv + "s kryp-album klart!")
+      : (g.worldSv + "s kryp-album: " + count + "/" + g.count + " " + g.sv + ", " + golden + "/" + g.golden + " gyllene (" + partsSv.join(" + ") + " kvar)");
+    const textEn = complete
+      ? (g.worldEn + " critter album complete!")
+      : (g.worldEn + " critter album: " + count + "/" + g.count + " " + g.en + ", " + golden + "/" + g.golden + " golden (" + partsEn.join(" + ") + " left)");
+    return { world, species: g.species, count, targetCount: g.count, golden, targetGolden: g.golden, leftCount, leftGolden, complete, textSv, textEn };
+  }
+
+  function albumProgress(id) {
+    const how = EARN[id];
+    return (how && how.album) ? albumProgressForWorld(how.album) : null;
+  }
+
+  function albumComplete(world) {
+    const p = albumProgressForWorld(world);
+    return !!(p && p.complete);
+  }
 
   function isUnlocked(id) {
     if (id == null) return true;
@@ -84,7 +131,7 @@
     return false;
   }
 
-  const api = { KEY: KEY, VER: VER, IDS: IDS, STARTER: STARTER, EARN: EARN, parse: parse, read: read, write: write, isUnlocked: isUnlocked, validId: validId, testUnlockOn: testUnlockOn };
+  const api = { KEY: KEY, VER: VER, IDS: IDS, STARTER: STARTER, EARN: EARN, ALBUM_GOALS: ALBUM_GOALS, albumProgress: albumProgress, parse: parse, read: read, write: write, isUnlocked: isUnlocked, validId: validId, testUnlockOn: testUnlockOn };
   root.PetEquip = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

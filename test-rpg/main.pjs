@@ -1,0 +1,27 @@
+$meta
+  title = Dipwing
+  shortTitle = Dipwing
+  description = Dipwing (arbetsnamn): tryck, dyk och glid med tornseglaren Tornis genom fem världar och 40 nivåer.
+  tags = game, arcade, one-tap, dipwing
+  header
+    mode = minimal
+
+// === HÖGNIVÅ-KONFIG (justerbara värden) ===
+// Dessa läses av src/game.js via root.tuning.*
+// Ändra fritt för att finjustera spelkänslan.
+
+tuning
+  gravity = 1500
+  flapVelocity = -440
+  maxFallSpeed = 640
+  birdX = 0.32
+
+// Nivå 1 – introduktion (extra snäll)
+level1
+  speed = 155
+  gap = 205
+  spacing = 350
+  target = 10
+
+bestLabel
+  Flyg med [SPACE] / klick / tryck!
